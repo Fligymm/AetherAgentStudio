@@ -4,7 +4,7 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 
 ## 当前阶段
 
-本仓库处于 **Phase 0：文档基线与首次提交准备**。本阶段建立项目规范、架构边界、安全规则、测试计划和后续任务拆分；尚未初始化 Electron 工程、安装 npm 依赖、运行构建或实现 Agent Runtime、工具执行和真实模型调用。
+本仓库处于 **Phase 1：最小可运行工程初始化**。已建立 Electron + React + TypeScript + Vite 骨架、受控 Preload IPC、基础暗色 UI、类型检查、Lint、Vitest 和生产构建闭环。真实模型、Agent Runtime、工具执行和 SQLite 仍未实现。
 
 ## 设计目标
 
@@ -42,3 +42,16 @@ tests/            单元、集成、安全和端到端测试（按阶段建立�
 ## Phase 1 预览
 
 人工验收并完成 Phase 0 首次提交准备后，进入 **Phase 1：最小可运行工程初始化**，使用锁定的 Node/npm 依赖建立 Electron + React + TypeScript + Vite 骨架，验证开发启动、类型检查、Lint、单元测试和生产构建，再进入业务模块。
+
+## 本地开发
+
+```powershell
+npm ci
+npm run dev
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+`npm run dev` 需要 Electron 平台二进制可用；在受限网络环境中可能需要先完成 Electron binary 下载。
