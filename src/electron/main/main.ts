@@ -15,7 +15,7 @@ function createWindow(): void {
     minHeight: 640,
     backgroundColor: '#0b0f14',
     webPreferences: {
-      preload: join(__dirname, '../preload/preload.js'),
+      preload: join(__dirname, '../preload/preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

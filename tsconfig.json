@@ -17,5 +17,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals"]
   },
-  "include": ["src/renderer", "src/shared", "tests", "vite.config.ts", "eslint.config.js"]
+  "include": ["src/renderer", "src/shared", "tests", "vite.config.ts", "vite.preload.config.ts", "eslint.config.js"]
 }
