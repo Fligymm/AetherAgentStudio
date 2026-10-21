@@ -1,0 +1,54 @@
+:root {
+  color-scheme: dark;
+  --bg-base: #111313;
+  --bg-sidebar: #151817;
+  --bg-panel: #1a1e1c;
+  --bg-raised: #252a27;
+  --bg-hover: #303b34;
+  --bg-brand: #203a2f;
+  --text-primary: #edf1ee;
+  --text-secondary: #b0bcb5;
+  --text-muted: #93a198;
+  --brand: #94e8c8;
+  --brand-hover: #b2f3db;
+  --on-brand: #12251c;
+  --focus: #c3e6ff;
+  --success: #94e8c8;
+  --warning: #f0ce83;
+  --danger: #ff9eaa;
+  --danger-bg: #40252a;
+  --border: #343d37;
+  --border-strong: #56665b;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-full: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --font-ui: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: Consolas, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-title: 28px;
+  --line-tight: 1.25;
+  --line-normal: 1.6;
+  --shadow-panel: 0 2px 8px #00000024;
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --ease-standard: ease-out;
+  --sidebar-width: 228px;
+  --control-height: 36px;
+  --nav-height: 42px;
+  --content-max: 1200px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration-normal: 0ms; }
+}

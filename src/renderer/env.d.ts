@@ -1,7 +1,7 @@
-export {};
+import type { AetherAPI } from '../shared/ipc';
 
 declare global {
   interface Window {
-    aether: { getAppInfo: () => Promise<{ name: string; version: string }> };
+    aether?: AetherAPI;
   }
 }

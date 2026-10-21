@@ -6,3 +6,7 @@ export const appInfoSchema = z.object({
 });
 
 export type AppInfo = z.infer<typeof appInfoSchema>;
+
+export interface AetherAPI {
+  getAppInfo: () => Promise<AppInfo>;
+}
