@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:electron-database": "npm run build:electron && node scripts/electron-database-smoke.mjs",
     "build:electron": "tsc -p tsconfig.electron.json && vite build --config vite.preload.config.ts",
     "build": "vite build && npm run build:electron",
     "preview": "vite preview"

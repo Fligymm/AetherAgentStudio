@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { build } from 'vite';
 import type { AetherAPI } from '../src/shared/ipc';
+import { errorCodeSchema, failure } from '../src/shared/result';
 
 let output: string;
 let directory: string;
@@ -41,7 +42,7 @@ function execute(payload: unknown, rejected = false) {
 
 describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
-    const payload = { name: 'Aether Agent Studio', version: '0.1.0' };
+    const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
     expect(Object.keys(api)).toEqual(['getAppInfo']);
     expect(await api.getAppInfo()).toEqual(payload);
@@ -52,14 +53,47 @@ describe('sandbox preload bundle', () => {
   });
 
   it.each([
-    { name: '', version: '0.1.0' },
-    { name: 'Aether', version: 1 },
-    { name: 'Aether', version: 'x'.repeat(31) },
+    { ok: true, data: { name: '', version: '0.1.0' } },
+    { ok: true, data: { name: 'Aether', version: 1 } },
+    { ok: true, data: { name: 'Aether', version: 'x'.repeat(31) } },
+    { name: 'Aether', version: '0.1.0' },
+    { ok: false, error: { code: 'UNKNOWN', message: 'unknown error' } },
+    { ok: false, error: { code: 'INTERNAL_ERROR', message: 'C:\\private\\secret-key' } },
+    { ok: false, error: { ...failure('FORBIDDEN').error, stack: 'private-stack' } },
+    { ok: true, data: { name: 'Aether', version: '0.1.0', privatePath: 'C:\\private' } },
+    { ok: true, data: { name: 'Aether', version: '0.1.0' }, extra: 'not-allowed' },
+    null,
   ])('rejects malformed main-process replies: %j', async (payload) => {
-    await expect(execute(payload).api.getAppInfo()).rejects.toThrow();
+    expect(await execute(payload).api.getAppInfo()).toEqual(failure('INVALID_RESPONSE'));
   });
 
-  it('propagates IPC rejection instead of returning a fabricated version', async () => {
-    await expect(execute(new Error('IPC unavailable'), true).api.getAppInfo()).rejects.toThrow('IPC unavailable');
+  it('maps IPC rejection to a fixed error without leaking raw details or fabricating a version', async () => {
+    expect(await execute(new Error('C:\\private\\secret-key\nprivate-stack'), true).api.getAppInfo())
+      .toEqual(failure('IPC_UNAVAILABLE'));
+  });
+
+  it('also sanitizes a synchronous invoke exception', async () => {
+    const { api, invoke } = execute(null);
+    invoke.mockImplementationOnce(() => { throw new Error('C:\\private\\secret-key'); });
+    expect(await api.getAppInfo()).toEqual(failure('IPC_UNAVAILABLE'));
+  });
+
+  it.each(errorCodeSchema.options)('preserves a validated %s result', async (code) => {
+    expect(await execute(failure(code)).api.getAppInfo()).toEqual(failure(code));
+  });
+
+  it('rejects runtime arguments before invoking Main', async () => {
+    const { api, invoke } = execute(null);
+    for (const argument of [undefined, null, {}, 'arbitrary-channel']) {
+      expect(await Reflect.apply(api.getAppInfo, undefined, [argument])).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('does not expose an arbitrary channel, Electron, or database API', () => {
+    const { api } = execute(null);
+    for (const method of ['invoke', 'send', 'ipcRenderer', 'query', 'execute', 'getDatabase']) {
+      expect(Reflect.get(api, method)).toBeUndefined();
+    }
   });
 });

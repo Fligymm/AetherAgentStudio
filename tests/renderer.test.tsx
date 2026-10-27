@@ -4,10 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/renderer/App';
+import { errorCodeSchema, failure } from '../src/shared/result';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function bridge(getAppInfo = vi.fn().mockResolvedValue({ name: 'Aether Agent Studio', version: '0.1.0' })) {
+function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } })) {
   Object.defineProperty(window, 'aether', { configurable: true, value: { getAppInfo } });
   return getAppInfo;
 }
@@ -94,7 +95,7 @@ describe('workspace prototype', () => {
 
   it('shows loading and recovers from a sanitized IPC failure', async () => {
     const ipc = bridge(vi.fn().mockRejectedValueOnce(new Error('sensitive raw details'))
-      .mockResolvedValueOnce({ name: 'Aether Agent Studio', version: '0.2.0' }));
+      .mockResolvedValueOnce({ ok: true, data: { name: 'Aether Agent Studio', version: '0.2.0' } }));
     const user = userEvent.setup();
     render(<App />);
     await user.click(nav('Settings'));
@@ -113,7 +114,7 @@ describe('workspace prototype', () => {
   });
 
   it('rejects malformed app information', async () => {
-    bridge(vi.fn().mockResolvedValue({ name: '', version: 'x' }));
+    bridge(vi.fn().mockResolvedValue({ ok: true, data: { name: '', version: 'x' } }));
     render(<App />);
     await userEvent.setup().click(nav('Settings'));
     expect(await screen.findByRole('alert')).toBeVisible();
@@ -124,5 +125,26 @@ describe('workspace prototype', () => {
     render(<App />);
     await userEvent.setup().click(nav('Settings'));
     expect(screen.getByRole('region', { name: 'Desktop details unavailable' })).toBeVisible();
+  });
+
+  it.each(errorCodeSchema.options)('shows a safe error and retries after %s', async (code) => {
+    const ipc = bridge(vi.fn().mockResolvedValueOnce(failure(code))
+      .mockResolvedValueOnce({ ok: true, data: { name: 'Aether Agent Studio', version: '0.3.0' } }));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Settings'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Application details could not be loaded.');
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('0.3.0')).toBeVisible();
+    expect(ipc).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a forged public error containing internal details', async () => {
+    const sensitive = 'C:\\private\\database.sqlite sk-sensitive-test-token';
+    bridge(vi.fn().mockResolvedValue({ ok: false, error: { code: 'INTERNAL_ERROR', message: sensitive } }));
+    render(<App />);
+    await userEvent.setup().click(nav('Settings'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Application details could not be loaded.');
+    expect(screen.queryByText(sensitive)).not.toBeInTheDocument();
   });
 });

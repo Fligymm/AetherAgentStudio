@@ -1,5 +1,9 @@
 # 安全基线
 
+2026-10-27 页面安全专项实现及证据边界见 [PAGE_SECURITY_REPORT.md](PAGE_SECURITY_REPORT.md)。以下早期设计状态不代表所有控制项仍未实现，也不表示已通过完整安全验收。
+
+Phase 2-A 数据库基础设施实现及边界见 [DATABASE_PHASE2A_REPORT.md](DATABASE_PHASE2A_REPORT.md)。
+
 状态：设计决策，尚未实现和验证。
 
 ## 默认策略

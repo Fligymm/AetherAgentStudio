@@ -1,5 +1,9 @@
 # 测试计划
 
+2026-10-27 页面安全专项实际执行结果见 [PAGE_SECURITY_REPORT.md](PAGE_SECURITY_REPORT.md)。以下保留的早期状态描述不是当前测试执行结果。
+
+Phase 2-A 数据库测试结果见 [DATABASE_PHASE2A_REPORT.md](DATABASE_PHASE2A_REPORT.md)。
+
 状态：测试策略，当前尚未安装测试依赖或执行项目测试。
 
 ## 分层

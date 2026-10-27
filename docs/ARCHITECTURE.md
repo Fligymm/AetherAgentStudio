@@ -9,6 +9,7 @@
 - 共享层放置类型、Zod Schema 和协议，不放置 Node 专属能力。
 - 应用服务、Runtime、Policy、Tool Registry、Audit 和 Repository 分层，禁止 UI 直接调用基础设施。
 - SQLite 通过 Repository 与版本化迁移访问；密钥只保存安全存储引用。
+- Phase 2-A 基础设施使用 Main 进程内置 `node:sqlite`，数据库位于 `userData/data/aether.sqlite`；Renderer 不接触连接。
 
 ## 目录规划
 
