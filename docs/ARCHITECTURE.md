@@ -16,6 +16,7 @@
 - B2-3 已建立 Models UI → Preload → `provider:test-connection`/`provider:cancel-test` → Main 协调器 → `ProviderConnectionService` 的最小连接测试链路；请求只含 `modelConfigId`，结果只含固定公开投影和错误码。
 - B2-4 已建立 Models UI → Preload → `model:create`/`model:update`/`model:delete` → Main `ConfigurationService` → Repository 的模型配置写入链路；写入使用严格 Schema、可信 sender 和 `expectedVersion`，删除受凭据绑定及 Agent 引用保护。
 - B2-5a 建立 Models UI → Preload → `credential:save`/`credential:delete` → Main `CredentialService` → `CredentialStore` + Repository 引用更新的凭据链路。密钥只由 Main 写入受保护存储，业务库仅存引用；响应仅含公开模型与绑定状态，Provider 连接测试复用同一存储实例。
+- B2-5b 使用临时 SQLite + `FileCredentialStore` 验证保存、重启、替换和解绑；目标字段变化仍只清除绑定，不自动删除旧密文。该测试使用测试用可逆变换，不代表真实 `safeStorage` 已验证。
 
 ## 目录规划
 

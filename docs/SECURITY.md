@@ -8,7 +8,7 @@ Phase 2-A 数据库基础设施实现及边界见 [DATABASE_PHASE2A_REPORT.md](D
 
 Phase 3 Tool Registry、Policy Engine、受控执行和审计接口为 Main 侧最小安全闭环；尚未接通 Renderer IPC、审批 UI、Agent Runtime 或持久化审计。
 
-2026-11-12 B2-1、B2-2、B2-3、B2-4 已人工验收；B2-5a 已把凭据保存/替换/解绑接入 Main IPC、Preload 与 Models UI：密钥只进入 Main 的受保护存储，业务库仅保存 `credential:<uuid>` 引用，结果和错误不返回密钥或引用，数据库失败时清理新写入的密文。B2-5a 仍待人工验收。测试只使用 `MemoryCredentialStore`、临时 SQLite、本机回环 mock/fake tester，未写真实凭据、未发起真实云端/本地模型请求；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
+2026-11-12 B2-1、B2-2、B2-3、B2-4、B2-5a 已人工验收；B2-5b 用 `FileCredentialStore` + 临时 SQLite 验证保存、重启、替换和解绑；目标字段变化仍只清除绑定，**不自动删除旧密文**（用户明确选择保留可恢复性），孤儿密文仍是已知限制。B2-5b 待人工验收。测试只使用 `MemoryCredentialStore`、`FileCredentialStore`（注入测试用可逆变换）、临时 SQLite、本机回环 mock/fake tester，未写真实凭据、未验证真实 `safeStorage`、未发起真实云端/本地模型请求；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
 
 状态：设计决策，尚未实现和验证。
 

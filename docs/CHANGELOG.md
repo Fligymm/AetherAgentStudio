@@ -2,13 +2,20 @@
 
 ## Unreleased
 
-### 2026-11-12 / B2-5a 凭据保存/替换/解绑 IPC/Preload/UI（待人工验收）
+### 2026-11-12 / B2-5b 凭据文件持久化验证（待人工验收）
+
+- 新增临时 SQLite + `FileCredentialStore` + 测试用可逆变换的持久化测试，覆盖保存后重启读取、替换、解绑、重开和幂等删除；不代表真实 `safeStorage` 验证。
+- 目标字段变化时继续只清除绑定，**不自动删除旧密文**；用户已确认保留旧凭据的可恢复性，孤儿密文仍是已知限制。
+- 加密不可用时保存失败关闭，模型版本和绑定不变。
+- 新增 3 项测试；定向 1 文件 / 3 项、完整 34 文件 / 825 项、两套类型检查、构建和目标 ESLint 通过。未写真实凭据、未发起真实模型请求；待人工验收。
+
+### 2026-11-12 / B2-5a 凭据保存/替换/解绑 IPC/Preload/UI（已人工验收）
 
 - 新增 `credential:save`/`credential:delete` 严格契约，结果只返回公开模型和 `credentialBound`，不接受或返回 `credentialRef`、认证头或额外字段。
 - 新增 Main-only `CredentialService`：先写加密存储再按 `expectedVersion` 更新数据库引用；数据库失败清理新密文，旧密文清理失败不回滚成功绑定；解绑先移除引用再尽力删除密文。
 - 生产装配让凭据服务与 Provider 连接测试共享同一个 `safeStorage` 存储实例；Repository 仅新增内部引用更新方法，业务库仍只存 `credential:<uuid>`。
 - Models UI 增加密码输入、保存/移除/取消、固定公开错误和成功提示；成功或取消后清除输入，密钥不进入模型草稿。
-- 新增 17 项测试（生命周期 9、共享 IPC 3、Preload 2、Renderer 3）；定向 4 文件 / 134 项、完整 33 文件 / 822 项、两套类型检查、目标 ESLint 和构建通过。测试仅使用 `MemoryCredentialStore` 和临时 SQLite，不写真实凭据、不发起真实模型请求；待人工验收。
+- 新增 17 项测试（生命周期 9、共享 IPC 3、Preload 2、Renderer 3）；定向 4 文件 / 134 项、完整 33 文件 / 822 项、两套类型检查、目标 ESLint 和构建通过。测试仅使用 `MemoryCredentialStore` 和临时 SQLite，不写真实凭据、不发起真实模型请求；该切片随后已人工验收。
 
 ### 2026-11-12 / B2-4 模型配置管理 IPC/Preload/UI（已人工验收）
 

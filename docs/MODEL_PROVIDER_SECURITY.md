@@ -1,6 +1,6 @@
-# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a）
+# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b）
 
-状态：B2-1、B2-2、B2-3、B2-4 已人工验收；B2-5a 已实现凭据保存/替换/解绑的受控 IPC/UI，待人工验收。B2-5a **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore` 和临时 SQLite。B2 尚未整体完成，真实凭据与真实模型验证仍需单独授权。
+状态：B2-1、B2-2、B2-3、B2-4、B2-5a 已人工验收；B2-5b 已实现 `FileCredentialStore` 持久化验证，待人工验收。B2-5b **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore`/`FileCredentialStore`（测试用可逆变换）和临时 SQLite。目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实 `safeStorage`、真实凭据与真实模型验证仍需单独授权。
 
 ## 1. 范围
 
@@ -41,10 +41,16 @@ B2-5a 扩展凭据生命周期：
 - 结果只含公开模型与 `credentialBound`，不返回密钥或引用；Preload 与 Models UI 不把密钥放入模型草稿；
 - 生产装配与 Provider 连接测试共享同一个 `safeStorage` 存储实例。
 
+B2-5b 硬化：
+
+- 目标字段变化仍只清除数据库绑定；按用户确认**不自动删除旧密文**，保留可恢复性，孤儿密文继续列入已知限制。
+- 新增 `FileCredentialStore` + 临时 SQLite 的保存、重启、替换、解绑、幂等删除和加密不可用失败关闭测试；注入测试用可逆变换，不调用真实 `safeStorage`。
+- 未新增 Renderer 字段、权限或生产写入路径；测试值不进入 IPC 响应、模型投影或日志。
+
 不包含：
 
 - 真实模型生成、流式输出、工具调用、重试或对话历史；
-- 真实凭据写入、真实云端/本地模型验证；
+- 真实凭据写入、真实 `safeStorage` 集成、真实云端/本地模型验证；
 - 凭据恢复、轮换策略、备份/迁移、OS 凭据库条目隔离；
 - 任意 Shell、文件工具、Agent Runtime 或审批 UI。
 
@@ -120,9 +126,17 @@ B2-5a 扩展凭据生命周期：
 - `CredentialService` 不接受 `credentialRef`：引用由 Main 生成，避免调用方指定或复用其他模型的引用。
 - 保存顺序为“先写密文、再更新引用”；数据库更新失败时删除刚写入的密文，避免孤儿；旧密文删除失败时保留成功绑定，孤儿不可通过模型引用使用。
 - 解绑顺序为“先删引用、再删密文”；密文删除失败不影响解绑结果；没有绑定时按版本校验后幂等返回。
-- 目标字段变化仍由 `ConfigurationService` 清除引用；旧密文不会自动删除，B2-5a 不在该路径上扩大清理权限。
+- 目标字段变化仍由 `ConfigurationService` 清除引用；旧密文不会自动删除，B2-5a/B2-5b 均不在该路径上扩大清理权限。
 - Models UI 使用独立密码表单；密钥不进入模型草稿，成功/取消后清除，错误只显示固定公开文案。连接测试结果在保存/替换/解绑后重置。
-- 测试只使用 `MemoryCredentialStore`；真实 `FileCredentialStore`/`safeStorage` 写入未在本切片验证。
+- B2-5a 只使用 `MemoryCredentialStore`；真实 `safeStorage` 写入未在该切片验证。
+- B2-5b 使用 `FileCredentialStore` 与测试用可逆变换验证文件持久化/重开，不调用真实 `safeStorage`，不自动删除目标变更后的旧密文。
+
+### B2-5b 凭据文件持久化验证
+
+- 测试用可逆变换仅用于区分明文/密文和验证重开；不提供真实加密强度，不能替代 OS `safeStorage` 验证。
+- 持久化测试覆盖文件不出现明文、重启后引用/密文可读、替换后旧条目删除且新条目持久化、解绑后重开无引用/密文、无绑定删除幂等。
+- 加密不可用时保存返回 `CREDENTIAL_UNAVAILABLE`，模型版本和绑定不变。
+- 目标字段变化仍只清除绑定；旧密文保留，避免不可恢复的隐式删除。该选择由用户确认，孤儿密文是已知限制。
 
 ## 6. 凭据存储
 
@@ -156,15 +170,15 @@ Main 内部 `ProviderFailureCode` 到公开错误码的映射是固定的；原�
 实际执行（2026-11-12，Windows，Node 24.18.0）：
 
 ```text
-npx vitest run tests/credential-service.test.ts tests/ipc.test.ts tests/preload.test.ts tests/renderer.test.tsx
-# 4 files / 134 tests passed
+npx vitest run tests/credential-persistence.test.ts
+# 1 file / 3 tests passed
 
 npm run test:unit
-# 33 files / 822 tests passed
+# 34 files / 825 tests passed
 
 npm test
-# unit: 33 files / 822 tests passed
-# isolation: 150 tests passed（结束文档/分支编辑后重跑）
+# unit: 34 files / 825 tests passed
+# isolation: 150 tests passed
 
 npx tsc -p tsconfig.electron.json --noEmit   # exit 0
 npm run typecheck                            # exit 0
@@ -172,16 +186,16 @@ npx eslint src tests                         # exit 0
 npm run build                                # exit 0
 ```
 
-B2-5a 新增 17 项：凭据生命周期 9、共享 IPC 3、Preload 2、Renderer 3；完整单元测试从 805 增至 822。B2-4 此前新增 9 项。
+B2-5b 新增 3 项文件存储持久化测试；完整单元测试从 822 增至 825。B2-5a 此前新增 17 项。
 
 `npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对源文件和测试执行 `npx eslint src tests` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore` 和 mock 服务，不启动 Electron；B2-5a 的真实 `FileCredentialStore`/`safeStorage` 读写未验证。
+B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；`FileCredentialStore` 已用临时文件和测试用加密验证，真实 `safeStorage` 写入仍未验证。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4 已人工验收；B2-5a 的保存/替换/解绑、版本冲突和 Renderer 脱敏待人工验收。
-2. 真实凭据写入、恢复/轮换策略、OS 凭据库条目隔离、真实云端/本地模型验证仍需单独授权；`MemoryCredentialStore` 只能证明服务编排，不证明真实存储介质。
+1. B2-3、B2-4、B2-5a 已人工验收；B2-5b 的文件存储持久化、替换/解绑和失败关闭待人工验收。
+2. 真实 `safeStorage`、真实凭据写入、恢复/轮换策略、OS 凭据库条目隔离、真实云端/本地模型验证仍需单独授权；`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不证明真实 OS 加密。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
 3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。
-5. 在 B2-5a 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
+5. 在 B2-5b 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
