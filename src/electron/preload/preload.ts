@@ -9,7 +9,9 @@ import {
   agentDeleteIpcRequestSchema, agentDeleteResultSchema,
   modelListIpcRequestSchema, modelListResultSchema, modelCreateIpcRequestSchema,
   modelUpdateIpcRequestSchema, modelWriteResultSchema, modelDeleteIpcRequestSchema,
-  modelDeleteResultSchema, type AetherAPI,
+  modelDeleteResultSchema, CREDENTIAL_SAVE, CREDENTIAL_DELETE,
+  credentialSaveIpcRequestSchema, credentialDeleteIpcRequestSchema, credentialResultSchema,
+  type AetherAPI,
   SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE, settingsGetResultSchema,
   settingsUpdateIpcRequestSchema, settingsUpdateResultSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
@@ -106,6 +108,22 @@ contextBridge.exposeInMainWorld('aether', {
     let payload: unknown;
     try { payload = await ipcRenderer.invoke(MODEL_DELETE, request); } catch { return failure('IPC_UNAVAILABLE'); }
     const result = modelDeleteResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  saveModelCredential: async (request: unknown) => {
+    if (!credentialSaveIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(CREDENTIAL_SAVE, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = credentialResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  deleteModelCredential: async (request: unknown) => {
+    if (!credentialDeleteIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(CREDENTIAL_DELETE, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = credentialResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
   getSettings: async () => {

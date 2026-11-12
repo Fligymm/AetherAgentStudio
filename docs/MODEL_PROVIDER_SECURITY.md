@@ -1,6 +1,6 @@
-# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4）
+# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a）
 
-状态：B2-1、B2-2、B2-3 与 B2-4 已人工验收。B2-4 开放模型配置创建/编辑/删除，但**不提供凭据输入、绑定、替换或删除，也不发起真实云端或本地模型请求、不读取或写入真实凭据**；测试只使用 fake transport、fake tester、本机回环 mock server 和内存服务。B2 尚未整体完成，下一阶段仍需单独授权凭据生命周期和真实模型验证。
+状态：B2-1、B2-2、B2-3、B2-4 已人工验收；B2-5a 已实现凭据保存/替换/解绑的受控 IPC/UI，待人工验收。B2-5a **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore` 和临时 SQLite。B2 尚未整体完成，真实凭据与真实模型验证仍需单独授权。
 
 ## 1. 范围
 
@@ -31,14 +31,21 @@ B2-4 扩展模型配置管理：
 
 - 创建/更新/删除使用严格 ModelConfig Schema，Renderer 不能提交 `credentialRef`、密钥或额外字段；
 - 更新必须携带 `expectedVersion`；删除要求确认并继续受凭据绑定及 Agent 引用保护；
-- 凭据输入、绑定、轮换和删除仍不包含。
+- 凭据输入、绑定、轮换和删除仍不包含，后续由 B2-5a 单独开放。
+
+B2-5a 扩展凭据生命周期：
+
+- 共享严格请求契约：保存只接受 `{ id, expectedVersion, secret }`，删除只接受 `{ id, expectedVersion }`，额外字段拒绝；
+- Main-only `CredentialService`：生成新引用、写入受保护存储、以 `expectedVersion` 更新数据库引用；数据库失败清理新密文，旧密文清理失败不回滚成功绑定；
+- 解绑先移除数据库引用，再尽力删除密文；无绑定删除为版本化幂等操作；
+- 结果只含公开模型与 `credentialBound`，不返回密钥或引用；Preload 与 Models UI 不把密钥放入模型草稿；
+- 生产装配与 Provider 连接测试共享同一个 `safeStorage` 存储实例。
 
 不包含：
 
 - 真实模型生成、流式输出、工具调用、重试或对话历史；
-- 模型配置与凭据的绑定、轮换、删除生命周期；
-- 凭据输入、替换、删除 UI；
-- 真实云端/本地模型验证、真实凭据写入；
+- 真实凭据写入、真实云端/本地模型验证；
+- 凭据恢复、轮换策略、备份/迁移、OS 凭据库条目隔离；
 - 任意 Shell、文件工具、Agent Runtime 或审批 UI。
 
 ## 2. 威胁模型
@@ -49,7 +56,7 @@ B2-4 扩展模型配置管理：
 | 云端任务被静默切到本地或反向切换 | Provider 类型与端点规则绑定；Ollama 仅回环，云端仅公网 HTTPS；传输层固定本次解析地址 | 用户确认与运行时目标绑定仍属后续 |
 | 重定向绕过端点准入 | 传输层不跟随 3xx，适配器将 3xx 映射为 `ENDPOINT_REJECTED` | 无 |
 | DNS 重绑定 | 先用 `resolveEndpoint` 解析并校验，再把第一个地址交给 `hostname`；传输层不调用系统 DNS | 单地址无回退；IPv6/多地址策略仍可加强 |
-| 凭据进入普通数据库、日志、错误或 Renderer | 业务库只存引用；仅服务层读取并注入认证头；结果不含密钥；错误固定码 | 同一用户权限下的恶意进程、内存转储、系统级备份 |
+| 凭据进入普通数据库、日志、错误或 Renderer | 业务库只存引用；B2-5a 凭据服务在 Main 写入受保护存储，响应不含密钥/引用；错误固定码 | 同一用户权限下的恶意进程、内存转储、系统级备份 |
 | 凭据文件被篡改/损坏 | 严格 JSON/版本/base64 校验；解密失败、加密不可用均失败关闭，不重置文件 | 文件删除导致凭据丢失；恢复/轮换流程 |
 | Provider 返回超大、畸形或恶意响应 | 传输层 256 KiB 上限；JSON + Zod 形状校验；错误不包含响应正文 | 流式响应、压缩炸弹、复杂嵌套 JSON 的 CPU/内存预算 |
 | TLS 被降级或证书错误被忽略 | 使用 `https.request`，不设置 `rejectUnauthorized: false`；SNI 使用原始主机名 | 尚无真实 HTTPS 集成测试；证书/代理/企业 TLS 检查待后续 |
@@ -107,6 +114,16 @@ B2-4 扩展模型配置管理：
 - Renderer 可编辑名称、Provider、端点、模型名和能力声明；目标（Provider/端点/模型名）变化时服务清除既有凭据引用，避免跨目标复用旧密钥。
 - 当前不提供凭据输入、绑定、轮换或删除；因此可创建无凭据模型，但云端连接测试可能因缺少凭据失败。
 
+### B2-5a 凭据生命周期 IPC 与 UI
+
+- 新增 `credential:save`、`credential:delete`；处理器复用可信 sender、严格请求/响应 Schema 和固定错误映射，结果只含公开模型与 `credentialBound`。
+- `CredentialService` 不接受 `credentialRef`：引用由 Main 生成，避免调用方指定或复用其他模型的引用。
+- 保存顺序为“先写密文、再更新引用”；数据库更新失败时删除刚写入的密文，避免孤儿；旧密文删除失败时保留成功绑定，孤儿不可通过模型引用使用。
+- 解绑顺序为“先删引用、再删密文”；密文删除失败不影响解绑结果；没有绑定时按版本校验后幂等返回。
+- 目标字段变化仍由 `ConfigurationService` 清除引用；旧密文不会自动删除，B2-5a 不在该路径上扩大清理权限。
+- Models UI 使用独立密码表单；密钥不进入模型草稿，成功/取消后清除，错误只显示固定公开文案。连接测试结果在保存/替换/解绑后重置。
+- 测试只使用 `MemoryCredentialStore`；真实 `FileCredentialStore`/`safeStorage` 写入未在本切片验证。
+
 ## 6. 凭据存储
 
 - 引用格式：`credential:<lowercase-uuid>`；语法合法不代表调用者拥有该引用。
@@ -139,15 +156,15 @@ Main 内部 `ProviderFailureCode` 到公开错误码的映射是固定的；原�
 实际执行（2026-11-12，Windows，Node 24.18.0）：
 
 ```text
-npx vitest run tests/ipc.test.ts tests/preload.test.ts tests/renderer.test.tsx
-# 3 files / 117 tests passed
+npx vitest run tests/credential-service.test.ts tests/ipc.test.ts tests/preload.test.ts tests/renderer.test.tsx
+# 4 files / 134 tests passed
 
 npm run test:unit
-# 32 files / 805 tests passed
+# 33 files / 822 tests passed
 
 npm test
-# unit: 32 files / 805 tests passed
-# isolation: 150 tests passed
+# unit: 33 files / 822 tests passed
+# isolation: 150 tests passed（结束文档/分支编辑后重跑）
 
 npx tsc -p tsconfig.electron.json --noEmit   # exit 0
 npm run typecheck                            # exit 0
@@ -155,16 +172,16 @@ npx eslint src tests                         # exit 0
 npm run build                                # exit 0
 ```
 
-B2-4 新增 9 项：共享 IPC 契约 4、Preload 2、Renderer 3；完整单元测试从 796 增至 805。B2-3 此前新增 28 项（共享 3、Main 19、Preload 3、Renderer 3）。
+B2-5a 新增 17 项：凭据生命周期 9、共享 IPC 3、Preload 2、Renderer 3；完整单元测试从 805 增至 822。B2-4 此前新增 9 项。
 
-`npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对 B2-4 源文件和测试执行 `npx eslint src tests` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
+`npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对源文件和测试执行 `npx eslint src tests` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4 的 IPC/UI 测试使用 fake tester、签名结果和 mock 服务，不启动 Electron。
+B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore` 和 mock 服务，不启动 Electron；B2-5a 的真实 `FileCredentialStore`/`safeStorage` 读写未验证。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4 已人工验收；模型配置 CRUD、版本冲突、删除保护固定错误已确认。
-2. 模型管理 UI 仍需要凭据输入、绑定、替换/删除；凭据生命周期需单独设计，不能由本次连接测试入口或模型 CRUD 代替。
+1. B2-3、B2-4 已人工验收；B2-5a 的保存/替换/解绑、版本冲突和 Renderer 脱敏待人工验收。
+2. 真实凭据写入、恢复/轮换策略、OS 凭据库条目隔离、真实云端/本地模型验证仍需单独授权；`MemoryCredentialStore` 只能证明服务编排，不证明真实存储介质。
 3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。
-5. 在完成凭据生命周期和真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
+5. 在 B2-5a 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。

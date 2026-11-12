@@ -45,7 +45,7 @@ describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
     const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
-    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection']);
+    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection']);
     expect(await api.getAppInfo()).toEqual(payload);
     expect(expose).toHaveBeenCalledTimes(1);
     expect(require).toHaveBeenCalledWith('electron');
@@ -193,6 +193,71 @@ describe('sandbox preload bundle', () => {
       .toEqual(failure('CONFLICT'));
     expect(await execute(new Error('C:\\private\\secret-key'), true)
       .api.deleteModel({ id, expectedVersion: 1 })).toEqual(failure('IPC_UNAVAILABLE'));
+  });
+
+  it('validates credential save requests and replies without echoing the secret', async () => {
+    const id = '00000000-0000-4000-8000-000000000020';
+    const request = { id, expectedVersion: 1, secret: 'sk-test-credential-value' };
+    const model = {
+      id, version: 2, name: 'Local candidate', providerType: 'ollama' as const,
+      baseUrl: 'http://127.0.0.1:11434', modelName: 'llama3',
+      capabilities: { streaming: true, toolCalling: false },
+      createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T02:00:00.000Z',
+    };
+    const payload = { ok: true, data: { model, credentialBound: true } };
+    const { api, invoke } = execute(payload);
+    expect(await api.saveModelCredential(request)).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('credential:save', request);
+    for (const input of [undefined, {}, { id, expectedVersion: 1 },
+      { id, expectedVersion: 1, secret: '' }, { id, expectedVersion: 1, secret: 'line\nbreak' },
+      { id, expectedVersion: 1, secret: ' value ' },
+      { ...request, credentialRef: `credential:${id}` }, { ...request, apiKey: 'extra' },
+      { id: 'bad', expectedVersion: 1, secret: 'x' }, { id, expectedVersion: 1.5, secret: 'x' }]) {
+      expect(await api.saveModelCredential(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+    for (const malformed of [
+      { ok: true, data: { model } },
+      { ok: true, data: { model, credentialBound: true, secret: request.secret } },
+      { ok: true, data: { model: { ...model, credentialRef: `credential:${id}` }, credentialBound: true } },
+      { ok: true },
+    ]) {
+      expect(await execute(malformed).api.saveModelCredential(request))
+        .toEqual(failure('INVALID_RESPONSE'));
+    }
+    expect(await execute(failure('CREDENTIAL_UNAVAILABLE')).api.saveModelCredential(request))
+      .toEqual(failure('CREDENTIAL_UNAVAILABLE'));
+    expect(await execute(new Error('C:\\private\\secret-key'), true)
+      .api.saveModelCredential(request)).toEqual(failure('IPC_UNAVAILABLE'));
+  });
+
+  it('validates credential delete requests and replies', async () => {
+    const id = '00000000-0000-4000-8000-000000000020';
+    const request = { id, expectedVersion: 2 };
+    const model = {
+      id, version: 3, name: 'Local candidate', providerType: 'ollama' as const,
+      baseUrl: 'http://127.0.0.1:11434', modelName: 'llama3',
+      capabilities: { streaming: true, toolCalling: false },
+      createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T03:00:00.000Z',
+    };
+    const payload = { ok: true, data: { model, credentialBound: false } };
+    const { api, invoke } = execute(payload);
+    expect(await api.deleteModelCredential(request)).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('credential:delete', request);
+    for (const input of [undefined, {}, { id, expectedVersion: 2, secret: 'not-allowed' },
+      { id: 'bad', expectedVersion: 2 }, { id, expectedVersion: 0 }, { id, expectedVersion: 2, force: true }]) {
+      expect(await api.deleteModelCredential(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+    for (const malformed of [{ ok: true, data: {} }, { ok: true, data: null },
+      { ok: true, data: { model, credentialBound: false }, extra: true }, { ok: true }]) {
+      expect(await execute(malformed).api.deleteModelCredential(request))
+        .toEqual(failure('INVALID_RESPONSE'));
+    }
+    expect(await execute(failure('CONFLICT')).api.deleteModelCredential(request))
+      .toEqual(failure('CONFLICT'));
+    expect(await execute(new Error('C:\\private\\secret-key'), true)
+      .api.deleteModelCredential(request)).toEqual(failure('IPC_UNAVAILABLE'));
   });
 
   it('sends only a model id for provider connection tests', async () => {

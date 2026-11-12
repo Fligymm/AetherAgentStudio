@@ -16,7 +16,9 @@ import {
 } from './app-settings.js';
 import {
   providerConnectionTestRequestSchema, providerConnectionTestResultSchema,
-  type ProviderConnectionTestResult,
+  modelCredentialSaveRequestSchema, modelCredentialDeleteRequestSchema,
+  modelCredentialResultSchema,
+  type ProviderConnectionTestResult, type ModelCredentialResult,
 } from './model-provider.js';
 export { appSettingsSchema } from './app-settings.js';
 
@@ -76,6 +78,11 @@ export const modelDeleteIpcRequestSchema = z.tuple([modelConfigDeleteRequestSche
 export const modelDeletePayloadSchema = z.strictObject({ id: configurationIdSchema });
 export const modelDeleteResultSchema = resultSchema(modelDeletePayloadSchema);
 export type ModelDeletePayload = z.infer<typeof modelDeletePayloadSchema>;
+export const CREDENTIAL_SAVE = 'credential:save';
+export const CREDENTIAL_DELETE = 'credential:delete';
+export const credentialSaveIpcRequestSchema = z.tuple([modelCredentialSaveRequestSchema]);
+export const credentialDeleteIpcRequestSchema = z.tuple([modelCredentialDeleteRequestSchema]);
+export const credentialResultSchema = resultSchema(modelCredentialResultSchema);
 export const SETTINGS_GET = 'settings:get';
 export const SETTINGS_INIT = 'settings:init';
 export const SETTINGS_UPDATE = 'settings:update';
@@ -101,6 +108,8 @@ export interface AetherAPI {
   createModel: (draft: unknown) => Promise<Result<PublicModelConfig>>;
   updateModel: (request: unknown) => Promise<Result<PublicModelConfig>>;
   deleteModel: (request: unknown) => Promise<Result<ModelDeletePayload>>;
+  saveModelCredential: (request: unknown) => Promise<Result<ModelCredentialResult>>;
+  deleteModelCredential: (request: unknown) => Promise<Result<ModelCredentialResult>>;
   getSettings: () => Promise<Result<AppSettings>>;
   initializeSettings: () => Promise<Result<AppSettings>>;
   updateSettings: (request: unknown) => Promise<Result<AppSettings>>;

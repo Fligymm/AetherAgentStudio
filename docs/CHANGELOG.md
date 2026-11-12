@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2026-11-12 / B2-5a 凭据保存/替换/解绑 IPC/Preload/UI（待人工验收）
+
+- 新增 `credential:save`/`credential:delete` 严格契约，结果只返回公开模型和 `credentialBound`，不接受或返回 `credentialRef`、认证头或额外字段。
+- 新增 Main-only `CredentialService`：先写加密存储再按 `expectedVersion` 更新数据库引用；数据库失败清理新密文，旧密文清理失败不回滚成功绑定；解绑先移除引用再尽力删除密文。
+- 生产装配让凭据服务与 Provider 连接测试共享同一个 `safeStorage` 存储实例；Repository 仅新增内部引用更新方法，业务库仍只存 `credential:<uuid>`。
+- Models UI 增加密码输入、保存/移除/取消、固定公开错误和成功提示；成功或取消后清除输入，密钥不进入模型草稿。
+- 新增 17 项测试（生命周期 9、共享 IPC 3、Preload 2、Renderer 3）；定向 4 文件 / 134 项、完整 33 文件 / 822 项、两套类型检查、目标 ESLint 和构建通过。测试仅使用 `MemoryCredentialStore` 和临时 SQLite，不写真实凭据、不发起真实模型请求；待人工验收。
+
 ### 2026-11-12 / B2-4 模型配置管理 IPC/Preload/UI（已人工验收）
 
 - 新增 `model:create`/`model:update`/`model:delete` 共享 IPC 契约，复用严格 ModelConfig Schema、可信 sender 和 `expectedVersion`；凭据引用不能由 Renderer 提交。

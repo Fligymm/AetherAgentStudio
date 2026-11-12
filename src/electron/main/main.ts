@@ -12,12 +12,15 @@ import {
   MODEL_LIST, modelListIpcRequestSchema, modelPageSchema,
   MODEL_CREATE, MODEL_UPDATE, MODEL_DELETE, modelCreateIpcRequestSchema, modelUpdateIpcRequestSchema,
   modelDeleteIpcRequestSchema, modelDeletePayloadSchema,
+  CREDENTIAL_SAVE, CREDENTIAL_DELETE, credentialSaveIpcRequestSchema,
+  credentialDeleteIpcRequestSchema,
   SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE,
   settingsUpdateIpcRequestSchema, appSettingsSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
+import { modelCredentialResultSchema } from '../../shared/model-provider.js';
 import { createRequestHandler } from './ipc/handle-request.js';
 import { IpcFailure } from './ipc/handle-request.js';
 import { isTrustedSource, type IpcSource } from './ipc/trusted-source.js';
@@ -28,6 +31,7 @@ import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
+import { CredentialService } from './services/credential-service.js';
 import { ProviderConnectionService } from './services/provider-connection-service.js';
 import {
   createProviderConnectionCancelHandler, createProviderConnectionTestHandler,
@@ -122,12 +126,13 @@ const managedWindows = new Set<BrowserWindow>();
 let databaseManager: DatabaseManager | undefined;
 let agentService: AgentService | undefined;
 let configurationService: ConfigurationService | undefined;
+let credentialService: CredentialService | undefined;
 let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
 type MainErrorCode = 'VALIDATION_ERROR' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
-  | 'DATABASE_ERROR' | 'INTERNAL_ERROR';
+  | 'DATABASE_ERROR' | 'CREDENTIAL_UNAVAILABLE' | 'INTERNAL_ERROR';
 function mainErrorCode(code: string): MainErrorCode {
   return ['VALIDATION_ERROR', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT',
-    'DATABASE_ERROR', 'INTERNAL_ERROR'].includes(code)
+    'DATABASE_ERROR', 'CREDENTIAL_UNAVAILABLE', 'INTERNAL_ERROR'].includes(code)
     ? code as MainErrorCode : 'INTERNAL_ERROR';
 }
 
@@ -270,6 +275,24 @@ ipcMain.handle(MODEL_DELETE, createRequestHandler({
     return result.data;
   }, diagnose: (diagnostic) => console.warn('model:delete failed', diagnostic),
 }));
+ipcMain.handle(CREDENTIAL_SAVE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: credentialSaveIpcRequestSchema, responseSchema: modelCredentialResultSchema,
+  execute: async ([request]) => {
+    if (!credentialService) throw new IpcFailure('CREDENTIAL_UNAVAILABLE');
+    const result = await credentialService.save(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('credential:save failed', diagnostic),
+}));
+ipcMain.handle(CREDENTIAL_DELETE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: credentialDeleteIpcRequestSchema, responseSchema: modelCredentialResultSchema,
+  execute: async ([request]) => {
+    if (!credentialService) throw new IpcFailure('CREDENTIAL_UNAVAILABLE');
+    const result = await credentialService.delete(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('credential:delete failed', diagnostic),
+}));
 const settingsRequestCommon = agentRequestCommon;
 ipcMain.handle(SETTINGS_GET, createRequestHandler({
   ...settingsRequestCommon, requestSchema: z.tuple([]), responseSchema: appSettingsSchema,
@@ -326,10 +349,12 @@ app.whenReady().then(async () => {
   agentService = new AgentService(new AgentRepository(databaseManager, policyReferenceExists));
   const configurationRepository = new ConfigurationRepository(databaseManager);
   configurationService = new ConfigurationService(configurationRepository);
+  const credentialStore = createElectronCredentialStore();
+  credentialService = new CredentialService(configurationRepository, credentialStore);
   providerConnectionCoordinator = new ProviderConnectionCoordinator(
     new ProviderConnectionService(
       configurationRepository,
-      createElectronCredentialStore(),
+      credentialStore,
       createProviderMap(new NodeHttpTransport()),
     ),
   );

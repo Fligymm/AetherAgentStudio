@@ -12,4 +12,6 @@ B2-3 更新：在已验收的 Provider 连接测试服务之上，Models 页面�
 
 B2-4 更新：Models 页面增加模型配置创建、编辑和删除。请求经 `model:create`/`model:update`/`model:delete` 进入 Main，使用严格 Schema、可信 sender 和 `expectedVersion`；删除要求确认，受凭据绑定和 Agent 引用保护。表单只编辑名称、Provider、端点、模型名和能力声明，不提供凭据输入；Provider/端点/模型名变化会清除既有凭据引用。新增 9 项测试，完整 32 文件 / 805 项；B2-4 已人工验收。
 
+B2-5a 更新：每个模型增加独立的 “Credential” 操作，打开密码输入表单，经 `credential:save` 绑定或替换，经 `credential:delete` 解绑；移除前要求确认。请求携带 `expectedVersion`，结果只更新公开模型和绑定提示。密钥不进入模型草稿，输入框使用 `type="password"`，成功或取消后关闭并清除；错误只显示固定公开文案。新增 3 项 Renderer 测试，完整 33 文件 / 822 项；B2-5a 待人工验收。
+
 验证（B1-14 历史）：`npm run test:unit`（25 文件、620 项）；`npm run typecheck`；`npx tsc -p tsconfig.electron.json --noEmit`；`npm run lint`。

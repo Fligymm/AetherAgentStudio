@@ -1,4 +1,4 @@
-import { Boxes, Cloud, Monitor, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Boxes, Cloud, KeyRound, Monitor, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui';
 import { failure, type ErrorCode } from '../../../shared/result';
@@ -13,6 +13,10 @@ function testMessage(code: ErrorCode) {
 type Editor =
   | { mode: 'create'; draft: ModelConfigDraft }
   | { mode: 'edit'; id: string; version: number; draft: ModelConfigDraft };
+
+type CredentialEditor = {
+  id: string; version: number; name: string; secret: string;
+};
 
 function blankDraft(): ModelConfigDraft {
   return {
@@ -41,15 +45,31 @@ export function ModelsPage() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | undefined>();
   const [writeError, setWriteError] = useState<string | undefined>();
+  const [credentialEditor, setCredentialEditor] = useState<CredentialEditor | undefined>();
+  const [credentialBusy, setCredentialBusy] = useState(false);
+  const [credentialNotice, setCredentialNotice] = useState<string | undefined>();
 
   const openCreate = () => {
     setWriteError(undefined);
+    setCredentialEditor(undefined);
+    setCredentialNotice(undefined);
     setEditor({ mode: 'create', draft: blankDraft() });
   };
 
   const openEdit = (model: PublicModelConfig) => {
     setWriteError(undefined);
+    setCredentialEditor(undefined);
+    setCredentialNotice(undefined);
     setEditor({ mode: 'edit', id: model.id, version: model.version, draft: draftFor(model) });
+  };
+
+  const openCredential = (model: PublicModelConfig) => {
+    setWriteError(undefined);
+    setEditor(undefined);
+    setCredentialNotice(undefined);
+    setCredentialEditor({
+      id: model.id, version: model.version, name: model.name, secret: '',
+    });
   };
 
   const updateDraft = (patch: Partial<ModelConfigDraft>) => {
@@ -100,6 +120,8 @@ export function ModelsPage() {
       }
       tests.reset(model.id);
       setEditor(undefined);
+      setCredentialEditor(undefined);
+      setCredentialNotice(undefined);
       models.retry();
     } catch {
       setWriteError(failure('IPC_UNAVAILABLE').error.message);
@@ -108,10 +130,66 @@ export function ModelsPage() {
     }
   };
 
+  const saveCredential = async () => {
+    if (!credentialEditor || !window.aether) return;
+    setCredentialBusy(true);
+    setWriteError(undefined);
+    setCredentialNotice(undefined);
+    try {
+      const result = await window.aether.saveModelCredential({
+        id: credentialEditor.id,
+        expectedVersion: credentialEditor.version,
+        secret: credentialEditor.secret,
+      });
+      if (!result.ok) {
+        setWriteError(failure(result.error.code).error.message);
+        return;
+      }
+      tests.reset(credentialEditor.id);
+      setCredentialEditor(undefined);
+      setCredentialNotice('Credential saved. It is not displayed after saving.');
+      models.retry();
+    } catch {
+      setWriteError(failure('IPC_UNAVAILABLE').error.message);
+    } finally {
+      setCredentialBusy(false);
+    }
+  };
+
+  const removeCredential = async () => {
+    if (!credentialEditor || !window.aether
+      || !window.confirm(`Remove the saved credential for ${credentialEditor.name}?`)) return;
+    setCredentialBusy(true);
+    setWriteError(undefined);
+    setCredentialNotice(undefined);
+    try {
+      const result = await window.aether.deleteModelCredential({
+        id: credentialEditor.id,
+        expectedVersion: credentialEditor.version,
+      });
+      if (!result.ok) {
+        setWriteError(failure(result.error.code).error.message);
+        return;
+      }
+      tests.reset(credentialEditor.id);
+      setCredentialEditor(undefined);
+      setCredentialNotice('Credential removed.');
+      models.retry();
+    } catch {
+      setWriteError(failure('IPC_UNAVAILABLE').error.message);
+    } finally {
+      setCredentialBusy(false);
+    }
+  };
+
   return <><PageHeader title="Models" description="One workspace for local and cloud model configurations."
-    action={<Button icon={Plus} variant="primary" onClick={openCreate} disabled={models.status !== 'ready'}
+    action={<Button icon={Plus} variant="primary" onClick={openCreate}
+      disabled={models.status !== 'ready' || credentialBusy}
       aria-describedby="model-note">Add model</Button>} />
     {writeError && <p className="model-test-message model-test-error" role="alert">{writeError}</p>}
+    {credentialNotice && <p className="model-test-message model-test-success" role="status">
+      {credentialNotice}
+    </p>}
     {models.status === 'loading' && <LoadingState />}
     {models.status === 'error' && <ErrorState retry={models.retry} />}
     {models.status === 'unavailable' && <EmptyState icon={Boxes} title="Desktop data unavailable"
@@ -140,15 +218,21 @@ export function ModelsPage() {
             <p>{model.providerType} · {model.modelName}</p>
             <small>{model.baseUrl}</small>
             <div className="model-actions">
-              <Button variant="secondary" onClick={() => void tests.test(model.id)} disabled={testing}>
+              <Button variant="secondary" onClick={() => void tests.test(model.id)}
+                disabled={testing || credentialBusy || credentialEditor !== undefined}>
                 {action}
               </Button>
               {testing && <Button variant="ghost" onClick={() => void tests.cancel(model.id)}
                 disabled={testState.cancelling}>Cancel</Button>}
+              <Button icon={KeyRound} variant="ghost" onClick={() => openCredential(model)}
+                disabled={saving || testing || deletingId === model.id || credentialBusy
+                  || credentialEditor !== undefined}>Credential</Button>
               <Button icon={Pencil} variant="ghost" onClick={() => openEdit(model)}
-                disabled={saving || testing || deletingId === model.id}>Edit</Button>
+                disabled={saving || testing || deletingId === model.id || credentialBusy
+                  || credentialEditor !== undefined}>Edit</Button>
               <Button icon={Trash2} variant="ghost" onClick={() => void remove(model)}
-                disabled={saving || testing || deletingId === model.id}>
+                disabled={saving || testing || deletingId === model.id || credentialBusy
+                  || credentialEditor !== undefined}>
                 {deletingId === model.id ? 'Deleting' : 'Delete'}
               </Button>
             </div>
@@ -165,6 +249,30 @@ export function ModelsPage() {
           <StatusBadge tone={tone}>{badge}</StatusBadge>
         </article>;
       })}
+    </section>}
+    {credentialEditor && <section className="settings-section model-editor" aria-label="Model credential">
+      <h2>Credential for {credentialEditor.name}</h2>
+      <p className="model-editor-note">The value is sent only to the desktop Main process and is never
+        displayed after saving. Saving replaces any credential already bound to this model.</p>
+      <div className="model-form-grid">
+        <label className="model-credential-field" htmlFor="model-credential">API credential
+          <input id="model-credential" type="password" value={credentialEditor.secret}
+            autoComplete="new-password" spellCheck={false} maxLength={8192}
+            onChange={(event) => setCredentialEditor((current) => current
+              ? { ...current, secret: event.target.value } : current)} />
+        </label>
+      </div>
+      <div className="model-actions">
+        <Button variant="primary" onClick={() => void saveCredential()}
+          disabled={credentialBusy || credentialEditor.secret.length === 0}>
+          {credentialBusy ? 'Saving credential' : 'Save credential'}
+        </Button>
+        <Button variant="secondary" onClick={() => void removeCredential()} disabled={credentialBusy}>
+          Remove credential
+        </Button>
+        <Button variant="ghost" onClick={() => setCredentialEditor(undefined)}
+          disabled={credentialBusy}>Cancel</Button>
+      </div>
     </section>}
     {editor && <section className="settings-section model-editor" aria-label={editor.mode === 'create' ? 'Add model' : 'Edit model'}>
       <h2>{editor.mode === 'create' ? 'Add a model' : 'Edit model'}</h2>
@@ -206,7 +314,7 @@ export function ModelsPage() {
         <Button variant="ghost" onClick={() => setEditor(undefined)} disabled={saving}>Cancel</Button>
       </div>
     </section>}
-    <p className="availability-note" id="model-note">Model configuration create, edit and delete run through the desktop Main process. Credential input remains unavailable; changing a target clears any existing credential binding.</p>
+    <p className="availability-note" id="model-note">Model configuration create, edit and delete run through the desktop Main process. Credentials are encrypted by the desktop credential store and never returned to this page; changing a target clears any existing credential binding.</p>
     <h2 className="section-heading">Provider support</h2><div className="card-grid two-columns">
       <Card title="OpenAI-compatible" icon={Cloud}><StatusBadge tone="success">Connection test</StatusBadge>
         <p>Saved cloud configurations are tested against the provider's models endpoint.</p></Card>

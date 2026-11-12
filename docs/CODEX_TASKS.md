@@ -4,6 +4,8 @@
 
 ## 当前执行顺序
 
+最新任务 B2-5a：接入凭据保存/替换/删除的 Main IPC、Preload 白名单与 Models UI。新增 Main-only `CredentialService`，写入复用 `safeStorage` 加密存储，业务库只保存 `credential:<uuid>` 引用；结果只返回公开模型和 `credentialBound`，不返回密钥或引用。UI 使用密码输入，成功或取消后清除；Provider 连接测试与凭据服务共享同一存储实例。仅用 `MemoryCredentialStore` 和临时 SQLite 测试，不写真实凭据；新增 9 项生命周期、3 项共享 IPC、2 项 Preload、3 项 Renderer 测试，完整 33 文件 / 822 项、两套类型检查、构建和目标 ESLint 通过；待人工验收，见 [模型 Provider 安全](MODEL_PROVIDER_SECURITY.md)。
+
 最新任务 B2-4：接入模型配置创建/编辑/删除的 Main IPC、Preload 白名单与 Models UI。复用 Main-only `ConfigurationService`，请求使用严格 Schema 和 `expectedVersion`；删除要求确认并继续受凭据绑定及 Agent 引用保护。UI 只编辑名称、Provider、端点、模型名和能力声明，不提供凭据输入；目标变更会清除既有凭据引用。新增 9 项测试，完整 32 文件 / 805 项、两套类型检查通过；B2-4 已人工验收，见 [模型设置边界](MODEL_SETTINGS_UI.md)。
 
 最新任务 B2-3：将已验收的 Provider 连接测试服务接入 Main IPC、Preload 与 Models UI。新增 `provider:test-connection`/`provider:cancel-test`、按 `modelConfigId` 的活动测试协调器、严格请求/响应校验、逐模型测试/取消状态和固定错误展示；Renderer 不能提交 URL、认证头或密钥。新增 28 项测试，完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。未提供凭据输入/生命周期、未发起真实云端/本地模型请求，B2-3 已人工验收，见 [安全边界](MODEL_PROVIDER_SECURITY.md)。
@@ -42,13 +44,13 @@ B1-14 更新：模型只读列表及设置初始化/版本化更新 UI 已通过
 
 最新任务 B1-3：模型/设置 Main-only 持久化及 v4 迁移已实现，待人工审查；见 [实现与边界](CONFIGURATION_PERSISTENCE.md)。下一步明确 Agent 策略引用/历史事务和数据层剩余接口，尚不接真实模型或生产工具 IPC。
 
-当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4 已人工验收通过**（32 文件 / 805 项、两套类型检查通过；全量 Lint 被既有未跟踪工具文件阻断，B2-4 目标文件 ESLint 通过）。B2 尚未整体完成，凭据生命周期和真实模型验证待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
+当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4 已人工验收通过；B2-5a 已实现，待人工验收**（33 文件 / 822 项、两套类型检查、构建和目标 ESLint 通过；全量 Lint 被既有未跟踪工具文件阻断）。B2 尚未整体完成，真实凭据和真实模型验证待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
 
 历史切片：B1-1 的 Agent 业务契约与有界 JSON 草稿校验见 [契约说明](AGENT_CONTRACTS.md)；B1-2 的 [模型配置与设置契约](MODEL_SETTINGS_CONTRACTS.md)及其后的增量迁移、Main-only Repository/Service 已按专项文档实施。C1/B3 状态不变。
 
 1. P0：复核隔离准备接口的授权语义和根进程身份校验；保持 C1 FAIL、B3 关闭。
 2. P0：为未提交成果建立可追溯基线，按最小任务明确隔离验证授权与人工验收。
-3. P1：B1/B2-1/B2-2/B2-3/B2-4 已人工验收通过；下一步先明确凭据输入/绑定/轮换/删除的授权、存储和 UI 边界，再做真实模型验证，不自动进入 B3。
+3. P1：B1/B2-1/B2-2/B2-3/B2-4 已人工验收通过，B2-5a 待人工验收；验收后再规划真实凭据（仍需单独授权）与真实模型验证，不自动进入 B3。
 4. P1：产品 Phase 3 双模型与安全凭据，再推进 Phase 4 Agent 创建；均以单独任务授权为准。
 5. P0 接入门槛：身份、超时取消、停止证明、审计/副作用一致性满足验收后，才接入 Phase 5/6 Runtime 与工具审批。
 6. P2：核心闭环及安全验收后安排 Windows 安装包和归档。

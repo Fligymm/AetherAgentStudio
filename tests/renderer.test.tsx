@@ -374,6 +374,8 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
   createModel?: ReturnType<typeof vi.fn>;
   updateModel?: ReturnType<typeof vi.fn>;
   deleteModel?: ReturnType<typeof vi.fn>;
+  saveModelCredential?: ReturnType<typeof vi.fn>;
+  deleteModelCredential?: ReturnType<typeof vi.fn>;
 } = {}) {
   const settings = {
     navigationDensity: 'comfortable' as const, reduceMotion: false, appearance: 'dark' as const,
@@ -388,6 +390,14 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
     ?? vi.fn().mockResolvedValue({ ok: true, data: modelFixture });
   const deleteModel = overrides.deleteModel
     ?? vi.fn().mockResolvedValue({ ok: true, data: { id: modelFixture.id } });
+  const saveModelCredential = overrides.saveModelCredential
+    ?? vi.fn().mockResolvedValue({ ok: true, data: {
+      model: { ...modelFixture, version: 2 }, credentialBound: true,
+    } });
+  const deleteModelCredential = overrides.deleteModelCredential
+    ?? vi.fn().mockResolvedValue({ ok: true, data: {
+      model: { ...modelFixture, version: 3 }, credentialBound: false,
+    } });
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
     listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
@@ -398,8 +408,12 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
     initializeSettings: vi.fn().mockResolvedValue({ ok: true, data: settings }),
     updateSettings: vi.fn(),
     testProviderConnection, cancelProviderConnection, createModel, updateModel, deleteModel,
+    saveModelCredential, deleteModelCredential,
   } });
-  return { listModels, createModel, updateModel, deleteModel };
+  return {
+    listModels, createModel, updateModel, deleteModel,
+    saveModelCredential, deleteModelCredential,
+  };
 }
 
 describe('model connection test UI', () => {
@@ -519,5 +533,63 @@ describe('model connection test UI', () => {
     expect(deleteModel).toHaveBeenCalledExactlyOnceWith({
       id: modelFixture.id, expectedVersion: 1,
     });
+  });
+
+  it('saves a credential with the model version and clears the input on success', async () => {
+    const saveModelCredential = vi.fn().mockResolvedValue({ ok: true, data: {
+      model: { ...modelFixture, version: 2 }, credentialBound: true,
+    } });
+    const { listModels } = modelBridge(vi.fn(), { saveModelCredential });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Credential' }));
+    const form = await screen.findByRole('region', { name: 'Model credential' });
+    await user.type(within(form).getByLabelText('API credential'), 'sk-test-renderer-value');
+    await user.click(within(form).getByRole('button', { name: 'Save credential' }));
+    await waitFor(() => expect(listModels).toHaveBeenCalledTimes(2));
+    expect(saveModelCredential).toHaveBeenCalledExactlyOnceWith({
+      id: modelFixture.id, expectedVersion: 1, secret: 'sk-test-renderer-value',
+    });
+    expect(screen.queryByRole('region', { name: 'Model credential' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Credential saved. It is not displayed after saving.')).toBeVisible();
+    expect(screen.queryByDisplayValue('sk-test-renderer-value')).not.toBeInTheDocument();
+  });
+
+  it('removes a credential only after confirmation', async () => {
+    const deleteModelCredential = vi.fn().mockResolvedValue({ ok: true, data: {
+      model: { ...modelFixture, version: 2 }, credentialBound: false,
+    } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { listModels } = modelBridge(vi.fn(), { deleteModelCredential });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Credential' }));
+    const form = await screen.findByRole('region', { name: 'Model credential' });
+    await user.click(within(form).getByRole('button', { name: 'Remove credential' }));
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      'Remove the saved credential for Connection Candidate?',
+    );
+    await waitFor(() => expect(listModels).toHaveBeenCalledTimes(2));
+    expect(deleteModelCredential).toHaveBeenCalledExactlyOnceWith({
+      id: modelFixture.id, expectedVersion: 1,
+    });
+    expect(await screen.findByText('Credential removed.')).toBeVisible();
+  });
+
+  it('shows a fixed credential error and keeps the form for correction', async () => {
+    const saveModelCredential = vi.fn().mockResolvedValue(failure('CREDENTIAL_UNAVAILABLE'));
+    modelBridge(vi.fn(), { saveModelCredential });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Credential' }));
+    const form = await screen.findByRole('region', { name: 'Model credential' });
+    await user.type(within(form).getByLabelText('API credential'), 'sk-test-renderer-value');
+    await user.click(within(form).getByRole('button', { name: 'Save credential' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The model credential is unavailable.');
+    expect(screen.queryByText(/sk-test-renderer-value/)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Model credential' })).toBeVisible();
   });
 });

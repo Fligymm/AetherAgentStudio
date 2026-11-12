@@ -1,6 +1,10 @@
 import { z } from 'zod';
-import { configurationIdSchema, configurationTimestampSchema } from './configuration-fields.js';
-import { credentialRefSchema, modelProviderTypeSchema } from './model-config.js';
+import {
+  configurationExpectedVersionSchema, configurationIdSchema, configurationTimestampSchema,
+} from './configuration-fields.js';
+import {
+  credentialRefSchema, modelProviderTypeSchema, publicModelConfigSchema,
+} from './model-config.js';
 import type { ErrorCode } from './result.js';
 
 export { credentialRefSchema };
@@ -61,3 +65,29 @@ export const credentialSecretSchema = z.string().min(1).max(8192)
   });
 
 export type CredentialSecret = z.infer<typeof credentialSecretSchema>;
+
+/** Renderer submits a secret only to the trusted Main process; it is never projected back. */
+export const modelCredentialSaveRequestSchema = z.strictObject({
+  id: configurationIdSchema,
+  expectedVersion: configurationExpectedVersionSchema,
+  secret: credentialSecretSchema,
+});
+
+export type ModelCredentialSaveRequest = z.infer<typeof modelCredentialSaveRequestSchema>;
+
+export const modelCredentialDeleteRequestSchema = z.strictObject({
+  id: configurationIdSchema,
+  expectedVersion: configurationExpectedVersionSchema,
+});
+
+export type ModelCredentialDeleteRequest = z.infer<
+  typeof modelCredentialDeleteRequestSchema
+>;
+
+/** Public result contains only the detached model and whether a credential is bound. */
+export const modelCredentialResultSchema = z.strictObject({
+  model: publicModelConfigSchema,
+  credentialBound: z.boolean(),
+});
+
+export type ModelCredentialResult = z.infer<typeof modelCredentialResultSchema>;

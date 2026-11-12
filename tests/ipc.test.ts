@@ -4,6 +4,7 @@ import {
   agentDeleteIpcRequestSchema, agentDeleteResultSchema,
   modelCreateIpcRequestSchema, modelUpdateIpcRequestSchema, modelDeleteIpcRequestSchema,
   modelWriteResultSchema, modelDeleteResultSchema,
+  credentialSaveIpcRequestSchema, credentialDeleteIpcRequestSchema, credentialResultSchema,
   providerConnectionCancelIpcRequestSchema, providerConnectionCancelIpcResultSchema,
   providerConnectionTestIpcRequestSchema, providerConnectionTestIpcResultSchema,
   type AppInfo,
@@ -160,6 +161,61 @@ describe('model write IPC contract', () => {
       { ok: true, data: { id, extra: true } }, { ok: true, data: model }]) {
       expect(modelDeleteResultSchema.safeParse(invalid).success).toBe(false);
     }
+  });
+});
+
+describe('credential IPC contract', () => {
+  const id = '00000000-0000-4000-8000-000000000020';
+  const model = {
+    id, version: 2, name: 'Cloud candidate', providerType: 'openai-compatible' as const,
+    baseUrl: 'https://api.example.com/v1', modelName: 'test-model',
+    capabilities: { streaming: true, toolCalling: false },
+    createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T02:00:00.000Z',
+  };
+  const request = { id, expectedVersion: 1, secret: 'sk-test-credential-value' };
+
+  it('accepts exactly one strict credential save request', () => {
+    expect(credentialSaveIpcRequestSchema.parse([request])).toEqual([request]);
+    for (const args of [
+      [], [request, request], [undefined], [{}],
+      [{ id, expectedVersion: 1 }],
+      [{ ...request, secret: '' }],
+      [{ ...request, secret: ' value ' }],
+      [{ ...request, secret: 'line\nbreak' }],
+      [{ ...request, secret: 'x'.repeat(8193) }],
+      [{ ...request, credentialRef: `credential:${id}` }],
+      [{ ...request, apiKey: 'extra' }],
+    ]) {
+      expect(credentialSaveIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('accepts exactly one strict versioned credential deletion', () => {
+    expect(credentialDeleteIpcRequestSchema.parse([{ id, expectedVersion: 1 }]))
+      .toEqual([{ id, expectedVersion: 1 }]);
+    for (const args of [
+      [], [{ id, expectedVersion: 1 }, { id, expectedVersion: 1 }],
+      [{ id: 'bad', expectedVersion: 1 }], [{ id, expectedVersion: 0 }],
+      [{ id, expectedVersion: 1, force: true }],
+      [{ id, expectedVersion: 1, secret: 'not-allowed' }],
+    ]) {
+      expect(credentialDeleteIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('returns only the public model and bound state, never the secret or reference', () => {
+    const payload = { ok: true, data: { model, credentialBound: true } };
+    expect(credentialResultSchema.parse(payload)).toEqual(payload);
+    for (const invalid of [
+      { ok: true, data: { model, credentialBound: true, secret: request.secret } },
+      { ok: true, data: { model: { ...model, credentialRef: `credential:${id}` }, credentialBound: true } },
+      { ok: true, data: { model, credentialBound: true }, secret: request.secret },
+      { ok: true, data: { model, credentialBound: 'true' } },
+    ]) {
+      expect(credentialResultSchema.safeParse(invalid).success).toBe(false);
+    }
+    for (const code of errorCodeSchema.options)
+      expect(credentialResultSchema.parse(failure(code))).toEqual(failure(code));
   });
 });
 
