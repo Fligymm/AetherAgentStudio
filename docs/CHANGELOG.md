@@ -2,13 +2,21 @@
 
 ## Unreleased
 
-### 2026-11-12 / B2-2 Provider 适配与连接测试服务（待人工验收）
+### 2026-11-12 / B2-3 Provider 连接测试 IPC/Preload/UI（待人工验收）
+
+- 新增 `provider:test-connection`/`provider:cancel-test` 共享 IPC 契约；两个入口都只接受 `{ modelConfigId }`，拒绝 URL、认证头、密钥和额外字段。
+- 新增 Main `ProviderConnectionCoordinator`：同一模型仅允许一个在途测试，重复请求返回 `CONFLICT`，取消通过 AbortSignal 传递且幂等；已取消的测试即使底层返回成功也不报告成功。
+- 新增 Preload 白名单方法及请求/结果校验；Models UI 逐模型提供测试/取消、加载、成功、失败和取消状态，只显示固定公开错误文案。
+- 新增 28 项测试（共享契约 3、Main 协调器/处理器 19、Preload 3、Renderer 3）；完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。
+- 未提供凭据输入/替换/删除、模型新增/编辑或真实模型请求；测试使用 fake tester 和本地回环 mock。B2-3 待人工验收，B2 尚未整体完成。
+
+### 2026-11-12 / B2-2 Provider 适配与连接测试服务（已人工验收）
 
 - 新增固定解析地址的 HTTP(S) GET 传输：只连接已校验 IP、保留 Host/SNI、不使用代理、不跟随 3xx、默认校验 TLS、支持超时/取消和 256 KiB 响应上限。
 - 新增 OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器；只在配置了凭据时向 OpenAI-compatible 发送 Bearer，Ollama 不发送认证头。
 - 新增 Main-only `ProviderConnectionService`：按 `modelConfigId` 读取模型、执行端点准入、读取并校验 `credentialRef`、调用适配器，结果不含 URL、密钥或原始响应。
 - 新增 39 项定向测试（传输 8、适配器 16、连接服务 15）；完整 31 文件 / 768 项、两套类型检查通过。B2-2 文件 ESLint 通过；全量 Lint 被既有未跟踪工具文件阻断。
-- 测试只连接本机回环 mock server，未发起真实云端/本地模型请求，未写真实凭据，未接 IPC/Preload/UI，未提交、推送或创建 PR。B2-2 待人工验收，B2 尚未整体完成。
+- 测试只连接本机回环 mock server，未发起真实云端/本地模型请求，未写真实凭据；B2-2 范围未接 IPC/Preload/UI，后续 B2-3 已接入。B2-2 已人工验收，B2 尚未整体完成。
 
 ### 2026-11-12 / B2-1 模型 Provider 安全基础（已人工验收）
 

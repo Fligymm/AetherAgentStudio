@@ -6,9 +6,9 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 
 截至 **2026-11-12**，工作区已有 Electron + React + TypeScript + Vite 骨架、七页 UI 原型、受控 Preload IPC、SQLite 基础及 Main 内部工具策略、审批和审计服务。部分成果尚未提交；这不是 `main` 已交付功能清单，也不表示各阶段已人工验收。
 
-真实模型连接、Agent Runtime、生产工具 IPC 和 Windows 安装包尚未形成产品闭环。B1 已人工验收通过并冻结；已推进到 Agent 读取、更新、删除、历史只读、模型只读列表及设置持久化，创建 IPC 已接入但 UI 创建入口仍禁用。删除要求版本匹配，失败或冲突不改变数据。**B2-1 已人工验收通过；B2-2 Provider 适配与连接测试服务已实现，待人工验收；B2 尚未整体完成。**隔离专项仍为 **`C1 = FAIL`、B3 关闭**；新增证据/进程树/清理准备模块不代表真实运行或停止证明已经验证。
+真实模型连接、Agent Runtime、生产工具 IPC 和 Windows 安装包尚未形成产品闭环。B1 已人工验收通过并冻结；已推进到 Agent 读取、更新、删除、历史只读、模型只读列表及设置持久化，创建 IPC 已接入但 UI 创建入口仍禁用。删除要求版本匹配，失败或冲突不改变数据。**B2-1、B2-2 已人工验收通过；B2-3 Provider 连接测试 IPC/Preload/UI 已实现，待人工验收；B2 尚未整体完成。**隔离专项仍为 **`C1 = FAIL`、B3 关闭**；新增证据/进程树/清理准备模块不代表真实运行或停止证明已经验证。
 
-B1 收口修复已补齐 Agent 删除的服务层、IPC/Preload 与 Renderer 回归。B2-1 建立 Provider 连接/错误/凭据契约、端点与 DNS 准入、`safeStorage` 加密文件存储；B2-2 增加固定解析地址的 HTTP(S) 传输、OpenAI-compatible/Ollama 适配器和连接测试服务。最新 Vitest 31 文件/768 项、两套无写出类型检查通过；B2-2 文件 ESLint 通过，但全量 `npm run lint` 被既有未跟踪工具文件阻断。未发起真实云端/本地模型请求（仅本机回环 mock），未写真实凭据，未接 IPC/UI，未重跑 Node 隔离套件，未执行真实构建、Electron、数据库 Smoke 或真实 Agent 删除，未组织提交或推送。详细证据、问题和验收状态见[开发台账](docs/实时任务开发记录.md)，下一步见[开发规划](docs/DEVELOPMENT_PLAN.md)。
+B1 收口修复已补齐 Agent 删除的服务层、IPC/Preload 与 Renderer 回归。B2-1 建立 Provider 连接/错误/凭据契约、端点与 DNS 准入、`safeStorage` 加密文件存储；B2-2 增加固定解析地址的 HTTP(S) 传输、OpenAI-compatible/Ollama 适配器和连接测试服务；B2-3 将连接测试接入 Main IPC、Preload 和 Models UI，只提交 `modelConfigId`，提供按模型测试/取消和固定错误展示，不开放凭据输入。最新 `npm test` 通过：Vitest 32 文件/796 项、Node 隔离套件 150 项；B2-3 定向 4 文件/127 项、两套无写出类型检查、`npx eslint src tests` 和 `npm run build` 通过；全量 `npm run lint` 被既有未跟踪工具文件阻断。未发起真实云端/本地模型请求（仅本机回环 mock），未写真实凭据，未提供凭据生命周期，未启动真实 Electron、数据库 Smoke 或真实 Agent 删除，未组织提交或推送。详细证据、问题和验收状态见[开发台账](docs/实时任务开发记录.md)，下一步见[开发规划](docs/DEVELOPMENT_PLAN.md)。
 
 ## 设计目标
 

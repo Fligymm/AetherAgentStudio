@@ -12,6 +12,7 @@ import {
   MODEL_LIST, modelListIpcRequestSchema, modelPageSchema,
   SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE,
   settingsUpdateIpcRequestSchema, appSettingsSchema,
+  PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { createRequestHandler } from './ipc/handle-request.js';
@@ -24,6 +25,14 @@ import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
+import { ProviderConnectionService } from './services/provider-connection-service.js';
+import {
+  createProviderConnectionCancelHandler, createProviderConnectionTestHandler,
+  ProviderConnectionCoordinator,
+} from './ipc/provider-connection-ipc.js';
+import { createProviderMap } from './providers/provider-adapters.js';
+import { NodeHttpTransport } from './providers/http-transport.js';
+import { createElectronCredentialStore } from './providers/electron-credential-store.js';
 import { policyReferenceExists } from './tools/policy-catalog.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -110,6 +119,7 @@ const managedWindows = new Set<BrowserWindow>();
 let databaseManager: DatabaseManager | undefined;
 let agentService: AgentService | undefined;
 let configurationService: ConfigurationService | undefined;
+let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
 type MainErrorCode = 'VALIDATION_ERROR' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
   | 'DATABASE_ERROR' | 'INTERNAL_ERROR';
 function mainErrorCode(code: string): MainErrorCode {
@@ -259,6 +269,16 @@ ipcMain.handle(SETTINGS_UPDATE, createRequestHandler({
     return result.data;
   }, diagnose: (diagnostic) => console.warn('settings:update failed', diagnostic),
 }));
+ipcMain.handle(PROVIDER_TEST_CONNECTION, createProviderConnectionTestHandler({
+  isAllowed: agentRequestCommon.isAllowed,
+  coordinator: () => providerConnectionCoordinator,
+  diagnose: (diagnostic) => console.warn('provider:test-connection failed', diagnostic),
+}));
+ipcMain.handle(PROVIDER_CANCEL_TEST, createProviderConnectionCancelHandler({
+  isAllowed: agentRequestCommon.isAllowed,
+  coordinator: () => providerConnectionCoordinator,
+  diagnose: (diagnostic) => console.warn('provider:cancel-test failed', diagnostic),
+}));
 
 app.whenReady().then(async () => {
   databaseManager = new DatabaseManager(app.getPath('userData'));
@@ -274,7 +294,15 @@ app.whenReady().then(async () => {
     return;
   }
   agentService = new AgentService(new AgentRepository(databaseManager, policyReferenceExists));
-  configurationService = new ConfigurationService(new ConfigurationRepository(databaseManager));
+  const configurationRepository = new ConfigurationRepository(databaseManager);
+  configurationService = new ConfigurationService(configurationRepository);
+  providerConnectionCoordinator = new ProviderConnectionCoordinator(
+    new ProviderConnectionService(
+      configurationRepository,
+      createElectronCredentialStore(),
+      createProviderMap(new NodeHttpTransport()),
+    ),
+  );
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

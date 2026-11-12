@@ -6,7 +6,7 @@ Phase 4.5 的隔离策略、边界用例和实际执行记录见 [TRUST_BOUNDARY
 
 Phase 2-A 数据库测试结果见 [DATABASE_PHASE2A_REPORT.md](DATABASE_PHASE2A_REPORT.md)。
 
-状态：分层测试策略。2026-11-12 已执行 B2-1/B2-2 定向测试及完整 Vitest（31 文件 / 768 项）；B2-2 新增传输、适配器和连接测试服务回归。早期 Phase 1/构建/真实 Electron 记录不代表当前执行范围。
+状态：分层测试策略。2026-11-12 已执行 B2-3 定向测试（4 文件 / 127 项）、完整 Vitest（32 文件 / 796 项）和完整 `npm test`（Node 隔离套件 150 项通过）；B2-3 新增 Main 协调器/处理器、共享 IPC、Preload 和 Renderer 连接测试回归。B2-1/B2-2 已人工验收；B2-3 待人工验收。早期 Phase 1/构建/真实 Electron 记录不代表当前执行范围。
 
 ## 分层
 

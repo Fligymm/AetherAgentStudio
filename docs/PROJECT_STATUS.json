@@ -1,7 +1,7 @@
 {
   "updated": "2026-11-12",
-  "phase": "B2-2",
+  "phase": "B2-3",
   "phaseState": "待人工验收",
-  "summary": "B1/B2-1 已人工验收；B2-2 Provider 适配与连接测试服务已实现、待验收；C1 FAIL、B3 关闭；产品闭环尚未形成。",
-  "next": "B2-2 人工验收通过后推进 B2-3 IPC/UI；A1/A2 独立审查与远程 PR 授权仍待办。"
+  "summary": "B1/B2-1/B2-2 已人工验收；B2-3 Provider 连接测试 IPC/Preload/UI 已实现、待验收；C1 FAIL、B3 关闭；产品闭环尚未形成。",
+  "next": "B2-3 人工验收后再决定凭据生命周期与真实模型验证；A1/A2 独立审查与远程 PR 授权仍待办。"
 }

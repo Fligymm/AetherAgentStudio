@@ -11,6 +11,10 @@ import {
   appSettingsSchema, appSettingsUpdateRequestSchema,
   type AppSettings,
 } from './app-settings.js';
+import {
+  providerConnectionTestRequestSchema, providerConnectionTestResultSchema,
+  type ProviderConnectionTestResult,
+} from './model-provider.js';
 export { appSettingsSchema } from './app-settings.js';
 
 export const APP_GET_INFO = 'app:get-info';
@@ -65,6 +69,12 @@ export const SETTINGS_UPDATE = 'settings:update';
 export const settingsGetResultSchema = resultSchema(appSettingsSchema);
 export const settingsUpdateIpcRequestSchema = z.tuple([appSettingsUpdateRequestSchema]);
 export const settingsUpdateResultSchema = resultSchema(appSettingsSchema);
+export const PROVIDER_TEST_CONNECTION = 'provider:test-connection';
+export const PROVIDER_CANCEL_TEST = 'provider:cancel-test';
+export const providerConnectionTestIpcRequestSchema = z.tuple([providerConnectionTestRequestSchema]);
+export const providerConnectionTestIpcResultSchema = resultSchema(providerConnectionTestResultSchema);
+export const providerConnectionCancelIpcRequestSchema = z.tuple([providerConnectionTestRequestSchema]);
+export const providerConnectionCancelIpcResultSchema = resultSchema(z.null());
 
 export interface AetherAPI {
   getAppInfo: () => Promise<Result<AppInfo>>;
@@ -78,4 +88,6 @@ export interface AetherAPI {
   getSettings: () => Promise<Result<AppSettings>>;
   initializeSettings: () => Promise<Result<AppSettings>>;
   updateSettings: (request: unknown) => Promise<Result<AppSettings>>;
+  testProviderConnection: (request: unknown) => Promise<Result<ProviderConnectionTestResult>>;
+  cancelProviderConnection: (request: unknown) => Promise<Result<null>>;
 }

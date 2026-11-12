@@ -44,7 +44,7 @@ describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
     const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
-    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'getSettings', 'initializeSettings', 'updateSettings']);
+    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection']);
     expect(await api.getAppInfo()).toEqual(payload);
     expect(expose).toHaveBeenCalledTimes(1);
     expect(require).toHaveBeenCalledWith('electron');
@@ -141,5 +141,50 @@ describe('sandbox preload bundle', () => {
     expect(await execute(new Error('C:\\private\\secret-key'), true).api.deleteAgent({
       id: '00000000-0000-4000-8000-000000000001', expectedVersion: 1,
     })).toEqual(failure('IPC_UNAVAILABLE'));
+  });
+
+  it('sends only a model id for provider connection tests', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const payload = { ok: true, data: {
+      providerType: 'openai-compatible', modelName: 'test-model', latencyMs: 12,
+      checkedAt: '2026-11-12T01:00:00.000Z',
+    } };
+    const { api, invoke } = execute(payload);
+    expect(await api.testProviderConnection({ modelConfigId: id })).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('provider:test-connection', { modelConfigId: id });
+    for (const input of [undefined, {}, { modelConfigId: 'bad' },
+      { modelConfigId: id, baseUrl: 'https://api.example.test/v1' },
+      { modelConfigId: id, credential: 'secret' }]) {
+      expect(await api.testProviderConnection(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('validates provider cancel requests and null results', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const payload = { ok: true, data: null };
+    const { api, invoke } = execute(payload);
+    expect(await api.cancelProviderConnection({ modelConfigId: id })).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('provider:cancel-test', { modelConfigId: id });
+    for (const input of [undefined, {}, { modelConfigId: 'bad' },
+      { modelConfigId: id, baseUrl: 'https://api.example.test/v1' }]) {
+      expect(await api.cancelProviderConnection(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects malformed provider replies and sanitizes rejection', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    for (const payload of [
+      { ok: true, data: { providerType: 'openai-compatible' } },
+      { ok: true, data: { providerType: 'openai-compatible', modelName: 'x',
+        latencyMs: 1, checkedAt: '2026-11-12T01:00:00.000Z', apiKey: 'secret' } },
+      { ok: false, error: { code: 'INTERNAL_ERROR', message: 'raw provider body' } },
+    ]) {
+      expect(await execute(payload).api.testProviderConnection({ modelConfigId: id }))
+        .toEqual(failure('INVALID_RESPONSE'));
+    }
+    expect(await execute(new Error('C:\\private\\secret-key'), true)
+      .api.testProviderConnection({ modelConfigId: id })).toEqual(failure('IPC_UNAVAILABLE'));
   });
 });

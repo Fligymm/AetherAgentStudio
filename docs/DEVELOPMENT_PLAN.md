@@ -6,7 +6,7 @@
 
 - **B1 已人工验收通过并冻结。**
 - B1 收口修复（Agent 删除测试、UI 文案、状态文档）已实施并通过自动验证：25 文件 / 631 项单元测试、两套类型检查和 Lint 通过。
-- **B2-1 已人工验收通过；B2-2 Provider 适配与连接测试服务已实现，待人工验收**；B2 尚未整体完成，B2-3 需在验收后推进。
+- **B2-1、B2-2 已人工验收通过；B2-3 Provider 连接测试 IPC/Preload/UI 已实现，待人工验收**；B2 尚未整体完成，不得进入 B3/B4。
 
 ## 当前结论
 
@@ -91,11 +91,13 @@ B1-3 更新：已实现模型配置创建/读取/版本更新、设置显式初�
 
 B2-1 更新：建立 Provider 安全基础，已人工验收。新增共享连接测试/错误/凭据契约、运行时端点与 DNS 准入（公网 IPv4/IPv6 拒绝私网/保留地址，Ollama 仅回环）、凭据存储抽象与 `safeStorage` 加密文件实现。新增 77 项定向测试，完整 28 文件 / 729 项、两套类型检查和 Lint 通过。
 
-B2-2 更新：实现固定解析地址的 HTTP(S) 传输、OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器、按 `modelConfigId` 编排的连接测试服务。新增 39 项定向测试，完整 31 文件 / 768 项、两套类型检查通过；全量 Lint 被工作区既有未跟踪工具文件阻断，B2-2 文件 ESLint 通过。未发起真实云端/本地模型请求（仅本机回环 mock）、未写真实凭据、未接 IPC/UI；见 [Model Provider 安全](MODEL_PROVIDER_SECURITY.md)。
+B2-2 更新：实现固定解析地址的 HTTP(S) 传输、OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器、按 `modelConfigId` 编排的连接测试服务。新增 39 项定向测试，完整 31 文件 / 768 项、两套类型检查通过；全量 Lint 被工作区既有未跟踪工具文件阻断，B2-2 文件 ESLint 通过。已人工验收；未发起真实云端/本地模型请求（仅本机回环 mock）、未写真实凭据；见 [Model Provider 安全](MODEL_PROVIDER_SECURITY.md)。
+
+B2-3 更新：把已验收的连接测试服务接入 Main IPC、Preload 与 Models UI。新增 `provider:test-connection`/`provider:cancel-test`、Main 活动测试协调器、严格请求/响应校验、逐模型测试/取消状态和固定错误展示；只接受 `modelConfigId`，Renderer 不能提供 URL、认证头或密钥。新增 28 项测试，完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。未提供凭据输入/生命周期、未发起真实模型请求，B2-3 待人工验收。
 
 - 依赖 B1 的模型配置契约。实现统一 Provider 能力声明、OpenAI-compatible/Ollama 适配、连接测试、流式输出、错误分类及超时取消。
 - 凭据经 Main 侧受保护存储保存，业务库仅留引用；先明确本地/云端 URL、重定向、SSRF 与敏感数据发送策略，禁止静默云端切换。
-- 验收：模拟服务器测试成功、鉴权失败、畸形响应、超时/取消和重定向（B2-2 已完成）；人工批准目标及数据范围后分别验证真实本地与云端模型（B2-3/后续）；日志和 Renderer 返回不得包含密钥。
+- 验收：模拟服务器测试成功、鉴权失败、畸形响应、超时/取消和重定向（B2-2 已完成）；B2-3 的连接测试按钮、固定错误和取消语义待人工验收；人工批准目标及数据范围后分别验证真实本地与云端模型（后续）；日志和 Renderer 返回不得包含密钥。
 
 ### B3：产品 Phase 4 Agent 配置与创建
 

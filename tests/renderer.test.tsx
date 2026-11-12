@@ -357,3 +357,84 @@ describe('workspace prototype', () => {
     expect(screen.queryByText(sensitive)).not.toBeInTheDocument();
   });
 });
+
+const modelFixture = {
+  id: '00000000-0000-4000-8000-000000000020', version: 1, name: 'Connection Candidate',
+  providerType: 'openai-compatible' as const, baseUrl: 'https://api.example.com/v1',
+  modelName: 'test-model', capabilities: { streaming: false, toolCalling: false },
+  createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
+};
+
+function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>,
+  cancelProviderConnection = vi.fn().mockResolvedValue({ ok: true, data: null })) {
+  const settings = {
+    navigationDensity: 'comfortable' as const, reduceMotion: false, appearance: 'dark' as const,
+    version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
+  };
+  const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [modelFixture] } });
+  Object.defineProperty(window, 'aether', { configurable: true, value: {
+    getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
+    listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
+    getAgent: vi.fn(),
+    listAgentHistory: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
+    listModels,
+    getSettings: vi.fn().mockResolvedValue({ ok: true, data: settings }),
+    initializeSettings: vi.fn().mockResolvedValue({ ok: true, data: settings }),
+    updateSettings: vi.fn(),
+    testProviderConnection, cancelProviderConnection,
+  } });
+  return { listModels };
+}
+
+describe('model connection test UI', () => {
+  it('tests only the saved model id and shows the fixed success projection', async () => {
+    const testProviderConnection = vi.fn().mockResolvedValue({ ok: true, data: {
+      providerType: 'openai-compatible', modelName: 'test-model', latencyMs: 12,
+      checkedAt: '2026-11-12T01:00:00.000Z',
+    } });
+    const { listModels } = modelBridge(testProviderConnection);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    expect(await screen.findByRole('heading', { name: 'Connection Candidate' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByText(/Connected in 12 ms/)).toBeVisible();
+    expect(testProviderConnection).toHaveBeenCalledExactlyOnceWith({
+      modelConfigId: modelFixture.id,
+    });
+    expect(JSON.stringify(testProviderConnection.mock.calls)).not.toContain(modelFixture.baseUrl);
+    expect(listModels).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a fixed provider error without rendering raw details', async () => {
+    const testProviderConnection = vi.fn()
+      .mockResolvedValue(failure('PROVIDER_TIMEOUT'));
+    modelBridge(testProviderConnection);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('The model provider did not respond in time.');
+    expect(screen.queryByText(/secret|stack/i)).not.toBeInTheDocument();
+  });
+
+  it('cancels an in-flight test through the model id and settles as cancelled', async () => {
+    let resolveTest: ((value: unknown) => void) | undefined;
+    const testProviderConnection = vi.fn(() => new Promise((resolve) => {
+      resolveTest = resolve;
+    }));
+    const cancelProviderConnection = vi.fn().mockResolvedValue({ ok: true, data: null });
+    modelBridge(testProviderConnection, cancelProviderConnection);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Test connection' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(cancelProviderConnection).toHaveBeenCalledExactlyOnceWith({
+      modelConfigId: modelFixture.id,
+    });
+    resolveTest?.(failure('PROVIDER_CANCELLED'));
+    expect(await screen.findByText('Connection test cancelled.')).toBeVisible();
+  });
+});

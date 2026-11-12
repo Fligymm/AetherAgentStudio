@@ -8,4 +8,6 @@
 - 模型仍为只读展示；新增模型、凭据、连接测试和真实模型请求不在 B1-14 范围。
 - 设置更新逐字段保存，冲突或失败时保留当前已保存值并提示用户。
 
-验证：`npm run test:unit`（25 文件、620 项）；`npm run typecheck`；`npx tsc -p tsconfig.electron.json --noEmit`；`npm run lint`。
+B2-3 更新：在已验收的 Provider 连接测试服务之上，Models 页面增加逐模型“测试连接/取消”，只通过 Preload 提交 `modelConfigId`，展示加载、成功、固定错误和取消状态；不新增模型写入或凭据输入。新增 28 项测试后，完整单元测试为 32 文件 / 796 项，执行 `npx eslint src tests` 通过。
+
+验证（B1-14 历史）：`npm run test:unit`（25 文件、620 项）；`npm run typecheck`；`npx tsc -p tsconfig.electron.json --noEmit`；`npm run lint`。

@@ -1,6 +1,6 @@
-# Model Provider 与凭据安全（B2-1 / B2-2）
+# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3）
 
-状态：B2-1 与 B2-2 代码及自动测试已实现，等待人工验收。B2-2 的测试只使用 fake transport 和本机回环 mock server；**不发起真实云端或本地模型请求，不读取或写入真实凭据，不接 IPC/UI**。通过自动测试不等于 B2 或产品阶段验收。
+状态：B2-1 与 B2-2 已人工验收；B2-3 代码及自动测试已实现，等待人工验收。B2-3 已接入 Main IPC、Preload 与 Models UI，但**不提供凭据输入、替换或删除，也不发起真实云端或本地模型请求、不读取或写入真实凭据**；测试只使用 fake transport、fake tester 和本机回环 mock server。通过自动测试不等于 B2 或产品阶段验收。
 
 ## 1. 范围
 
@@ -19,11 +19,19 @@ B2-2 建立实际连接路径：
 - `ProviderConnectionService`：按 `modelConfigId` 读取配置、执行端点准入、读取 `credentialRef`、注入密钥、调用适配器并投影结果；
 - 超时、取消、禁止重定向、TLS 默认校验、响应大小和 Schema 校验。
 
+B2-3 建立最小桌面闭环：
+
+- 共享严格 IPC 请求/响应契约：测试与取消都只接受 `{ modelConfigId }`；
+- Main 侧活动测试协调器：同一模型最多一个在途测试，取消通过 AbortSignal 传递；
+- Preload 白名单方法及请求/响应校验；
+- Models UI 的测试、取消、加载、成功、失败和取消展示，只使用固定公开错误；
+- 不新增模型写入、凭据输入或任意 URL 入口。
+
 不包含：
 
 - 真实模型生成、流式输出、工具调用、重试或对话历史；
 - 模型配置与凭据的绑定、轮换、删除生命周期；
-- Renderer IPC、Preload API、模型管理 UI、连接测试按钮；
+- 凭据输入、替换、删除 UI；
 - 真实云端/本地模型验证、真实凭据写入；
 - 任意 Shell、文件工具、Agent Runtime 或审批 UI。
 
@@ -32,7 +40,7 @@ B2-2 建立实际连接路径：
 | 威胁 | 当前控制 | 仍未解决 |
 |---|---|---|
 | SSRF / 访问本机或云元数据地址 | B2-1 词法准入 + DNS 私网/保留地址拒绝；B2-2 传输层直接连接已解析地址，不使用代理，不重新解析 | 网络层路由、操作系统代理、TLS 中间盒；生产部署仍需边界审查 |
-| 云端任务被静默切到本地或反向切换 | Provider 类型与端点规则绑定；Ollama 仅回环，云端仅公网 HTTPS；传输层固定本次解析地址 | 用户确认与运行时目标绑定属于 B2-3/后续 |
+| 云端任务被静默切到本地或反向切换 | Provider 类型与端点规则绑定；Ollama 仅回环，云端仅公网 HTTPS；传输层固定本次解析地址 | 用户确认与运行时目标绑定仍属后续 |
 | 重定向绕过端点准入 | 传输层不跟随 3xx，适配器将 3xx 映射为 `ENDPOINT_REJECTED` | 无 |
 | DNS 重绑定 | 先用 `resolveEndpoint` 解析并校验，再把第一个地址交给 `hostname`；传输层不调用系统 DNS | 单地址无回退；IPv6/多地址策略仍可加强 |
 | 凭据进入普通数据库、日志、错误或 Renderer | 业务库只存引用；仅服务层读取并注入认证头；结果不含密钥；错误固定码 | 同一用户权限下的恶意进程、内存转储、系统级备份 |
@@ -75,7 +83,15 @@ B2-2 建立实际连接路径：
 - 延迟只测量适配器调用；结果 `{ providerType, modelName, latencyMs, checkedAt }` 不含 URL、密钥或原始响应。
 - 缺少模型 → `NOT_FOUND`；缺少凭据 → `CREDENTIAL_UNAVAILABLE`；私网/混合 DNS → `ENDPOINT_REJECTED`；超时 → `PROVIDER_TIMEOUT`；取消 → `PROVIDER_CANCELLED`；畸形响应 → `PROVIDER_RESPONSE_INVALID`。
 
-当前没有 IPC/Preload/UI，也没有把该服务接入应用启动流程；这些属于 B2-3。
+### B2-3 IPC、Preload 与模型 UI
+
+- `provider:test-connection` 与 `provider:cancel-test` 都使用严格 `modelConfigId` 请求；Renderer 不能提交任意 URL、认证头或密钥。
+- Main 在数据库初始化后创建唯一的 `ConfigurationRepository`、`ProviderConnectionService`、`ProviderConnectionCoordinator`；协调器按 `modelConfigId` 保存 `AbortController`。
+- 同一模型已有在途测试时返回 `CONFLICT`；取消幂等，只中止对应控制器；即使底层忽略取消并返回成功，协调器也不会把已取消的测试报告为成功。
+- IPC 处理器复用可信 sender 校验、严格请求/响应 Schema 和固定错误映射；协调器未装配时失败关闭为 `DATABASE_ERROR`。
+- Preload 在调用前校验请求，在返回后校验包装结果；非法响应映射为 `INVALID_RESPONSE`，IPC 拒绝映射为 `IPC_UNAVAILABLE`。
+- Models UI 逐模型显示测试/取消按钮、`Testing`/`Connected`/`Failed`/`Cancelled` 状态和固定错误文案；不显示原始异常、响应正文或认证信息。
+- 当前仍不提供凭据输入、模型新增/编辑、真实模型生成或 Runtime。
 
 ## 6. 凭据存储
 
@@ -109,26 +125,32 @@ Main 内部 `ProviderFailureCode` 到公开错误码的映射是固定的；原�
 实际执行（2026-11-12，Windows，Node 24.18.0）：
 
 ```text
-npx vitest run tests/http-transport.test.ts tests/provider-adapters.test.ts tests/provider-connection-service.test.ts
-# 3 files / 39 tests passed
+npx vitest run tests/ipc.test.ts tests/provider-connection-ipc.test.ts tests/preload.test.ts tests/renderer.test.tsx
+# 4 files / 127 tests passed
 
 npm run test:unit
-# 31 files / 768 tests passed
+# 32 files / 796 tests passed
+
+npm test
+# unit: 32 files / 796 tests passed
+# isolation: 150 tests passed
 
 npx tsc -p tsconfig.electron.json --noEmit   # exit 0
 npm run typecheck                            # exit 0
+npx eslint src tests                         # exit 0
+npm run build                                # exit 0
 ```
 
-B2-2 新增 39 项：传输 8、适配器 16、连接服务 15。B2-1 的 77 项仍通过；完整测试从 729 增至 768。
+B2-3 新增 28 项：共享 IPC 契约 3、Main 协调器/处理器 19、Preload 3、Renderer 3；完整单元测试从 768 增至 796。
 
-`npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对 B2-1/B2-2 源文件和测试执行 `npx eslint` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
+`npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对 B2-3 源文件和测试执行 `npx eslint src tests` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。
+B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3 的 IPC/UI 测试使用 fake tester 和签名结果，不启动 Electron。
 
 ## 9. 已知限制与下一步
 
-1. B2-3 再接 IPC/Preload/UI：只允许 `modelConfigId`，连接测试结果不暴露密钥；Renderer 不提供任意 URL。
-2. 模型管理 UI 需要凭据输入、替换/删除、错误提示和“测试连接”按钮；凭据生命周期仍需单独设计。
+1. B2-3 已接 IPC/Preload/UI；仍需人工验收确认 `modelConfigId` 边界、固定错误和取消语义。
+2. 模型管理 UI 仍需要凭据输入、替换/删除和模型新增/编辑；凭据生命周期需单独设计，不能由本次连接测试入口代替。
 3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。
 5. 在完成 B2-3 和真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。

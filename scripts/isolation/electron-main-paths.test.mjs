@@ -45,6 +45,7 @@ async function boot(raw, { packaged = false, link = null, missing = null,
   const files = new Set([config().mainEntry, config().rendererEntry, config().preloadEntry]);
   const mocks = {
     electron: { app, BrowserWindow: Window, ipcMain: { handle() { calls.push(['ipc']); } } },
+    zod: { z: { null: () => null, tuple: () => ({}) } },
     'node:path': path,
     'node:url': { fileURLToPath, pathToFileURL },
     'node:fs': {
@@ -57,14 +58,29 @@ async function boot(raw, { packaged = false, link = null, missing = null,
       realpathSync: { native: (file) => file },
     },
     '../../shared/ipc.js': {},
+    '../../shared/agent-definition.js': { agentDefinitionSchema: {} },
     './ipc/handle-request.js': { createRequestHandler: () => () => {} },
     './ipc/trusted-source.js': {},
+    './ipc/provider-connection-ipc.js': {
+      createProviderConnectionTestHandler: () => () => {},
+      createProviderConnectionCancelHandler: () => () => {},
+      ProviderConnectionCoordinator: class {},
+    },
     './page-policy.js': { installPagePolicy() {} },
     './database/database-errors.js': { DatabaseError: class extends Error {} },
     './database/database-manager.js': { DatabaseManager: class {
       constructor(userData) { calls.push(['database', path.join(userData, 'data/aether.sqlite')]); }
       async initialize() {}
     } },
+    './database/agent-repository.js': { AgentRepository: class {} },
+    './database/configuration-repository.js': { ConfigurationRepository: class {} },
+    './services/agent-service.js': { AgentService: class {} },
+    './services/configuration-service.js': { ConfigurationService: class {} },
+    './services/provider-connection-service.js': { ProviderConnectionService: class {} },
+    './providers/provider-adapters.js': { createProviderMap: () => new Map() },
+    './providers/http-transport.js': { NodeHttpTransport: class {} },
+    './providers/electron-credential-store.js': { createElectronCredentialStore: () => ({}) },
+    './tools/policy-catalog.js': { policyReferenceExists: () => true },
   };
   try {
     vm.runInNewContext(code, {
