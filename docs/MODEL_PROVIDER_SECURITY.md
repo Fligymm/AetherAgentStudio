@@ -1,6 +1,6 @@
-# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b / B2-6）
+# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b / B2-6 / B2-7）
 
-状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收；B2-6 只读凭据绑定状态已验收。B2-6 **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore`/`FileCredentialStore`（测试用可逆变换）和临时 SQLite。公开模型只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实 `safeStorage`、真实凭据与真实模型验证仍需单独授权。
+状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收；B2-7 真实 `safeStorage` 隔离 Smoke 已通过，待人工验收。B2-7 **不写入真实用户凭据、不发起真实云端或本地模型请求**；测试使用临时工作区 profile、一次性随机测试密钥、真实 Electron `safeStorage`、临时 SQLite 和 fake transport。公开模型只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实用户 profile、真实凭据与真实模型验证仍需单独授权。
 
 ## 1. 范围
 
@@ -54,10 +54,17 @@ B2-6 扩展只读状态：
 - 严格公开 Schema、IPC/Preload 响应和 Models UI 同步要求/展示该布尔值，额外字段继续拒绝；
 - UI 只显示 “Credential saved”/“No credential saved”，不显示存储路径、引用或错误详情。
 
+B2-7 扩展真实 `safeStorage` 隔离验证：
+
+- 使用工作区临时 profile、真实 Electron `safeStorage` 和一次性随机测试密钥，启动两个探针进程；
+- 第一个进程通过生产 `createElectronCredentialStore` + `CredentialService.save` 验证写入和密文不含明文；
+- 第二个进程重开同一 profile/SQLite，读取密文并解绑，验证公开 `credentialBound=false`、数据库引用/密文条目消失和幂等解绑；
+- 不读取真实用户 profile，不发起网络请求，不写真实用户凭据；测试密钥仅在子进程环境中短暂存在，不进入日志、IPC、数据库或输出。
+
 不包含：
 
 - 真实模型生成、流式输出、工具调用、重试或对话历史；
-- 真实凭据写入、真实 `safeStorage` 集成、真实云端/本地模型验证；
+- 真实用户 profile/生产凭据写入、真实云端/本地模型验证（B2-7 只覆盖隔离的真实 OS 加密路径）；
 - 凭据恢复、轮换策略、备份/迁移、OS 凭据库条目隔离；
 - 任意 Shell、文件工具、Agent Runtime 或审批 UI。
 
@@ -152,6 +159,15 @@ B2-6 扩展只读状态：
 - `publicModelConfigSchema` 使用严格对象并要求该字段；含 `credentialRef`、密钥或额外字段的响应仍被拒绝；`modelCredentialResultSchema` 还拒绝内层模型与外层 `credentialBound` 不一致的结果；
 - Models UI 只渲染布尔状态；状态刷新来自重新加载的公开列表，不缓存密钥或引用。
 
+### B2-7 真实 safeStorage 隔离 Smoke
+
+- 父脚本创建随机 `credential:<uuid>` 引用和一次性测试密钥，在 `.safe-storage-smoke-*` 临时 profile 中启动两个 Electron 探针；完成后删除 profile。
+- 第一个探针确认 `safeStorage.isEncryptionAvailable()`、加解密往返，创建临时 SQLite/模型并调用 `CredentialService.save`；校验公开 `credentialBound=true`、内部引用存在、`credentials.json` 不含明文。
+- 第二个探针重新打开同一 profile/SQLite，读取密文并调用 `CredentialService.delete`；校验公开 `credentialBound=false`、数据库引用清除、密文条目消失、再次解绑幂等。
+- 父脚本独立检查凭据文件，确认写入和删除阶段都不出现测试密钥；输出含固定布尔标志和跨进程编排所需的临时模型 UUID/版本，不输出密钥、凭据引用、密文或文件内容。
+- 边界：不使用真实 `%APPDATA%`/用户 profile，不启动 Renderer/窗口，不发网络请求，不写真实凭据；`npm run test:electron-safe-storage` 是独立命令，不并入 `npm test`。
+- 限制：只验证当前 Windows 用户下的 DPAPI 路径；测试密钥仍在子进程环境中短暂存在；未验证打包应用、真实用户 profile、恢复/轮换、OS 凭据库条目隔离或完整端到端流程。详见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
+
 ## 6. 凭据存储
 
 - 引用格式：`credential:<lowercase-uuid>`；语法合法不代表调用者拥有该引用。
@@ -198,18 +214,21 @@ npx tsc -p tsconfig.electron.json --noEmit   # exit 0
 npm run typecheck                            # exit 0
 npx eslint src tests                         # exit 0
 npm run build                                # exit 0
+
+npm run test:electron-safe-storage
+# exit 0; isolated real safeStorage write/reopen/unbind passed
 ```
 
-B2-6 新增 1 项 Renderer 状态展示测试，并扩展共享投影、服务、IPC 和持久化断言；完整单元测试从 825 增至 826。B2-5b 此前新增 3 项文件存储测试。
+B2-6 新增 1 项 Renderer 状态展示测试，并扩展共享投影、服务、IPC 和持久化断言；完整单元测试从 825 增至 826。B2-5b 此前新增 3 项文件存储测试。B2-7 不增加 Vitest 数量，新增独立 Electron 集成 Smoke，输出 `encryptedAtRest=true`、`reopenedInNewProcess=true`、`unbound=true`、`absentAfterReopen=true`。
 
 `npm run lint` 全量通过：`eslint.config.js` 只将未跟踪的 DSH 浏览器插件目录 `tools/dsh-status-badge/**` 排除出应用范围，不修改该文件或关闭应用规则；`npx eslint src tests` 同样通过。范围理由见 [ESLint 扫描范围](LINT_SCOPE.md)。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b/B2-6 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥；`FileCredentialStore` 已用临时文件和测试用加密验证，真实 `safeStorage` 写入仍未验证。
+B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b/B2-6 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥。B2-7 启动两个真实 Electron 探针，但只使用临时工作区 profile、一次性随机密钥和临时 SQLite；它验证真实 `safeStorage` 写入、跨进程重开和解绑，不等于真实用户 profile、打包应用或完整端到端流程。`FileCredentialStore` 的 Vitest 测试仍使用测试用可逆变换。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收。
-2. 真实 `safeStorage`、真实凭据写入、恢复/轮换策略、OS 凭据库条目隔离、真实云端/本地模型验证仍需单独授权；`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不证明真实 OS 加密。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
+1. B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收。B2-7 的真实 `safeStorage` 隔离 Smoke 已通过，待人工验收。
+2. B2-7 只在隔离 profile 中验证真实 OS 加密路径；真实用户 profile/生产凭据写入、恢复/轮换策略、OS 凭据库条目隔离仍需单独授权。`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不应被解释为生产凭据安全。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
 3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。
-5. 在 B2-6 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
+5. 在 B2-7 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。

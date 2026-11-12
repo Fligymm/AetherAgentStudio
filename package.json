@@ -13,6 +13,7 @@
     "test:unit": "vitest run",
     "test:isolation": "node --test --test-timeout=600000 scripts/isolation/*.test.mjs",
     "test:electron-database": "npm run build:electron && node scripts/electron-database-smoke.mjs",
+    "test:electron-safe-storage": "npm run build:electron && node scripts/electron-safe-storage-smoke.mjs",
     "build:electron": "tsc -p tsconfig.electron.json && vite build --config vite.preload.config.ts",
     "build:isolation": "node scripts/isolation/build-entry.mjs",
     "build": "vite build && npm run build:electron",
