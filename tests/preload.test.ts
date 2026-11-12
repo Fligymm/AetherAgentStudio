@@ -44,7 +44,7 @@ describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
     const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
-    expect(Object.keys(api)).toEqual(['getAppInfo']);
+    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'getSettings', 'initializeSettings', 'updateSettings']);
     expect(await api.getAppInfo()).toEqual(payload);
     expect(expose).toHaveBeenCalledTimes(1);
     expect(require).toHaveBeenCalledWith('electron');
@@ -95,5 +95,51 @@ describe('sandbox preload bundle', () => {
     for (const method of ['invoke', 'send', 'ipcRenderer', 'query', 'execute', 'getDatabase']) {
       expect(Reflect.get(api, method)).toBeUndefined();
     }
+  });
+
+  it('validates Agent read requests before invoking Main and validates replies', async () => {
+    const payload = { ok: true, data: { items: [] } };
+    const { api, invoke } = execute(payload);
+    expect(await api.listAgents({ limit: 20 })).toEqual(payload);
+    expect(invoke).toHaveBeenCalledWith('agent:list', { limit: 20 });
+    for (const input of [undefined, {}, { limit: 0 }, { limit: 21 }, { limit: '1' }]) {
+      expect(await api.listAgents(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(await api.getAgent('bad')).toEqual(failure('VALIDATION_ERROR'));
+    expect(invoke).toHaveBeenCalledTimes(1);
+    const malformed = execute({ ok: true, data: { items: [{ id: 'bad' }] } });
+    expect(await malformed.api.listAgents({ limit: 1 })).toEqual(failure('INVALID_RESPONSE'));
+  });
+
+  it('validates Agent delete requests before invoking Main', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const payload = { ok: true, data: null };
+    const { api, invoke } = execute(payload);
+    expect(await api.deleteAgent({ id, expectedVersion: 1 })).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('agent:delete', { id, expectedVersion: 1 });
+    for (const input of [undefined, {}, { id: 'bad', expectedVersion: 1 },
+      { id, expectedVersion: 0 }, { id, expectedVersion: 1.5 },
+      { id, expectedVersion: 1, force: true }, { id, expectedVersion: 1, secret: 'x' }]) {
+      expect(await api.deleteAgent(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('validates Agent delete replies and sanitizes rejection', async () => {
+    const malformed = execute({ ok: true, data: {} });
+    expect(await malformed.api.deleteAgent({
+      id: '00000000-0000-4000-8000-000000000001', expectedVersion: 1,
+    })).toEqual(failure('INVALID_RESPONSE'));
+    for (const payload of [{ ok: true, data: null, extra: true }, { ok: true }]) {
+      expect(await execute(payload).api.deleteAgent({
+        id: '00000000-0000-4000-8000-000000000001', expectedVersion: 1,
+      })).toEqual(failure('INVALID_RESPONSE'));
+    }
+    expect(await execute(failure('CONFLICT')).api.deleteAgent({
+      id: '00000000-0000-4000-8000-000000000001', expectedVersion: 1,
+    })).toEqual(failure('CONFLICT'));
+    expect(await execute(new Error('C:\\private\\secret-key'), true).api.deleteAgent({
+      id: '00000000-0000-4000-8000-000000000001', expectedVersion: 1,
+    })).toEqual(failure('IPC_UNAVAILABLE'));
   });
 });

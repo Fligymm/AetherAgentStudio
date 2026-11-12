@@ -9,6 +9,13 @@ export const errorCodeSchema = z.enum([
   'INTERNAL_ERROR',
   'IPC_UNAVAILABLE',
   'INVALID_RESPONSE',
+  'ENDPOINT_REJECTED',
+  'CREDENTIAL_UNAVAILABLE',
+  'PROVIDER_AUTH_FAILED',
+  'PROVIDER_UNAVAILABLE',
+  'PROVIDER_TIMEOUT',
+  'PROVIDER_CANCELLED',
+  'PROVIDER_RESPONSE_INVALID',
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
@@ -22,6 +29,13 @@ const messages: Record<ErrorCode, string> = {
   INTERNAL_ERROR: 'The operation could not be completed.',
   IPC_UNAVAILABLE: 'The desktop connection is unavailable.',
   INVALID_RESPONSE: 'The desktop response is invalid.',
+  ENDPOINT_REJECTED: 'The model endpoint is not allowed.',
+  CREDENTIAL_UNAVAILABLE: 'The model credential is unavailable.',
+  PROVIDER_AUTH_FAILED: 'The model provider rejected the credential.',
+  PROVIDER_UNAVAILABLE: 'The model provider is unavailable.',
+  PROVIDER_TIMEOUT: 'The model provider did not respond in time.',
+  PROVIDER_CANCELLED: 'The model request was cancelled.',
+  PROVIDER_RESPONSE_INVALID: 'The model provider returned an invalid response.',
 };
 
 export const publicErrorSchema = z.strictObject({

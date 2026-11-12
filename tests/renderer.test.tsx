@@ -6,14 +6,61 @@ import userEvent from '@testing-library/user-event';
 import { App } from '../src/renderer/App';
 import { errorCodeSchema, failure } from '../src/shared/result';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } })) {
-  Object.defineProperty(window, 'aether', { configurable: true, value: { getAppInfo } });
-  return getAppInfo;
+  const listAgents = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
+  const getAgent = vi.fn().mockResolvedValue({ ok: false, error: failure('NOT_FOUND').error });
+  const listAgentHistory = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
+  const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
+  const initializeSettings = vi.fn().mockResolvedValue({ ok: true, data: {
+    navigationDensity: 'comfortable', reduceMotion: false, appearance: 'dark',
+    version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
+  } });
+  const updateSettings = vi.fn().mockImplementation(async ({ draft, expectedVersion }) => ({
+    ok: true, data: { ...draft, version: expectedVersion + 1, updatedAt: '2026-11-12T01:00:00.000Z' },
+  }));
+  Object.defineProperty(window, 'aether', { configurable: true, value: {
+    getAppInfo, listAgents, getAgent, listAgentHistory, listModels, getSettings: initializeSettings,
+    initializeSettings, updateSettings,
+  } });
+  return { getAppInfo, initializeSettings, updateSettings };
 }
 function nav(name: string) {
   return within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name });
+}
+
+const deleteAgentFixture = {
+  id: '00000000-0000-4000-8000-000000000010', version: 2, name: 'Release Candidate',
+  description: 'Removal candidate', systemPrompt: 'private prompt',
+  modelConfigId: '00000000-0000-4000-8000-000000000002',
+  toolIds: [], policyId: '00000000-0000-4000-8000-000000000003',
+  executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
+  memoryConfig: { mode: 'none' as const }, createdAt: '2026-11-12T01:00:00.000Z',
+  updatedAt: '2026-11-12T02:00:00.000Z',
+};
+
+async function renderAgentForDeletion(options: {
+  listResponses?: unknown[]; confirmed?: boolean; deleteResult?: unknown;
+} = {}) {
+  const listAgents = vi.fn();
+  for (const response of options.listResponses ?? [{ ok: true, data: { items: [deleteAgentFixture] } }])
+    listAgents.mockResolvedValueOnce(response);
+  listAgents.mockResolvedValue({ ok: true, data: { items: [] } });
+  const deleteAgent = vi.fn().mockResolvedValue(options.deleteResult ?? { ok: true, data: null });
+  Object.defineProperty(window, 'aether', { configurable: true, value: {
+    getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
+    listAgents, getAgent: vi.fn(),
+    listAgentHistory: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
+    deleteAgent,
+  } });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(options.confirmed ?? true);
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(nav('Agents'));
+  await screen.findByRole('heading', { name: deleteAgentFixture.name });
+  await user.selectOptions(screen.getByLabelText('Agent to edit'), deleteAgentFixture.id);
+  return { user, listAgents, deleteAgent, confirm };
 }
 
 describe('workspace prototype', () => {
@@ -42,7 +89,7 @@ describe('workspace prototype', () => {
   });
 
   it('keeps unavailable business actions disabled', async () => {
-    const ipc = bridge();
+    const { getAppInfo: ipc } = bridge();
     const user = userEvent.setup();
     render(<App />);
     for (const [page, action] of [['Agents', 'Create agent'], ['Models', 'Add model'], ['Tools', 'Register tool'], ['Security', 'Review approvals']]) {
@@ -69,15 +116,17 @@ describe('workspace prototype', () => {
     await user.keyboard('{Enter}');
     expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole('searchbox', { name: 'Search agents' })).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole('button', { name: 'Explore Models' })).toHaveFocus();
     await user.keyboard(' ');
     expect(screen.getByRole('heading', { level: 1, name: 'Models' })).toHaveFocus();
   });
 
-  it('applies session-only interface preferences without persistence', async () => {
+  it('persists interface preferences through the versioned settings bridge', async () => {
     bridge();
     const user = userEvent.setup();
-    const { container, unmount } = render(<App />);
+    const { container } = render(<App />);
     await user.click(nav('Settings'));
     await user.selectOptions(screen.getByLabelText('Navigation density'), 'compact');
     await user.click(screen.getByLabelText('Reduce motion'));
@@ -86,15 +135,15 @@ describe('workspace prototype', () => {
     await user.click(nav('Agents'));
     await user.click(nav('Settings'));
     expect(screen.getByLabelText('Reduce motion')).toBeChecked();
-    unmount();
-    render(<App />);
-    await user.click(nav('Settings'));
-    expect(screen.getByLabelText('Reduce motion')).not.toBeChecked();
-    expect(screen.getByLabelText('Navigation density')).toHaveValue('comfortable');
+    expect(window.aether?.initializeSettings).toHaveBeenCalled();
+    expect(window.aether?.updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      expectedVersion: 2,
+      draft: expect.objectContaining({ navigationDensity: 'compact', reduceMotion: true }),
+    }));
   });
 
   it('shows loading and recovers from a sanitized IPC failure', async () => {
-    const ipc = bridge(vi.fn().mockRejectedValueOnce(new Error('sensitive raw details'))
+    const { getAppInfo: ipc } = bridge(vi.fn().mockRejectedValueOnce(new Error('sensitive raw details'))
       .mockResolvedValueOnce({ ok: true, data: { name: 'Aether Agent Studio', version: '0.2.0' } }));
     const user = userEvent.setup();
     render(<App />);
@@ -127,8 +176,168 @@ describe('workspace prototype', () => {
     expect(screen.getByRole('region', { name: 'Desktop details unavailable' })).toBeVisible();
   });
 
+  it('renders Agent data without prompts and keeps creation unavailable', async () => {
+    const getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } });
+    const listAgents = vi.fn().mockResolvedValue({
+      ok: true, data: { items: [{
+        id: '00000000-0000-4000-8000-000000000001', version: 2, name: 'Release Agent',
+        description: 'Reviews releases', systemPrompt: 'private prompt',
+        modelConfigId: '00000000-0000-4000-8000-000000000002',
+        toolIds: [], policyId: '00000000-0000-4000-8000-000000000003',
+        executionConfig: { maxIterations: 2, timeoutMs: 1000, maxToolCalls: 0 },
+        memoryConfig: { mode: 'none' }, createdAt: '2026-11-12T01:00:00.000Z',
+        updatedAt: '2026-11-12T02:00:00.000Z',
+      }] },
+    });
+    Object.defineProperty(window, 'aether', { configurable: true, value: {
+      getAppInfo, listAgents, getAgent: vi.fn(),
+      listAgentHistory: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
+      listModels: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
+    } });
+    render(<App />);
+    await userEvent.setup().click(nav('Agents'));
+    expect(await screen.findByRole('heading', { name: 'Release Agent' })).toBeVisible();
+    expect(screen.getByText('Reviews releases')).toBeVisible();
+    expect(screen.queryByText('private prompt')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create agent' })).toBeDisabled();
+    expect(listAgents).toHaveBeenCalledWith({ limit: 20 });
+  });
+
+  it('sends bounded search text and resets the cursor when the query changes', async () => {
+    const listAgents = vi.fn().mockResolvedValue({
+      ok: true, data: { items: [], nextAfterId: '00000000-0000-4000-8000-000000000001' },
+    });
+    Object.defineProperty(window, 'aether', { configurable: true, value: {
+      getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
+      listAgents, getAgent: vi.fn(),
+    } });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    const search = screen.getByRole('searchbox', { name: 'Search agents' });
+    await user.type(search, 'alpha');
+    expect(await screen.findByRole('button', { name: 'Next page' })).toBeVisible();
+    expect(listAgents).toHaveBeenLastCalledWith({ limit: 20, query: 'alpha' });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(listAgents).toHaveBeenLastCalledWith({
+      limit: 20, query: 'alpha', afterId: '00000000-0000-4000-8000-000000000001',
+    });
+    await user.clear(search);
+    expect(listAgents).toHaveBeenLastCalledWith({ limit: 20 });
+  });
+
+  it('loads version history only after an explicit read action', async () => {
+    const history = vi.fn().mockResolvedValue({
+      ok: true, data: { items: [{
+        agentId: '00000000-0000-4000-8000-000000000001', version: 1,
+        definition: {
+          id: '00000000-0000-4000-8000-000000000001', version: 1, name: 'History Agent',
+          description: '', systemPrompt: 'private', modelConfigId: '00000000-0000-4000-8000-000000000002',
+          toolIds: [], policyId: '00000000-0000-4000-8000-000000000003',
+          executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
+          memoryConfig: { mode: 'none' }, createdAt: '2026-11-12T01:00:00.000Z',
+          updatedAt: '2026-11-12T01:00:00.000Z',
+        },
+      }] },
+    });
+    const listAgents = vi.fn().mockResolvedValue({ ok: true, data: { items: [{
+      id: '00000000-0000-4000-8000-000000000001', version: 1, name: 'History Agent',
+      description: 'Saved', systemPrompt: 'private', modelConfigId: '00000000-0000-4000-8000-000000000002',
+      toolIds: [], policyId: '00000000-0000-4000-8000-000000000003',
+      executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
+      memoryConfig: { mode: 'none' }, createdAt: '2026-11-12T01:00:00.000Z',
+      updatedAt: '2026-11-12T01:00:00.000Z',
+    }] } });
+    Object.defineProperty(window, 'aether', { configurable: true, value: {
+      getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
+      listAgents, getAgent: vi.fn(), listAgentHistory: history,
+    } });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(await screen.findByRole('button', { name: 'View history' }));
+    expect(await screen.findByRole('heading', { name: 'Version history' })).toBeVisible();
+    expect(screen.getByText('Version 1')).toBeVisible();
+    expect(screen.queryByText('private')).not.toBeInTheDocument();
+    expect(history).toHaveBeenCalledWith({
+      agentId: '00000000-0000-4000-8000-000000000001', limit: 20,
+    });
+  });
+
+  it('requests the next bounded history page from the returned version cursor', async () => {
+    const history = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: {
+        items: [], nextAfterVersion: 20,
+      } })
+      .mockResolvedValueOnce({ ok: true, data: { items: [] } });
+    const agent = {
+      id: '00000000-0000-4000-8000-000000000001', version: 1, name: 'Paged Agent',
+      description: '', systemPrompt: 'private', modelConfigId: '00000000-0000-4000-8000-000000000002',
+      toolIds: [], policyId: '00000000-0000-4000-8000-000000000003',
+      executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
+      memoryConfig: { mode: 'none' }, createdAt: '2026-11-12T01:00:00.000Z',
+      updatedAt: '2026-11-12T01:00:00.000Z',
+    };
+    Object.defineProperty(window, 'aether', { configurable: true, value: {
+      getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
+      listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [agent] } }),
+      getAgent: vi.fn(), listAgentHistory: history,
+    } });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(await screen.findByRole('button', { name: 'View history' }));
+    await user.click(await screen.findByRole('button', { name: 'Next history page' }));
+    expect(history).toHaveBeenLastCalledWith({
+      agentId: agent.id, limit: 20, afterVersion: 20,
+    });
+  });
+
+  it('deletes an Agent only after confirmation and refreshes the list', async () => {
+    const { user, listAgents, deleteAgent, confirm } = await renderAgentForDeletion({
+      listResponses: [
+        { ok: true, data: { items: [deleteAgentFixture] } },
+        { ok: true, data: { items: [] } },
+      ],
+    });
+    expect(screen.getByText(
+      'Creation, runtime execution, and other advanced capabilities remain unavailable.',
+    )).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    expect(confirm).toHaveBeenCalledWith(
+      'Delete Release Candidate? This removes its saved history.',
+    );
+    expect(deleteAgent).toHaveBeenCalledExactlyOnceWith({
+      id: deleteAgentFixture.id, expectedVersion: deleteAgentFixture.version,
+    });
+    expect(await screen.findByRole('region', { name: 'Your agent library starts here' })).toBeVisible();
+    expect(listAgents).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the Agent unchanged when deletion is cancelled', async () => {
+    const { user, listAgents, deleteAgent, confirm } = await renderAgentForDeletion({ confirmed: false });
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(deleteAgent).not.toHaveBeenCalled();
+    expect(listAgents).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Delete agent' })).toBeVisible();
+  });
+
+  it('shows a safe error and keeps the editor when deletion fails', async () => {
+    const { user, listAgents, deleteAgent } = await renderAgentForDeletion({
+      deleteResult: failure('CONFLICT'),
+    });
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agent changes could not be saved.');
+    expect(deleteAgent).toHaveBeenCalledExactlyOnceWith({
+      id: deleteAgentFixture.id, expectedVersion: deleteAgentFixture.version,
+    });
+    expect(listAgents).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Delete agent' })).toBeVisible();
+  });
+
   it.each(errorCodeSchema.options)('shows a safe error and retries after %s', async (code) => {
-    const ipc = bridge(vi.fn().mockResolvedValueOnce(failure(code))
+    const { getAppInfo: ipc } = bridge(vi.fn().mockResolvedValueOnce(failure(code))
       .mockResolvedValueOnce({ ok: true, data: { name: 'Aether Agent Studio', version: '0.3.0' } }));
     const user = userEvent.setup();
     render(<App />);

@@ -24,4 +24,17 @@ export abstract class DatabaseRepository {
   protected execute(sql: string, parameters: QueryParameters = []): StatementResultingChanges {
     return this.databaseManager.getConnection().prepare(sql).run(...parameters);
   }
+
+  protected transaction<T>(operation: () => T): T {
+    const database = this.databaseManager.getConnection();
+    database.exec('BEGIN IMMEDIATE');
+    try {
+      const result = operation();
+      database.exec('COMMIT');
+      return result;
+    } catch (error) {
+      database.exec('ROLLBACK');
+      throw error;
+    }
+  }
 }

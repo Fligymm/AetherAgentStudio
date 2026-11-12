@@ -66,7 +66,13 @@ try {
   const secondStat = await stat(second.databasePath);
   assert.equal(first.sqlite, true);
   assert.equal(second.sqlite, true);
-  assert.deepEqual(first.migrations, [{ version: 1, name: 'initial-schema' }]);
+  assert.deepEqual(first.migrations, [
+    { version: 1, name: 'initial-schema' },
+    { version: 2, name: 'trusted-approvals-and-audit' },
+    { version: 3, name: 'approval-lifecycle-audit' },
+    { version: 4, name: 'model-configurations-and-settings' },
+    { version: 5, name: 'agent-definitions-and-history' },
+  ]);
   assert.deepEqual(second.migrations, first.migrations);
   assert.equal(secondStat.size, firstStat.size);
   console.log(JSON.stringify({ first, second, reusedDatabase: true }, null, 2));

@@ -4,7 +4,11 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 
 ## 当前阶段
 
-本仓库处于 **Phase 1：最小可运行工程初始化**。已建立 Electron + React + TypeScript + Vite 骨架、受控 Preload IPC、基础暗色 UI、类型检查、Lint、Vitest 和生产构建闭环。真实模型、Agent Runtime、工具执行和 SQLite 仍未实现。
+截至 **2026-11-12**，工作区已有 Electron + React + TypeScript + Vite 骨架、七页 UI 原型、受控 Preload IPC、SQLite 基础及 Main 内部工具策略、审批和审计服务。部分成果尚未提交；这不是 `main` 已交付功能清单，也不表示各阶段已人工验收。
+
+真实模型连接、Agent Runtime、生产工具 IPC 和 Windows 安装包尚未形成产品闭环。B1 已人工验收通过并冻结；已推进到 Agent 读取、更新、删除、历史只读、模型只读列表及设置持久化，创建 IPC 已接入但 UI 创建入口仍禁用。删除要求版本匹配，失败或冲突不改变数据。**B2-1 已人工验收通过；B2-2 Provider 适配与连接测试服务已实现，待人工验收；B2 尚未整体完成。**隔离专项仍为 **`C1 = FAIL`、B3 关闭**；新增证据/进程树/清理准备模块不代表真实运行或停止证明已经验证。
+
+B1 收口修复已补齐 Agent 删除的服务层、IPC/Preload 与 Renderer 回归。B2-1 建立 Provider 连接/错误/凭据契约、端点与 DNS 准入、`safeStorage` 加密文件存储；B2-2 增加固定解析地址的 HTTP(S) 传输、OpenAI-compatible/Ollama 适配器和连接测试服务。最新 Vitest 31 文件/768 项、两套无写出类型检查通过；B2-2 文件 ESLint 通过，但全量 `npm run lint` 被既有未跟踪工具文件阻断。未发起真实云端/本地模型请求（仅本机回环 mock），未写真实凭据，未接 IPC/UI，未重跑 Node 隔离套件，未执行真实构建、Electron、数据库 Smoke 或真实 Agent 删除，未组织提交或推送。详细证据、问题和验收状态见[开发台账](docs/实时任务开发记录.md)，下一步见[开发规划](docs/DEVELOPMENT_PLAN.md)。
 
 ## 设计目标
 
@@ -19,7 +23,7 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 ```text
 src/
   electron/       Electron main/preload、IPC 与桌面适配
-  renderer/       React UI（后续建立）
+  renderer/       React UI 原型、页面及组件
   shared/         进程间共享的类型、Schema 和无副作用协议
 docs/             产品、架构、安全、测试与任务文档
 tests/            单元、集成、安全和端到端测试（按阶段建立）
@@ -32,6 +36,8 @@ tests/            单元、集成、安全和端到端测试（按阶段建立�
 - [安全基线](docs/SECURITY.md)
 - [测试计划](docs/TEST_PLAN.md)
 - [阶段任务](docs/CODEX_TASKS.md)
+- [开发状态与验证台账](docs/实时任务开发记录.md)
+- [后续开发规划](docs/DEVELOPMENT_PLAN.md)
 - [变更记录](docs/CHANGELOG.md)
 - [既有完整设计任务书](docs/开发任务书.md)
 
@@ -39,19 +45,18 @@ tests/            单元、集成、安全和端到端测试（按阶段建立�
 
 修改前先检查相关文档和 Git 状态；只修改当前任务需要的文件；不以删除成果、跳过测试或伪造结果来取得“通过”。任何未人工验收的阶段都不得宣称完成。
 
-## Phase 1 预览
+## 阶段口径
 
-人工验收并完成 Phase 0 首次提交准备后，进入 **Phase 1：最小可运行工程初始化**，使用锁定的 Node/npm 依赖建立 Electron + React + TypeScript + Vite 骨架，验证开发启动、类型检查、Lint、单元测试和生产构建，再进入业务模块。
+产品进度按[原始任务书](docs/开发任务书.md)的 Phase 0–8 记录。工具安全专项的 Phase 3/4/4.5 不等于产品的模型适配、Agent 创建阶段；自动化通过与局部修复验收均不能代替产品阶段整体验收。
 
 ## 本地开发
 
+当前可使用的无写出静态检查：
+
 ```powershell
-npm ci
-npm run dev
 npm run typecheck
 npm run lint
-npm test
-npm run build
+node node_modules/typescript/bin/tsc --noEmit -p tsconfig.electron.json
 ```
 
-`npm run dev` 需要 Electron 平台二进制可用；在受限网络环境中可能需要先完成 Electron binary 下载。
+`npm ci`、`npm run dev`、`npm test`、`npm run build`、`npm run build:isolation` 和 Electron/数据库 Smoke 不是本轮执行许可。先阅读[隔离专项](docs/ELECTRON_ISOLATION_B2.md)及[生命周期计划](docs/ELECTRON_LIFECYCLE_ISOLATION_PLAN.md)，确认测试副作用、输出目录和专项授权后再按任务执行；普通构建会写入项目构建目录，不得覆盖既有成果来补造验证证据。

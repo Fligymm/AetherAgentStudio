@@ -1,5 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { appInfoRequestSchema, appInfoResultSchema, appInfoSchema, type AppInfo } from '../src/shared/ipc';
+import {
+  appInfoRequestSchema, appInfoResultSchema, appInfoSchema,
+  agentDeleteIpcRequestSchema, agentDeleteResultSchema, type AppInfo,
+} from '../src/shared/ipc';
 import { errorCodeSchema, failure, type Result } from '../src/shared/result';
 
 describe('app info contract', () => {
@@ -52,5 +55,34 @@ describe('app info contract', () => {
     { ok: false, error: { ...failure('FORBIDDEN').error, stack: 'private-stack' } },
   ])('rejects invalid result envelopes and untrusted error details: %j', (input) => {
     expect(appInfoResultSchema.safeParse(input).success).toBe(false);
+  });
+});
+
+describe('agent delete IPC contract', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+
+  it('accepts exactly one bounded delete request', () => {
+    expect(agentDeleteIpcRequestSchema.parse([{ id, expectedVersion: 1 }]))
+      .toEqual([{ id, expectedVersion: 1 }]);
+    for (const args of [
+      [], [{ id, expectedVersion: 1 }, { id, expectedVersion: 1 }], [undefined],
+      [{ id: 'bad', expectedVersion: 1 }], [{ id, expectedVersion: 0 }],
+      [{ id, expectedVersion: 1.5 }], [{ id, expectedVersion: 2147483648 }],
+      [{ id, expectedVersion: 1, force: true }], [{ id, expectedVersion: 1, secret: 'x' }],
+    ]) {
+      expect(agentDeleteIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('accepts only a null success payload or a fixed failure', () => {
+    expect(agentDeleteResultSchema.parse({ ok: true, data: null })).toEqual({ ok: true, data: null });
+    expect(agentDeleteResultSchema.safeParse({ ok: true, data: {} }).success).toBe(false);
+    expect(agentDeleteResultSchema.safeParse({ ok: true, data: id }).success).toBe(false);
+    expect(agentDeleteResultSchema.safeParse({ ok: true, data: null, extra: true }).success).toBe(false);
+    for (const code of errorCodeSchema.options)
+      expect(agentDeleteResultSchema.parse(failure(code))).toEqual(failure(code));
+    expect(agentDeleteResultSchema.safeParse({
+      ok: false, error: { code: 'INTERNAL_ERROR', message: 'C:\\private\\secret-key' },
+    }).success).toBe(false);
   });
 });
