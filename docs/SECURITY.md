@@ -1,5 +1,15 @@
 # 安全基线
 
+2026-10-28 Phase 4.5 加固及残余风险见 [TRUST_BOUNDARY_HARDENING.md](TRUST_BOUNDARY_HARDENING.md)。下文 Phase 4 的 v1 上下文、system 高风险例外及非原子审批生命周期审计描述为历史基线，不再是当前内部接口契约；尚未人工验收。
+
+2026-10-27 页面安全专项实现及证据边界见 [PAGE_SECURITY_REPORT.md](PAGE_SECURITY_REPORT.md)。以下早期设计状态不代表所有控制项仍未实现，也不表示已通过完整安全验收。
+
+Phase 2-A 数据库基础设施实现及边界见 [DATABASE_PHASE2A_REPORT.md](DATABASE_PHASE2A_REPORT.md)。
+
+Phase 3 Tool Registry、Policy Engine、受控执行和审计接口为 Main 侧最小安全闭环；尚未接通 Renderer IPC、审批 UI、Agent Runtime 或持久化审计。
+
+2026-11-12 B2-1 模型 Provider 安全基础已人工验收；B2-2 已实现固定解析地址的 HTTP(S) 传输、禁止重定向、超时/取消、响应大小/Schema 校验、OpenAI-compatible/Ollama 适配器和 Main-only 连接测试服务，待人工验收。测试只使用本机回环 mock，未发起真实云端/本地模型请求、未接 UI；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
+
 状态：设计决策，尚未实现和验证。
 
 ## 默认策略
@@ -23,3 +33,23 @@
 ## 尚未实现
 
 本文件不表示已有安全保证；控制项须在后续实现并由测试和人工审查确认。
+
+## Phase 4 审批与持久化审计
+
+本节是已实现内部接口的契约，仍须人工验收，不改变前述后续控制项的状态。
+
+- 审批仅通过 Main 内部 `ApprovalService.create/resolve/consume` 变更；没有新增 IPC、Preload API、审批 UI 或模型可调用的状态修改入口。审批表不是调用者可写的授权凭证。
+- `approved`、`permission`、`approvals` 等额外授权字段被严格上下文/请求 Schema 拒绝；仅凭一个合法 UUID 也不能授权，必须在数据库中存在已批准、未过期、精确匹配绑定的记录。
+- 授权绑定请求、工具、规范化参数、actor、agentId、完整权限集合及 `trusted-tools-v1` 策略版本。权限或主体改变需重新申请；策略语义升级须更新版本。现有 critical 默认拒绝、agent high 拒绝的规则不放宽。
+- 默认有效期 5 分钟，可信 Main 可配置 1 毫秒到 1 小时。过期判定包含截止时刻。消费后的审批不可恢复，工具失败、进程崩溃或后续审计失败均不会自动重开审批。
+- 低风险无副作用操作：执行前审计失败也采用保守拒绝，返回 `AUDIT_UNAVAILABLE`，不降级内存。
+- 需审批或更高风险操作：执行前必须写入意图事件；审批消费后还必须成功写入消费事件才能执行。消费后写入失败会烧毁审批但不执行。
+- 权限拒绝/非法请求：审计失败仍保持原拒绝/非法结果，并返回 `auditStatus: unavailable`，不能因为审计失败放行。
+- 工具调用返回/抛错后的审计失败：返回 `AUDIT_FAILED_AFTER_EXECUTION`、`executionCompleted: true` 和 `auditStatus: unavailable`，不返回数据、不自动重试。这里 completed 仅表示调用尝试已结束，不保证工具成功或没有部分副作用。
+- 审计和审批数据库关闭、只读、写入失败均返回固定错误码，不携带 SQL、原始异常、文件路径或堆栈。迁移失败沿用 Manager 的失败状态，不重新建库、不切换内存。
+- Audit Repository 严格验证事件字段、枚举原因码、ID 和时间，限制摘要长度为 240；即使显式传入摘要也只保存 `[content omitted]`，不存储原始参数、输出、密码、令牌或敏感文件内容。工具 ID、请求 ID、agentId 必须由可信调用方作为非敏感标识使用，不能用于承载密钥。审批只保存参数与授权上下文哈希；哈希不等同于对低熵敏感参数的加密。
+- 当前保证是“单审批至多一次授权尝试”，不是请求全局恰好执行一次。重复创建同一请求的多个审批需各自重新批准；调用方不得在不确定结果后自动重试副作用工具。
+- SQLite 状态变更、审计写入、外部工具副作用不具有整体原子性。进程可能在消费后执行前退出，或执行后最终审计前退出；`not_started` 是意图事件，不证明工具最终没有执行。不得由审计缺少终态推断可以重试。
+- 测试覆盖 Main 服务双连接竞争，并以 Worker 独立 SQLite 连接验证条件更新原语的真实并行竞争；Worker 测试代码不属于应用工具执行路径，没有新增任意 Shell、动态模块或文件写入工具。
+
+进入受控 IPC 实现前仍需人工审查本阶段，并设计可信 sender/run 身份、审批人的权限和审计、请求配额、工具结果 Schema 与脱敏、Renderer 可读审计投影，以及取消/超时契约。真实副作用工具还需操作级幂等或恢复方案；当前未声称已解决外部副作用与 SQLite 的一致性。

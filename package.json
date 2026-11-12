@@ -9,8 +9,12 @@
     "dev": "npm run build:electron && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "npm run test:unit && npm run test:isolation",
+    "test:unit": "vitest run",
+    "test:isolation": "node --test --test-timeout=600000 scripts/isolation/*.test.mjs",
+    "test:electron-database": "npm run build:electron && node scripts/electron-database-smoke.mjs",
     "build:electron": "tsc -p tsconfig.electron.json && vite build --config vite.preload.config.ts",
+    "build:isolation": "node scripts/isolation/build-entry.mjs",
     "build": "vite build && npm run build:electron",
     "preview": "vite preview"
   },

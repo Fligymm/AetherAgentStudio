@@ -1,6 +1,12 @@
 # 测试计划
 
-状态：测试策略，当前尚未安装测试依赖或执行项目测试。
+Phase 4.5 的隔离策略、边界用例和实际执行记录见 [TRUST_BOUNDARY_HARDENING.md](TRUST_BOUNDARY_HARDENING.md)；自动测试通过不等于人工验收。
+
+2026-10-27 页面安全专项实际执行结果见 [PAGE_SECURITY_REPORT.md](PAGE_SECURITY_REPORT.md)。以下保留的早期状态描述不是当前测试执行结果。
+
+Phase 2-A 数据库测试结果见 [DATABASE_PHASE2A_REPORT.md](DATABASE_PHASE2A_REPORT.md)。
+
+状态：分层测试策略。2026-11-12 已执行 B2-1/B2-2 定向测试及完整 Vitest（31 文件 / 768 项）；B2-2 新增传输、适配器和连接测试服务回归。早期 Phase 1/构建/真实 Electron 记录不代表当前执行范围。
 
 ## 分层
 

@@ -1,11 +1,122 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { appInfoSchema } from '../../shared/ipc.js';
+import { z } from 'zod';
+import { dirname, join, isAbsolute, normalize, parse, relative, sep } from 'node:path';
+import { lstatSync, realpathSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import {
+  APP_GET_INFO, appInfoRequestSchema, appInfoSchema, AGENT_LIST, AGENT_GET,
+  AGENT_HISTORY, AGENT_CREATE, AGENT_UPDATE, AGENT_DELETE,
+  agentListIpcRequestSchema, agentPageSchema, agentGetIpcRequestSchema,
+  agentHistoryIpcRequestSchema, agentHistoryPageSchema, agentCreateIpcRequestSchema, agentUpdateIpcRequestSchema,
+  agentDeleteIpcRequestSchema,
+  MODEL_LIST, modelListIpcRequestSchema, modelPageSchema,
+  SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE,
+  settingsUpdateIpcRequestSchema, appSettingsSchema,
+} from '../../shared/ipc.js';
+import { agentDefinitionSchema } from '../../shared/agent-definition.js';
+import { createRequestHandler } from './ipc/handle-request.js';
+import { IpcFailure } from './ipc/handle-request.js';
+import { isTrustedSource, type IpcSource } from './ipc/trusted-source.js';
+import { installPagePolicy } from './page-policy.js';
+import { DatabaseManager } from './database/database-manager.js';
+import { DatabaseError } from './database/database-errors.js';
+import { AgentRepository } from './database/agent-repository.js';
+import { AgentService } from './services/agent-service.js';
+import { ConfigurationRepository } from './database/configuration-repository.js';
+import { ConfigurationService } from './services/configuration-service.js';
+import { policyReferenceExists } from './tools/policy-catalog.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const isDevelopment = !app.isPackaged;
+type IsolationConfiguration = {
+  schema: 'aas-electron-isolation/1';
+  runId: string;
+  repository: string;
+  root: string;
+  mainEntry: string;
+  rendererEntry: string;
+  preloadEntry: string;
+  userData: string;
+  sessionData: string;
+};
+
+function readIsolationConfiguration(raw: string | undefined): IsolationConfiguration | undefined {
+  if (raw === undefined) return undefined;
+  try {
+    if (raw.length > 8192) throw new Error();
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+    const config = value as IsolationConfiguration;
+    if (Object.keys(config).sort().join(',')
+      !== 'mainEntry,preloadEntry,rendererEntry,repository,root,runId,schema,sessionData,userData'
+      || config.schema !== 'aas-electron-isolation/1'
+      || typeof config.runId !== 'string' || !/^[a-zA-Z0-9-]{1,80}$/u.test(config.runId))
+      throw new Error();
+    const pathKeys = ['repository', 'root', 'mainEntry', 'rendererEntry',
+      'preloadEntry', 'userData', 'sessionData'] as const;
+    for (const key of pathKeys) {
+      const file = config[key];
+      if (typeof file !== 'string' || file.length > 240 || !isAbsolute(file)
+        || normalize(file) !== file || [...file].some((char) => char.charCodeAt(0) < 32)
+        || file.split(/[\\/]/u).includes('..')) throw new Error();
+      if (process.platform === 'win32' && (!/^[a-z]:\\/iu.test(file)
+        || file.slice(2).includes(':') || file.slice(3).split('\\').some((part) =>
+          /[. ]$/u.test(part) || /[<>"|?*]/u.test(part)
+          || /^(con|prn|aux|nul|com[0-9]|lpt[0-9])([.]|$)/iu.test(part)))) throw new Error();
+      let current = parse(file).root;
+      for (const component of relative(current, file).split(sep).filter(Boolean)) {
+        current = join(current, component);
+        const stat = lstatSync(current);
+        if (stat.isSymbolicLink() || realpathSync.native(current) !== current) throw new Error();
+        if (current !== file && !stat.isDirectory()) throw new Error();
+      }
+      const stat = lstatSync(file);
+      if (['mainEntry', 'rendererEntry', 'preloadEntry'].includes(key)
+        ? !stat.isFile() : !stat.isDirectory()) throw new Error();
+    }
+    const contains = (parent: string, child: string) => {
+      const rel = relative(parent.toLowerCase(), child.toLowerCase());
+      return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
+    };
+    if (contains(config.repository, config.root) || contains(config.root, config.repository))
+      throw new Error();
+    const expected = {
+      mainEntry: join(config.root, 'main/electron/main/main.js'),
+      rendererEntry: join(config.root, 'renderer/index.html'),
+      preloadEntry: join(config.root, 'preload/preload.cjs'),
+      userData: join(config.root, 'userData'),
+      sessionData: join(config.root, 'sessionData'),
+    };
+    for (const key of Object.keys(expected) as (keyof typeof expected)[])
+      if (config[key] !== expected[key]) throw new Error();
+    if (config.mainEntry !== fileURLToPath(import.meta.url)) throw new Error();
+    return Object.freeze(config);
+  } catch {
+    throw new Error('INVALID_ELECTRON_ISOLATION_CONFIGURATION');
+  }
+}
+
+// An invalid explicit request must fail before IPC, database, or window startup.
+const isolation = readIsolationConfiguration(process.env.AAS_ELECTRON_ISOLATION);
+if (isolation) {
+  app.setPath('userData', isolation.userData);
+  app.setPath('sessionData', isolation.sessionData);
+}
+const isDevelopment = !isolation && !app.isPackaged;
+const rendererFile = isolation?.rendererEntry ?? join(__dirname, '../../../dist/renderer/index.html');
+const preloadFile = isolation?.preloadEntry ?? join(__dirname, '../preload/preload.cjs');
+const trustedTarget = isDevelopment ? 'http://127.0.0.1:5173/' : pathToFileURL(rendererFile).href;
+const managedWindows = new Set<BrowserWindow>();
+let databaseManager: DatabaseManager | undefined;
+let agentService: AgentService | undefined;
+let configurationService: ConfigurationService | undefined;
+type MainErrorCode = 'VALIDATION_ERROR' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
+  | 'DATABASE_ERROR' | 'INTERNAL_ERROR';
+function mainErrorCode(code: string): MainErrorCode {
+  return ['VALIDATION_ERROR', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT',
+    'DATABASE_ERROR', 'INTERNAL_ERROR'].includes(code)
+    ? code as MainErrorCode : 'INTERNAL_ERROR';
+}
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -15,30 +126,162 @@ function createWindow(): void {
     minHeight: 640,
     backgroundColor: '#0b0f14',
     webPreferences: {
-      preload: join(__dirname, '../preload/preload.cjs'),
+      preload: preloadFile,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: false,
     },
   });
+  managedWindows.add(window);
+  installPagePolicy(window.webContents, trustedTarget);
+  window.on('closed', () => managedWindows.delete(window));
 
   if (isDevelopment) {
-    void window.loadURL('http://127.0.0.1:5173');
+    void window.loadURL(trustedTarget).catch(() => console.warn('Renderer load failed'));
   } else {
-    void window.loadFile(join(__dirname, '../../../dist/renderer/index.html'));
+    void window.loadFile(rendererFile).catch(() => console.warn('Renderer load failed'));
   }
 }
 
-ipcMain.handle('app:get-info', () =>
-  appInfoSchema.parse({ name: 'Aether Agent Studio', version: app.getVersion() }),
-);
+ipcMain.handle(APP_GET_INFO, createRequestHandler({
+  isAllowed: (event: IpcSource) => isTrustedSource(event, managedWindows, trustedTarget),
+  requestSchema: appInfoRequestSchema,
+  responseSchema: appInfoSchema,
+  execute: () => ({ name: 'Aether Agent Studio', version: app.getVersion() }),
+  diagnose: (diagnostic) => console.warn('app:get-info failed', diagnostic),
+}));
 
-app.whenReady().then(() => {
+const agentRequestCommon = {
+  isAllowed: (event: IpcSource) => isTrustedSource(event, managedWindows, trustedTarget),
+};
+ipcMain.handle(AGENT_LIST, createRequestHandler({
+  ...agentRequestCommon,
+  requestSchema: agentListIpcRequestSchema,
+  responseSchema: agentPageSchema,
+  execute: ([request]) => {
+    if (!agentService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentService.list(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('agent:list failed', diagnostic),
+}));
+ipcMain.handle(AGENT_GET, createRequestHandler({
+  ...agentRequestCommon,
+  requestSchema: agentGetIpcRequestSchema,
+  responseSchema: agentDefinitionSchema,
+  execute: ([id]) => {
+    if (!agentService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentService.get(id);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('agent:get failed', diagnostic),
+}));
+ipcMain.handle(AGENT_HISTORY, createRequestHandler({
+  ...agentRequestCommon,
+  requestSchema: agentHistoryIpcRequestSchema,
+  responseSchema: agentHistoryPageSchema,
+  execute: ([request]) => {
+    if (!agentService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentService.listVersions(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('agent:history failed', diagnostic),
+}));
+ipcMain.handle(AGENT_CREATE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: agentCreateIpcRequestSchema, responseSchema: agentDefinitionSchema,
+  execute: ([draft]) => {
+    if (!agentService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentService.create(draft);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('agent:create failed', diagnostic),
+}));
+ipcMain.handle(AGENT_UPDATE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: agentUpdateIpcRequestSchema, responseSchema: agentDefinitionSchema,
+  execute: ([request]) => {
+    if (!agentService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentService.update(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('agent:update failed', diagnostic),
+}));
+ipcMain.handle(AGENT_DELETE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: agentDeleteIpcRequestSchema, responseSchema: z.null(),
+  execute: ([request]) => {
+    if (!agentService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentService.delete(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return null;
+  }, diagnose: (diagnostic) => console.warn('agent:delete failed', diagnostic),
+}));
+ipcMain.handle(MODEL_LIST, createRequestHandler({
+  ...agentRequestCommon,
+  requestSchema: modelListIpcRequestSchema,
+  responseSchema: modelPageSchema,
+  execute: ([request]) => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.listModels(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('model:list failed', diagnostic),
+}));
+const settingsRequestCommon = agentRequestCommon;
+ipcMain.handle(SETTINGS_GET, createRequestHandler({
+  ...settingsRequestCommon, requestSchema: z.tuple([]), responseSchema: appSettingsSchema,
+  execute: () => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.getSettings();
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('settings:get failed', diagnostic),
+}));
+ipcMain.handle(SETTINGS_INIT, createRequestHandler({
+  ...settingsRequestCommon, requestSchema: z.tuple([]), responseSchema: appSettingsSchema,
+  execute: () => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.initializeSettings();
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('settings:init failed', diagnostic),
+}));
+ipcMain.handle(SETTINGS_UPDATE, createRequestHandler({
+  ...settingsRequestCommon, requestSchema: settingsUpdateIpcRequestSchema,
+  responseSchema: appSettingsSchema,
+  execute: ([request]) => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.updateSettings(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('settings:update failed', diagnostic),
+}));
+
+app.whenReady().then(async () => {
+  databaseManager = new DatabaseManager(app.getPath('userData'));
+  try {
+    await databaseManager.initialize();
+  } catch (error) {
+    const reason = error instanceof DatabaseError ? error.reason : 'UNKNOWN';
+    console.error(`Database initialization failed: ${reason}`);
+    // There is no window to trigger the normal all-windows-closed path.
+    // Explicitly enter Electron's normal quit lifecycle so the connection
+    // cleanup handler still runs and the process cannot remain resident.
+    app.quit();
+    return;
+  }
+  agentService = new AgentService(new AgentRepository(databaseManager, policyReferenceExists));
+  configurationService = new ConfigurationService(new ConfigurationRepository(databaseManager));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on('before-quit', () => databaseManager?.close());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

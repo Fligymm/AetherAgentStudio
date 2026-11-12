@@ -9,12 +9,16 @@ import { ModelsPage } from './features/models/ModelsPage';
 import { ToolsPage } from './features/tools/ToolsPage';
 import { SecurityPage } from './features/security/SecurityPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { useSettings } from './features/settings/useSettings';
 
 export function App(): ReactElement {
   const [page, setPage] = useState<PageId>('overview');
-  const [compact, setCompact] = useState(false);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const settings = useSettings();
   const appInfo = useAppInfo();
+  const compact = settings.state.status === 'ready' || settings.state.status === 'saving'
+    ? settings.state.settings.navigationDensity === 'compact' : false;
+  const reduceMotion = settings.state.status === 'ready' || settings.state.status === 'saving'
+    ? settings.state.settings.reduceMotion : false;
   const pages = {
     overview: <OverviewPage navigate={setPage} />,
     agents: <AgentsPage navigate={setPage} />,
@@ -22,7 +26,7 @@ export function App(): ReactElement {
     models: <ModelsPage />,
     tools: <ToolsPage navigate={setPage} />,
     security: <SecurityPage />,
-    settings: <SettingsPage compact={compact} setCompact={setCompact} reduceMotion={reduceMotion} setReduceMotion={setReduceMotion} appInfo={appInfo} />,
+    settings: <SettingsPage settings={settings} appInfo={appInfo} />,
   };
   return <AppShell page={page} navigate={setPage} compact={compact} reduceMotion={reduceMotion}
     version={appInfo.status === 'ready' ? appInfo.info.version : undefined}>{pages[page]}</AppShell>;

@@ -1,12 +1,81 @@
 import { z } from 'zod';
+import { resultSchema, type Result } from './result.js';
+import {
+  agentDefinitionSchema, agentDraftSchema, agentUpdateRequestSchema, agentDeleteRequestSchema, agentListRequestSchema, type AgentDefinition, type AgentPage,
+  agentHistoryRequestSchema, type AgentHistoryPage,
+} from './agent-definition.js';
+import {
+  modelConfigListRequestSchema, publicModelConfigSchema, type PublicModelConfigPage,
+} from './model-config.js';
+import {
+  appSettingsSchema, appSettingsUpdateRequestSchema,
+  type AppSettings,
+} from './app-settings.js';
+export { appSettingsSchema } from './app-settings.js';
 
-export const appInfoSchema = z.object({
+export const APP_GET_INFO = 'app:get-info';
+export const appInfoRequestSchema = z.tuple([]);
+
+export const appInfoSchema = z.strictObject({
   name: z.string().min(1).max(100),
   version: z.string().min(1).max(30),
 });
 
 export type AppInfo = z.infer<typeof appInfoSchema>;
+export const appInfoResultSchema = resultSchema(appInfoSchema);
+export const AGENT_LIST = 'agent:list';
+export const AGENT_GET = 'agent:get';
+export const AGENT_HISTORY = 'agent:history';
+export const AGENT_CREATE = 'agent:create';
+export const AGENT_UPDATE = 'agent:update';
+export const AGENT_DELETE = 'agent:delete';
+export const agentListIpcRequestSchema = z.tuple([agentListRequestSchema]);
+export const agentGetIpcRequestSchema = z.tuple([z.string().uuid()]);
+export const agentPageSchema = z.strictObject({
+  items: z.array(agentDefinitionSchema).max(20),
+  nextAfterId: z.string().uuid().optional(),
+});
+export const agentListResultSchema = resultSchema(agentPageSchema);
+export const agentGetResultSchema = resultSchema(agentDefinitionSchema);
+export const agentHistoryIpcRequestSchema = z.tuple([agentHistoryRequestSchema]);
+export const agentHistoryPageSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    agentId: z.string().uuid(),
+    version: z.number().int().min(1),
+    definition: agentDefinitionSchema,
+  })).max(20),
+  nextAfterVersion: z.number().int().min(1).optional(),
+});
+export const agentHistoryResultSchema = resultSchema(agentHistoryPageSchema);
+export const agentCreateIpcRequestSchema = z.tuple([agentDraftSchema]);
+export const agentUpdateIpcRequestSchema = z.tuple([agentUpdateRequestSchema]);
+export const agentWriteResultSchema = resultSchema(agentDefinitionSchema);
+export const agentDeleteIpcRequestSchema = z.tuple([agentDeleteRequestSchema]);
+export const agentDeleteResultSchema = resultSchema(z.null());
+export const MODEL_LIST = 'model:list';
+export const modelListIpcRequestSchema = z.tuple([modelConfigListRequestSchema]);
+export const modelPageSchema = z.strictObject({
+  items: z.array(publicModelConfigSchema).max(100),
+  nextAfterId: z.string().uuid().optional(),
+});
+export const modelListResultSchema = resultSchema(modelPageSchema);
+export const SETTINGS_GET = 'settings:get';
+export const SETTINGS_INIT = 'settings:init';
+export const SETTINGS_UPDATE = 'settings:update';
+export const settingsGetResultSchema = resultSchema(appSettingsSchema);
+export const settingsUpdateIpcRequestSchema = z.tuple([appSettingsUpdateRequestSchema]);
+export const settingsUpdateResultSchema = resultSchema(appSettingsSchema);
 
 export interface AetherAPI {
-  getAppInfo: () => Promise<AppInfo>;
+  getAppInfo: () => Promise<Result<AppInfo>>;
+  listAgents: (request: unknown) => Promise<Result<AgentPage>>;
+  getAgent: (id: unknown) => Promise<Result<AgentDefinition>>;
+  listAgentHistory: (request: unknown) => Promise<Result<AgentHistoryPage>>;
+  createAgent: (draft: unknown) => Promise<Result<AgentDefinition>>;
+  updateAgent: (request: unknown) => Promise<Result<AgentDefinition>>;
+  deleteAgent: (request: unknown) => Promise<Result<null>>;
+  listModels: (request: unknown) => Promise<Result<PublicModelConfigPage>>;
+  getSettings: () => Promise<Result<AppSettings>>;
+  initializeSettings: () => Promise<Result<AppSettings>>;
+  updateSettings: (request: unknown) => Promise<Result<AppSettings>>;
 }
