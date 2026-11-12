@@ -46,6 +46,15 @@ export function useModelConnectionTest() {
     }
   }, [update]);
 
+  const reset = useCallback((modelConfigId: string) => {
+    setStates((current) => {
+      if (!(modelConfigId in current)) return current;
+      const next = { ...current };
+      delete next[modelConfigId];
+      return next;
+    });
+  }, []);
+
   const cancel = useCallback(async (modelConfigId: string) => {
     if (!window.aether) return;
     setStates((current) => current[modelConfigId]?.status === 'testing'
@@ -60,5 +69,5 @@ export function useModelConnectionTest() {
     }
   }, []);
 
-  return { states, test, cancel };
+  return { states, test, cancel, reset };
 }

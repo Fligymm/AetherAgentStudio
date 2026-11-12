@@ -2,12 +2,14 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   APP_GET_INFO, appInfoRequestSchema, appInfoResultSchema, AGENT_LIST, AGENT_GET,
   AGENT_HISTORY, AGENT_CREATE, AGENT_UPDATE, AGENT_DELETE,
-  MODEL_LIST,
+  MODEL_LIST, MODEL_CREATE, MODEL_UPDATE, MODEL_DELETE,
   agentListIpcRequestSchema, agentListResultSchema, agentGetIpcRequestSchema,
   agentGetResultSchema, agentHistoryIpcRequestSchema, agentHistoryResultSchema,
   agentCreateIpcRequestSchema, agentUpdateIpcRequestSchema, agentWriteResultSchema,
   agentDeleteIpcRequestSchema, agentDeleteResultSchema,
-  modelListIpcRequestSchema, modelListResultSchema, type AetherAPI,
+  modelListIpcRequestSchema, modelListResultSchema, modelCreateIpcRequestSchema,
+  modelUpdateIpcRequestSchema, modelWriteResultSchema, modelDeleteIpcRequestSchema,
+  modelDeleteResultSchema, type AetherAPI,
   SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE, settingsGetResultSchema,
   settingsUpdateIpcRequestSchema, settingsUpdateResultSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
@@ -83,6 +85,27 @@ contextBridge.exposeInMainWorld('aether', {
     try { payload = await ipcRenderer.invoke(MODEL_LIST, request); }
     catch { return failure('IPC_UNAVAILABLE'); }
     const result = modelListResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  createModel: async (draft: unknown) => {
+    if (!modelCreateIpcRequestSchema.safeParse([draft]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(MODEL_CREATE, draft); } catch { return failure('IPC_UNAVAILABLE'); }
+    const result = modelWriteResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  updateModel: async (request: unknown) => {
+    if (!modelUpdateIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(MODEL_UPDATE, request); } catch { return failure('IPC_UNAVAILABLE'); }
+    const result = modelWriteResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  deleteModel: async (request: unknown) => {
+    if (!modelDeleteIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(MODEL_DELETE, request); } catch { return failure('IPC_UNAVAILABLE'); }
+    const result = modelDeleteResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
   getSettings: async () => {

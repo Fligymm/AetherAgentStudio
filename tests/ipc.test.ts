@@ -2,6 +2,8 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   appInfoRequestSchema, appInfoResultSchema, appInfoSchema,
   agentDeleteIpcRequestSchema, agentDeleteResultSchema,
+  modelCreateIpcRequestSchema, modelUpdateIpcRequestSchema, modelDeleteIpcRequestSchema,
+  modelWriteResultSchema, modelDeleteResultSchema,
   providerConnectionCancelIpcRequestSchema, providerConnectionCancelIpcResultSchema,
   providerConnectionTestIpcRequestSchema, providerConnectionTestIpcResultSchema,
   type AppInfo,
@@ -87,6 +89,77 @@ describe('agent delete IPC contract', () => {
     expect(agentDeleteResultSchema.safeParse({
       ok: false, error: { code: 'INTERNAL_ERROR', message: 'C:\\private\\secret-key' },
     }).success).toBe(false);
+  });
+});
+
+describe('model write IPC contract', () => {
+  const id = '00000000-0000-4000-8000-000000000020';
+  const draft = {
+    name: 'Cloud candidate', providerType: 'openai-compatible' as const,
+    baseUrl: 'https://api.example.com/v1', modelName: 'test-model',
+    capabilities: { streaming: true, toolCalling: false },
+  };
+  const model = {
+    ...draft, id, version: 1,
+    createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
+  };
+
+  it('accepts exactly one strict model draft for creation', () => {
+    expect(modelCreateIpcRequestSchema.parse([draft])).toEqual([draft]);
+    for (const args of [
+      [], [draft, draft], [undefined], [{}],
+      [{ ...draft, credentialRef: `credential:${id}` }],
+      [{ ...draft, apiKey: 'secret' }],
+      [{ ...draft, capabilities: { streaming: true } }],
+      [{ ...draft, baseUrl: 'https://api.example.test/v1' }],
+    ]) {
+      expect(modelCreateIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('accepts exactly one versioned update request', () => {
+    const request = { id, expectedVersion: 1, draft: { ...draft, name: 'Updated' } };
+    expect(modelUpdateIpcRequestSchema.parse([request])).toEqual([request]);
+    for (const args of [
+      [], [request, request], [undefined], [{}],
+      [{ id: 'bad', expectedVersion: 1, draft }],
+      [{ id, expectedVersion: 0, draft }],
+      [{ id, expectedVersion: 1, draft, force: true }],
+      [{ id, expectedVersion: 1, draft: { ...draft, credentialRef: `credential:${id}` } }],
+    ]) {
+      expect(modelUpdateIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('accepts only a public model projection or fixed failure', () => {
+    expect(modelWriteResultSchema.parse({ ok: true, data: model })).toEqual({ ok: true, data: model });
+    for (const invalid of [
+      { ok: true, data: { ...model, credentialRef: `credential:${id}` } },
+      { ok: true, data: { ...model, apiKey: 'secret' } },
+      { ok: false, error: { code: 'INTERNAL_ERROR', message: 'raw provider body' } },
+      { ok: true },
+    ]) {
+      expect(modelWriteResultSchema.safeParse(invalid).success).toBe(false);
+    }
+    for (const code of errorCodeSchema.options)
+      expect(modelWriteResultSchema.parse(failure(code))).toEqual(failure(code));
+  });
+
+  it('accepts a versioned model deletion and only exposes its id', () => {
+    expect(modelDeleteIpcRequestSchema.parse([{ id, expectedVersion: 1 }]))
+      .toEqual([{ id, expectedVersion: 1 }]);
+    for (const args of [
+      [], [{ id, expectedVersion: 1 }, { id, expectedVersion: 1 }],
+      [{ id: 'bad', expectedVersion: 1 }], [{ id, expectedVersion: 0 }],
+      [{ id, expectedVersion: 1, force: true }],
+    ]) {
+      expect(modelDeleteIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+    expect(modelDeleteResultSchema.parse({ ok: true, data: { id } })).toEqual({ ok: true, data: { id } });
+    for (const invalid of [{ ok: true, data: null }, { ok: true, data: {} },
+      { ok: true, data: { id, extra: true } }, { ok: true, data: model }]) {
+      expect(modelDeleteResultSchema.safeParse(invalid).success).toBe(false);
+    }
   });
 });
 

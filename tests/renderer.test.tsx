@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/renderer/App';
 import { errorCodeSchema, failure } from '../src/shared/result';
@@ -92,7 +92,7 @@ describe('workspace prototype', () => {
     const { getAppInfo: ipc } = bridge();
     const user = userEvent.setup();
     render(<App />);
-    for (const [page, action] of [['Agents', 'Create agent'], ['Models', 'Add model'], ['Tools', 'Register tool'], ['Security', 'Review approvals']]) {
+    for (const [page, action] of [['Agents', 'Create agent'], ['Tools', 'Register tool'], ['Security', 'Review approvals']]) {
       await user.click(nav(page));
       const button = screen.getByRole('button', { name: action });
       expect(button).toBeDisabled();
@@ -100,6 +100,10 @@ describe('workspace prototype', () => {
       await user.click(button);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(page);
     }
+    await user.click(nav('Models'));
+    const addModel = await screen.findByRole('button', { name: 'Add model' });
+    await waitFor(() => expect(addModel).toBeEnabled());
+    expect(addModel).toHaveAccessibleDescription();
     expect(ipc).toHaveBeenCalledTimes(1);
   });
 
@@ -365,13 +369,25 @@ const modelFixture = {
   createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
 };
 
-function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>,
-  cancelProviderConnection = vi.fn().mockResolvedValue({ ok: true, data: null })) {
+function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides: {
+  cancelProviderConnection?: ReturnType<typeof vi.fn>;
+  createModel?: ReturnType<typeof vi.fn>;
+  updateModel?: ReturnType<typeof vi.fn>;
+  deleteModel?: ReturnType<typeof vi.fn>;
+} = {}) {
   const settings = {
     navigationDensity: 'comfortable' as const, reduceMotion: false, appearance: 'dark' as const,
     version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
   };
   const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [modelFixture] } });
+  const cancelProviderConnection = overrides.cancelProviderConnection
+    ?? vi.fn().mockResolvedValue({ ok: true, data: null });
+  const createModel = overrides.createModel
+    ?? vi.fn().mockResolvedValue({ ok: true, data: modelFixture });
+  const updateModel = overrides.updateModel
+    ?? vi.fn().mockResolvedValue({ ok: true, data: modelFixture });
+  const deleteModel = overrides.deleteModel
+    ?? vi.fn().mockResolvedValue({ ok: true, data: { id: modelFixture.id } });
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
     listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
@@ -381,9 +397,9 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>,
     getSettings: vi.fn().mockResolvedValue({ ok: true, data: settings }),
     initializeSettings: vi.fn().mockResolvedValue({ ok: true, data: settings }),
     updateSettings: vi.fn(),
-    testProviderConnection, cancelProviderConnection,
+    testProviderConnection, cancelProviderConnection, createModel, updateModel, deleteModel,
   } });
-  return { listModels };
+  return { listModels, createModel, updateModel, deleteModel };
 }
 
 describe('model connection test UI', () => {
@@ -425,7 +441,7 @@ describe('model connection test UI', () => {
       resolveTest = resolve;
     }));
     const cancelProviderConnection = vi.fn().mockResolvedValue({ ok: true, data: null });
-    modelBridge(testProviderConnection, cancelProviderConnection);
+    modelBridge(testProviderConnection, { cancelProviderConnection });
     const user = userEvent.setup();
     render(<App />);
     await user.click(nav('Models'));
@@ -436,5 +452,72 @@ describe('model connection test UI', () => {
     });
     resolveTest?.(failure('PROVIDER_CANCELLED'));
     expect(await screen.findByText('Connection test cancelled.')).toBeVisible();
+  });
+
+  it('creates a strict model draft and refreshes the saved list', async () => {
+    const createModel = vi.fn().mockResolvedValue({ ok: true, data: {
+      ...modelFixture, id: '00000000-0000-4000-8000-000000000021', name: 'New candidate',
+    } });
+    const { listModels } = modelBridge(vi.fn(), { createModel });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await screen.findByRole('heading', { name: 'Connection Candidate' });
+    await user.click(screen.getByRole('button', { name: 'Add model' }));
+    const form = await screen.findByRole('region', { name: 'Add model' });
+    await user.type(within(form).getByLabelText('Name'), 'New candidate');
+    await user.type(within(form).getByLabelText('Endpoint URL'), 'https://api.example.com/v1');
+    await user.type(within(form).getByLabelText('Model name'), 'new-model');
+    await user.click(within(form).getByRole('button', { name: 'Create model' }));
+    await waitFor(() => expect(listModels).toHaveBeenCalledTimes(2));
+    expect(createModel).toHaveBeenCalledExactlyOnceWith({
+      name: 'New candidate', providerType: 'openai-compatible',
+      baseUrl: 'https://api.example.com/v1', modelName: 'new-model',
+      capabilities: { streaming: true, toolCalling: false },
+    });
+    expect(screen.queryByRole('region', { name: 'Add model' })).not.toBeInTheDocument();
+  });
+
+  it('updates a model with its expected version and closes the editor', async () => {
+    const updateModel = vi.fn().mockResolvedValue({ ok: true, data: {
+      ...modelFixture, version: 2, name: 'Renamed candidate',
+    } });
+    const { listModels } = modelBridge(vi.fn(), { updateModel });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const form = await screen.findByRole('region', { name: 'Edit model' });
+    const name = within(form).getByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Renamed candidate');
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(listModels).toHaveBeenCalledTimes(2));
+    expect(updateModel).toHaveBeenCalledExactlyOnceWith({
+      id: modelFixture.id, expectedVersion: 1,
+      draft: {
+        name: 'Renamed candidate', providerType: 'openai-compatible',
+        baseUrl: modelFixture.baseUrl, modelName: modelFixture.modelName,
+        capabilities: { ...modelFixture.capabilities },
+      },
+    });
+    expect(screen.queryByRole('region', { name: 'Edit model' })).not.toBeInTheDocument();
+  });
+
+  it('deletes only after confirmation and sends the expected version', async () => {
+    const deleteModel = vi.fn().mockResolvedValue({ ok: true, data: { id: modelFixture.id } });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { listModels } = modelBridge(vi.fn(), { deleteModel });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      'Delete Connection Candidate? This removes the saved model configuration.',
+    );
+    await waitFor(() => expect(listModels).toHaveBeenCalledTimes(2));
+    expect(deleteModel).toHaveBeenCalledExactlyOnceWith({
+      id: modelFixture.id, expectedVersion: 1,
+    });
   });
 });

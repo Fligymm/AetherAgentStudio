@@ -2,13 +2,20 @@
 
 ## Unreleased
 
-### 2026-11-12 / B2-3 Provider 连接测试 IPC/Preload/UI（待人工验收）
+### 2026-11-12 / B2-4 模型配置管理 IPC/Preload/UI（已人工验收）
+
+- 新增 `model:create`/`model:update`/`model:delete` 共享 IPC 契约，复用严格 ModelConfig Schema、可信 sender 和 `expectedVersion`；凭据引用不能由 Renderer 提交。
+- Models UI 增加创建/编辑/删除表单、Provider/端点/模型名/能力声明编辑和列表刷新；删除要求确认，失败显示固定公开错误。
+- 删除继续受凭据绑定和 Agent 引用保护；目标变更会清除既有凭据引用，凭据输入、绑定、轮换和删除仍未开放。
+- 新增 9 项测试（共享 IPC 4、Preload 2、Renderer 3）；完整 32 文件 / 805 项、两套类型检查和 `npm run build` 通过；全量 Lint 仍被既有未跟踪工具文件阻断。
+
+### 2026-11-12 / B2-3 Provider 连接测试 IPC/Preload/UI（已人工验收）
 
 - 新增 `provider:test-connection`/`provider:cancel-test` 共享 IPC 契约；两个入口都只接受 `{ modelConfigId }`，拒绝 URL、认证头、密钥和额外字段。
 - 新增 Main `ProviderConnectionCoordinator`：同一模型仅允许一个在途测试，重复请求返回 `CONFLICT`，取消通过 AbortSignal 传递且幂等；已取消的测试即使底层返回成功也不报告成功。
 - 新增 Preload 白名单方法及请求/结果校验；Models UI 逐模型提供测试/取消、加载、成功、失败和取消状态，只显示固定公开错误文案。
 - 新增 28 项测试（共享契约 3、Main 协调器/处理器 19、Preload 3、Renderer 3）；完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。
-- 未提供凭据输入/替换/删除、模型新增/编辑或真实模型请求；测试使用 fake tester 和本地回环 mock。B2-3 待人工验收，B2 尚未整体完成。
+- 未提供凭据输入/替换/删除、模型新增/编辑或真实模型请求；测试使用 fake tester 和本地回环 mock。B2-3 已人工验收，B2 尚未整体完成。
 
 ### 2026-11-12 / B2-2 Provider 适配与连接测试服务（已人工验收）
 

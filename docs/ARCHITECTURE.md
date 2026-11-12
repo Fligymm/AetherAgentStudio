@@ -14,6 +14,7 @@
 - Phase 2-A 基础设施使用 Main 进程内置 `node:sqlite`，数据库位于 `userData/data/aether.sqlite`；Renderer 不接触连接。
 - Phase 3 已建立 Main 侧 Tool Registry、Policy Engine、受控执行入口和可替换审计接口；当前不接入 Renderer IPC 或 SQLite 持久化。
 - B2-3 已建立 Models UI → Preload → `provider:test-connection`/`provider:cancel-test` → Main 协调器 → `ProviderConnectionService` 的最小连接测试链路；请求只含 `modelConfigId`，结果只含固定公开投影和错误码。
+- B2-4 已建立 Models UI → Preload → `model:create`/`model:update`/`model:delete` → Main `ConfigurationService` → Repository 的模型配置写入链路；写入使用严格 Schema、可信 sender 和 `expectedVersion`，删除受凭据绑定及 Agent 引用保护，凭据本身仍不进入 Renderer。
 
 ## 目录规划
 

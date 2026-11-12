@@ -1,6 +1,8 @@
-import { Boxes, Cloud, Monitor, Plus } from 'lucide-react';
+import { Boxes, Cloud, Monitor, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui';
 import { failure, type ErrorCode } from '../../../shared/result';
+import type { ModelConfigDraft, PublicModelConfig } from '../../../shared/model-config';
 import { useModels } from './useModels';
 import { idleModelConnectionTest, useModelConnectionTest } from './useModelConnectionTest';
 
@@ -8,18 +10,114 @@ function testMessage(code: ErrorCode) {
   return failure(code).error.message;
 }
 
+type Editor =
+  | { mode: 'create'; draft: ModelConfigDraft }
+  | { mode: 'edit'; id: string; version: number; draft: ModelConfigDraft };
+
+function blankDraft(): ModelConfigDraft {
+  return {
+    name: '',
+    providerType: 'openai-compatible',
+    baseUrl: '',
+    modelName: '',
+    capabilities: { streaming: true, toolCalling: false },
+  };
+}
+
+function draftFor(model: PublicModelConfig): ModelConfigDraft {
+  return {
+    name: model.name,
+    providerType: model.providerType,
+    baseUrl: model.baseUrl,
+    modelName: model.modelName,
+    capabilities: { ...model.capabilities },
+  };
+}
+
 export function ModelsPage() {
   const models = useModels();
   const tests = useModelConnectionTest();
+  const [editor, setEditor] = useState<Editor | undefined>();
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | undefined>();
+  const [writeError, setWriteError] = useState<string | undefined>();
+
+  const openCreate = () => {
+    setWriteError(undefined);
+    setEditor({ mode: 'create', draft: blankDraft() });
+  };
+
+  const openEdit = (model: PublicModelConfig) => {
+    setWriteError(undefined);
+    setEditor({ mode: 'edit', id: model.id, version: model.version, draft: draftFor(model) });
+  };
+
+  const updateDraft = (patch: Partial<ModelConfigDraft>) => {
+    setEditor((current) => current
+      ? { ...current, draft: { ...current.draft, ...patch } }
+      : current);
+  };
+
+  const updateCapability = (key: keyof ModelConfigDraft['capabilities'], value: boolean) => {
+    setEditor((current) => current
+      ? { ...current, draft: { ...current.draft, capabilities: { ...current.draft.capabilities, [key]: value } } }
+      : current);
+  };
+
+  const save = async () => {
+    if (!editor || !window.aether) return;
+    setSaving(true);
+    setWriteError(undefined);
+    try {
+      const result = editor.mode === 'create'
+        ? await window.aether.createModel(editor.draft)
+        : await window.aether.updateModel({
+          id: editor.id, expectedVersion: editor.version, draft: editor.draft,
+        });
+      if (!result.ok) {
+        setWriteError(failure(result.error.code).error.message);
+        return;
+      }
+      if (editor.mode === 'edit') tests.reset(editor.id);
+      setEditor(undefined);
+      models.retry();
+    } catch {
+      setWriteError(failure('IPC_UNAVAILABLE').error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async (model: PublicModelConfig) => {
+    if (!window.aether || !window.confirm(`Delete ${model.name}? This removes the saved model configuration.`)) return;
+    setDeletingId(model.id);
+    setWriteError(undefined);
+    try {
+      const result = await window.aether.deleteModel({ id: model.id, expectedVersion: model.version });
+      if (!result.ok) {
+        setWriteError(failure(result.error.code).error.message);
+        return;
+      }
+      tests.reset(model.id);
+      setEditor(undefined);
+      models.retry();
+    } catch {
+      setWriteError(failure('IPC_UNAVAILABLE').error.message);
+    } finally {
+      setDeletingId(undefined);
+    }
+  };
 
   return <><PageHeader title="Models" description="One workspace for local and cloud model configurations."
-    action={<Button icon={Plus} variant="primary" disabled aria-describedby="model-note">Add model</Button>} />
+    action={<Button icon={Plus} variant="primary" onClick={openCreate} disabled={models.status !== 'ready'}
+      aria-describedby="model-note">Add model</Button>} />
+    {writeError && <p className="model-test-message model-test-error" role="alert">{writeError}</p>}
     {models.status === 'loading' && <LoadingState />}
-    {models.status === 'error' && <ErrorState retry={() => window.location.reload()} />}
+    {models.status === 'error' && <ErrorState retry={models.retry} />}
     {models.status === 'unavailable' && <EmptyState icon={Boxes} title="Desktop data unavailable"
       description="Model configurations can only be loaded from the desktop application." />}
     {models.status === 'ready' && models.page.items.length === 0 && <EmptyState icon={Boxes}
-      title="No model configurations loaded" description="Add model and credential setup are not available yet; saved configurations can be tested from this page." />}
+      title="No model configurations loaded" description="Add a model configuration to connect to a cloud or local provider." />}
     {models.status === 'ready' && models.page.items.length > 0 && <section className="model-list" aria-label="Model configurations">
       {models.page.items.map((model) => {
         const testState = tests.states[model.id] ?? idleModelConnectionTest;
@@ -47,6 +145,12 @@ export function ModelsPage() {
               </Button>
               {testing && <Button variant="ghost" onClick={() => void tests.cancel(model.id)}
                 disabled={testState.cancelling}>Cancel</Button>}
+              <Button icon={Pencil} variant="ghost" onClick={() => openEdit(model)}
+                disabled={saving || testing || deletingId === model.id}>Edit</Button>
+              <Button icon={Trash2} variant="ghost" onClick={() => void remove(model)}
+                disabled={saving || testing || deletingId === model.id}>
+                {deletingId === model.id ? 'Deleting' : 'Delete'}
+              </Button>
             </div>
             {testState.status === 'success' && <p className="model-test-message model-test-success" role="status">
               Connected in {testState.result.latencyMs} ms. Credentials stayed in the desktop process.
@@ -62,7 +166,47 @@ export function ModelsPage() {
         </article>;
       })}
     </section>}
-    <p className="availability-note" id="model-note">Connection tests use the saved configuration and run in the desktop Main process. Add model and credential management remain unavailable.</p>
+    {editor && <section className="settings-section model-editor" aria-label={editor.mode === 'create' ? 'Add model' : 'Edit model'}>
+      <h2>{editor.mode === 'create' ? 'Add a model' : 'Edit model'}</h2>
+      <div className="model-form-grid">
+        <label htmlFor="model-name">Name
+          <input id="model-name" value={editor.draft.name} maxLength={100} required
+            onChange={(event) => updateDraft({ name: event.target.value })} />
+        </label>
+        <label htmlFor="model-provider">Provider
+          <select id="model-provider" value={editor.draft.providerType}
+            onChange={(event) => updateDraft({ providerType: event.target.value as ModelConfigDraft['providerType'] })}>
+            <option value="openai-compatible">OpenAI-compatible</option>
+            <option value="ollama">Ollama</option>
+          </select>
+        </label>
+        <label htmlFor="model-base-url">Endpoint URL
+          <input id="model-base-url" type="url" value={editor.draft.baseUrl} maxLength={2048} required
+            placeholder={editor.draft.providerType === 'ollama' ? 'http://127.0.0.1:11434' : 'https://api.example.com/v1'}
+            onChange={(event) => updateDraft({ baseUrl: event.target.value })} />
+        </label>
+        <label htmlFor="model-name-field">Model name
+          <input id="model-name-field" value={editor.draft.modelName} maxLength={200} required
+            onChange={(event) => updateDraft({ modelName: event.target.value })} />
+        </label>
+      </div>
+      <fieldset className="model-capabilities">
+        <legend>Capabilities</legend>
+        <label><input type="checkbox" checked={editor.draft.capabilities.streaming}
+          onChange={(event) => updateCapability('streaming', event.target.checked)} />Streaming</label>
+        <label><input type="checkbox" checked={editor.draft.capabilities.toolCalling}
+          onChange={(event) => updateCapability('toolCalling', event.target.checked)} />Tool calling</label>
+      </fieldset>
+      <p className="model-editor-note">Credentials are not edited here. Changing provider, endpoint or model name clears any existing credential binding.</p>
+      <div className="model-actions">
+        <Button variant="primary" onClick={() => void save()}
+          disabled={saving || !editor.draft.name.trim() || !editor.draft.baseUrl.trim() || !editor.draft.modelName.trim()}>
+          {saving ? 'Saving' : editor.mode === 'create' ? 'Create model' : 'Save changes'}
+        </Button>
+        <Button variant="ghost" onClick={() => setEditor(undefined)} disabled={saving}>Cancel</Button>
+      </div>
+    </section>}
+    <p className="availability-note" id="model-note">Model configuration create, edit and delete run through the desktop Main process. Credential input remains unavailable; changing a target clears any existing credential binding.</p>
     <h2 className="section-heading">Provider support</h2><div className="card-grid two-columns">
       <Card title="OpenAI-compatible" icon={Cloud}><StatusBadge tone="success">Connection test</StatusBadge>
         <p>Saved cloud configurations are tested against the provider's models endpoint.</p></Card>

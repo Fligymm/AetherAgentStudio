@@ -8,7 +8,7 @@ Phase 2-A 数据库基础设施实现及边界见 [DATABASE_PHASE2A_REPORT.md](D
 
 Phase 3 Tool Registry、Policy Engine、受控执行和审计接口为 Main 侧最小安全闭环；尚未接通 Renderer IPC、审批 UI、Agent Runtime 或持久化审计。
 
-2026-11-12 B2-1、B2-2 已人工验收；B2-3 已把连接测试接入 Main IPC、Preload 与 Models UI，只接受 `modelConfigId`，提供测试/取消和固定错误展示，待人工验收。测试只使用本机回环 mock/fake tester，未发起真实云端/本地模型请求、未提供凭据输入；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
+2026-11-12 B2-1、B2-2、B2-3 已人工验收；B2-4 已把模型配置创建/编辑/删除接入 Main IPC、Preload 与 Models UI，写入使用严格 Schema、可信 sender 和 `expectedVersion`，删除受凭据绑定及 Agent 引用保护；仍不提供凭据输入或生命周期；B2-4 已人工验收。测试只使用本机回环 mock/fake tester，未发起真实云端/本地模型请求；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
 
 状态：设计决策，尚未实现和验证。
 

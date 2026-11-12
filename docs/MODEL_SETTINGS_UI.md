@@ -8,6 +8,8 @@
 - 模型仍为只读展示；新增模型、凭据、连接测试和真实模型请求不在 B1-14 范围。
 - 设置更新逐字段保存，冲突或失败时保留当前已保存值并提示用户。
 
-B2-3 更新：在已验收的 Provider 连接测试服务之上，Models 页面增加逐模型“测试连接/取消”，只通过 Preload 提交 `modelConfigId`，展示加载、成功、固定错误和取消状态；不新增模型写入或凭据输入。新增 28 项测试后，完整单元测试为 32 文件 / 796 项，执行 `npx eslint src tests` 通过。
+B2-3 更新：在已验收的 Provider 连接测试服务之上，Models 页面增加逐模型“测试连接/取消”，只通过 Preload 提交 `modelConfigId`，展示加载、成功、固定错误和取消状态；不新增模型写入或凭据输入。新增 28 项测试后，完整单元测试为 32 文件 / 796 项，执行 `npx eslint src tests` 通过；B2-3 已人工验收。
+
+B2-4 更新：Models 页面增加模型配置创建、编辑和删除。请求经 `model:create`/`model:update`/`model:delete` 进入 Main，使用严格 Schema、可信 sender 和 `expectedVersion`；删除要求确认，受凭据绑定和 Agent 引用保护。表单只编辑名称、Provider、端点、模型名和能力声明，不提供凭据输入；Provider/端点/模型名变化会清除既有凭据引用。新增 9 项测试，完整 32 文件 / 805 项；B2-4 已人工验收。
 
 验证（B1-14 历史）：`npm run test:unit`（25 文件、620 项）；`npm run typecheck`；`npx tsc -p tsconfig.electron.json --noEmit`；`npm run lint`。

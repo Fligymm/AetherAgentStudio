@@ -10,11 +10,14 @@ import {
   agentHistoryIpcRequestSchema, agentHistoryPageSchema, agentCreateIpcRequestSchema, agentUpdateIpcRequestSchema,
   agentDeleteIpcRequestSchema,
   MODEL_LIST, modelListIpcRequestSchema, modelPageSchema,
+  MODEL_CREATE, MODEL_UPDATE, MODEL_DELETE, modelCreateIpcRequestSchema, modelUpdateIpcRequestSchema,
+  modelDeleteIpcRequestSchema, modelDeletePayloadSchema,
   SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE,
   settingsUpdateIpcRequestSchema, appSettingsSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
+import { publicModelConfigSchema } from '../../shared/model-config.js';
 import { createRequestHandler } from './ipc/handle-request.js';
 import { IpcFailure } from './ipc/handle-request.js';
 import { isTrustedSource, type IpcSource } from './ipc/trusted-source.js';
@@ -239,6 +242,33 @@ ipcMain.handle(MODEL_LIST, createRequestHandler({
     return result.data;
   },
   diagnose: (diagnostic) => console.warn('model:list failed', diagnostic),
+}));
+ipcMain.handle(MODEL_CREATE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: modelCreateIpcRequestSchema, responseSchema: publicModelConfigSchema,
+  execute: ([draft]) => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.createModel(draft);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('model:create failed', diagnostic),
+}));
+ipcMain.handle(MODEL_UPDATE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: modelUpdateIpcRequestSchema, responseSchema: publicModelConfigSchema,
+  execute: ([request]) => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.updateModel(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('model:update failed', diagnostic),
+}));
+ipcMain.handle(MODEL_DELETE, createRequestHandler({
+  ...agentRequestCommon, requestSchema: modelDeleteIpcRequestSchema, responseSchema: modelDeletePayloadSchema,
+  execute: ([request]) => {
+    if (!configurationService) throw new IpcFailure('DATABASE_ERROR');
+    const result = configurationService.deleteModel(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  }, diagnose: (diagnostic) => console.warn('model:delete failed', diagnostic),
 }));
 const settingsRequestCommon = agentRequestCommon;
 ipcMain.handle(SETTINGS_GET, createRequestHandler({

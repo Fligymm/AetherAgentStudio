@@ -5,8 +5,11 @@ import {
   agentHistoryRequestSchema, type AgentHistoryPage,
 } from './agent-definition.js';
 import {
-  modelConfigListRequestSchema, publicModelConfigSchema, type PublicModelConfigPage,
+  modelConfigDraftSchema, modelConfigListRequestSchema, modelConfigUpdateRequestSchema,
+  modelConfigDeleteRequestSchema, publicModelConfigSchema,
+  type PublicModelConfig, type PublicModelConfigPage,
 } from './model-config.js';
+import { configurationIdSchema } from './configuration-fields.js';
 import {
   appSettingsSchema, appSettingsUpdateRequestSchema,
   type AppSettings,
@@ -63,6 +66,16 @@ export const modelPageSchema = z.strictObject({
   nextAfterId: z.string().uuid().optional(),
 });
 export const modelListResultSchema = resultSchema(modelPageSchema);
+export const MODEL_CREATE = 'model:create';
+export const MODEL_UPDATE = 'model:update';
+export const MODEL_DELETE = 'model:delete';
+export const modelCreateIpcRequestSchema = z.tuple([modelConfigDraftSchema]);
+export const modelUpdateIpcRequestSchema = z.tuple([modelConfigUpdateRequestSchema]);
+export const modelWriteResultSchema = resultSchema(publicModelConfigSchema);
+export const modelDeleteIpcRequestSchema = z.tuple([modelConfigDeleteRequestSchema]);
+export const modelDeletePayloadSchema = z.strictObject({ id: configurationIdSchema });
+export const modelDeleteResultSchema = resultSchema(modelDeletePayloadSchema);
+export type ModelDeletePayload = z.infer<typeof modelDeletePayloadSchema>;
 export const SETTINGS_GET = 'settings:get';
 export const SETTINGS_INIT = 'settings:init';
 export const SETTINGS_UPDATE = 'settings:update';
@@ -85,6 +98,9 @@ export interface AetherAPI {
   updateAgent: (request: unknown) => Promise<Result<AgentDefinition>>;
   deleteAgent: (request: unknown) => Promise<Result<null>>;
   listModels: (request: unknown) => Promise<Result<PublicModelConfigPage>>;
+  createModel: (draft: unknown) => Promise<Result<PublicModelConfig>>;
+  updateModel: (request: unknown) => Promise<Result<PublicModelConfig>>;
+  deleteModel: (request: unknown) => Promise<Result<ModelDeletePayload>>;
   getSettings: () => Promise<Result<AppSettings>>;
   initializeSettings: () => Promise<Result<AppSettings>>;
   updateSettings: (request: unknown) => Promise<Result<AppSettings>>;

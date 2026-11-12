@@ -59,6 +59,7 @@ async function boot(raw, { packaged = false, link = null, missing = null,
     },
     '../../shared/ipc.js': {},
     '../../shared/agent-definition.js': { agentDefinitionSchema: {} },
+    '../../shared/model-config.js': { publicModelConfigSchema: {} },
     './ipc/handle-request.js': { createRequestHandler: () => () => {} },
     './ipc/trusted-source.js': {},
     './ipc/provider-connection-ipc.js': {
