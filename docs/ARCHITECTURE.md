@@ -17,6 +17,7 @@
 - B2-4 已建立 Models UI → Preload → `model:create`/`model:update`/`model:delete` → Main `ConfigurationService` → Repository 的模型配置写入链路；写入使用严格 Schema、可信 sender 和 `expectedVersion`，删除受凭据绑定及 Agent 引用保护。
 - B2-5a 建立 Models UI → Preload → `credential:save`/`credential:delete` → Main `CredentialService` → `CredentialStore` + Repository 引用更新的凭据链路。密钥只由 Main 写入受保护存储，业务库仅存引用；响应仅含公开模型与绑定状态，Provider 连接测试复用同一存储实例。
 - B2-5b 使用临时 SQLite + `FileCredentialStore` 验证保存、重启、替换和解绑；目标字段变化仍只清除绑定，不自动删除旧密文。该测试使用测试用可逆变换，不代表真实 `safeStorage` 已验证。
+- B2-6 在公开模型投影中增加只读布尔 `credentialBound`：Main 根据内部引用计算，绑定/替换为 true，解绑或目标变化为 false；Models UI 只展示布尔状态，不接收引用或密钥。
 
 ## 目录规划
 

@@ -50,7 +50,9 @@ describe('configuration persistence and service', () => {
 
   it('creates, reads and updates a model using Main metadata and bound SQL', () => {
     const created = unwrap(service.createModel(draft()));
-    expect(created).toEqual({ ...draft(), id, version: 1, createdAt: now, updatedAt: now });
+    expect(created).toEqual({
+      ...draft(), id, version: 1, createdAt: now, updatedAt: now, credentialBound: false,
+    });
     expect(unwrap(service.getModel(id))).toEqual(created);
     now = '2026-11-12T02:00:00.000Z';
     const updated = unwrap(service.updateModel({
@@ -189,7 +191,7 @@ describe('configuration persistence and service', () => {
     }
   });
 
-  it('pages deterministically by ID without exposing credential references', () => {
+  it('pages deterministically by ID with bound state but no credential references', () => {
     const ids = [
       '00000000-0000-4000-8000-000000000001',
       '00000000-0000-4000-8000-000000000002',
@@ -202,7 +204,9 @@ describe('configuration persistence and service', () => {
     const first = unwrap(service.listModels({ limit: 2 }));
     expect(first.items.map((item) => item.id)).toEqual(ids.slice(0, 2));
     expect(first.nextAfterId).toBe(ids[1]);
-    expect(JSON.stringify(first)).not.toContain('credential');
+    expect(first.items.map((item) => item.credentialBound)).toEqual([true, true]);
+    expect(JSON.stringify(first)).not.toContain('credentialRef');
+    expect(JSON.stringify(first)).not.toContain('credential:');
     const last = unwrap(service.listModels({ limit: 2, afterId: first.nextAfterId }));
     expect(last.items.map((item) => item.id)).toEqual(ids.slice(2));
     expect(last).not.toHaveProperty('nextAfterId');

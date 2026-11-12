@@ -217,6 +217,9 @@ export function ModelsPage() {
             <h2>{model.name}</h2>
             <p>{model.providerType} · {model.modelName}</p>
             <small>{model.baseUrl}</small>
+            <small className="model-credential-state">
+              {model.credentialBound ? 'Credential saved' : 'No credential saved'}
+            </small>
             <div className="model-actions">
               <Button variant="secondary" onClick={() => void tests.test(model.id)}
                 disabled={testing || credentialBusy || credentialEditor !== undefined}>

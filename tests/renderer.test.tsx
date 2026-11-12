@@ -367,9 +367,11 @@ const modelFixture = {
   providerType: 'openai-compatible' as const, baseUrl: 'https://api.example.com/v1',
   modelName: 'test-model', capabilities: { streaming: false, toolCalling: false },
   createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
+  credentialBound: false,
 };
 
 function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides: {
+  listModels?: ReturnType<typeof vi.fn>;
   cancelProviderConnection?: ReturnType<typeof vi.fn>;
   createModel?: ReturnType<typeof vi.fn>;
   updateModel?: ReturnType<typeof vi.fn>;
@@ -381,7 +383,8 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
     navigationDensity: 'comfortable' as const, reduceMotion: false, appearance: 'dark' as const,
     version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
   };
-  const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [modelFixture] } });
+  const listModels = overrides.listModels
+    ?? vi.fn().mockResolvedValue({ ok: true, data: { items: [modelFixture] } });
   const cancelProviderConnection = overrides.cancelProviderConnection
     ?? vi.fn().mockResolvedValue({ ok: true, data: null });
   const createModel = overrides.createModel
@@ -392,11 +395,11 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
     ?? vi.fn().mockResolvedValue({ ok: true, data: { id: modelFixture.id } });
   const saveModelCredential = overrides.saveModelCredential
     ?? vi.fn().mockResolvedValue({ ok: true, data: {
-      model: { ...modelFixture, version: 2 }, credentialBound: true,
+      model: { ...modelFixture, version: 2, credentialBound: true }, credentialBound: true,
     } });
   const deleteModelCredential = overrides.deleteModelCredential
     ?? vi.fn().mockResolvedValue({ ok: true, data: {
-      model: { ...modelFixture, version: 3 }, credentialBound: false,
+      model: { ...modelFixture, version: 3, credentialBound: false }, credentialBound: false,
     } });
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
@@ -434,6 +437,18 @@ describe('model connection test UI', () => {
     });
     expect(JSON.stringify(testProviderConnection.mock.calls)).not.toContain(modelFixture.baseUrl);
     expect(listModels).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows credential state without exposing a reference or secret', async () => {
+    const listModels = vi.fn().mockResolvedValue({
+      ok: true, data: { items: [{ ...modelFixture, credentialBound: true }] },
+    });
+    modelBridge(vi.fn(), { listModels });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    expect(await screen.findByText('Credential saved')).toBeVisible();
+    expect(screen.queryByText(/credential:/)).not.toBeInTheDocument();
   });
 
   it('shows a fixed provider error without rendering raw details', async () => {

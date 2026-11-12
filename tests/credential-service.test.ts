@@ -62,7 +62,9 @@ describe('credential lifecycle service', () => {
     const ref = `credential:${credentialIds[0]}`;
     time = '2026-11-12T02:00:00.000Z';
     const result = unwrap(await service.save({ id: modelId, expectedVersion: 1, secret }));
-    expect(result.model).toMatchObject({ id: modelId, version: 2, updatedAt: time });
+    expect(result.model).toMatchObject({
+      id: modelId, version: 2, updatedAt: time, credentialBound: true,
+    });
     expect(result.credentialBound).toBe(true);
     expect(repository.findModel(modelId)?.credentialRef).toBe(ref);
     expect(await store.get(ref)).toBe(secret);
@@ -91,7 +93,7 @@ describe('credential lifecycle service', () => {
     unwrap(await service.save({ id: modelId, expectedVersion: 1, secret: 'sk-remove-value' }));
     time = '2026-11-12T03:00:00.000Z';
     const result = unwrap(await service.delete({ id: modelId, expectedVersion: 2 }));
-    expect(result.model.version).toBe(3);
+    expect(result.model).toMatchObject({ version: 3, credentialBound: false });
     expect(result.credentialBound).toBe(false);
     expect(repository.findModel(modelId)?.credentialRef).toBeUndefined();
     expect(await store.get(ref)).toBeUndefined();

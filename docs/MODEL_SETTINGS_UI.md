@@ -14,6 +14,8 @@ B2-4 更新：Models 页面增加模型配置创建、编辑和删除。请求�
 
 B2-5a 更新：每个模型增加独立的 “Credential” 操作，打开密码输入表单，经 `credential:save` 绑定或替换，经 `credential:delete` 解绑；移除前要求确认。请求携带 `expectedVersion`，结果只更新公开模型和绑定提示。密钥不进入模型草稿，输入框使用 `type="password"`，成功或取消后关闭并清除；错误只显示固定公开文案。新增 3 项 Renderer 测试，完整 33 文件 / 822 项；B2-5a 已人工验收。
 
-B2-5b 更新：模型编辑未新增可见字段；Provider、端点或模型名变化仍只清除绑定，不自动删除旧密文（按用户确认保留可恢复性）。本轮验证 `FileCredentialStore` 保存、重启、替换和解绑，不改变 Renderer 权限或密钥返回。新增 3 项测试，完整 34 文件 / 825 项；B2-5b 待人工验收。
+B2-5b 更新：模型编辑未新增可见字段；Provider、端点或模型名变化仍只清除绑定，不自动删除旧密文（按用户确认保留可恢复性）。本轮验证 `FileCredentialStore` 保存、重启、替换和解绑，不改变 Renderer 权限或密钥返回。新增 3 项测试，完整 34 文件 / 825 项；B2-5b 已人工验收。
+
+B2-6 更新：模型列表在端点下方显示 “Credential saved” 或 “No credential saved”，来源是公开模型布尔 `credentialBound`，不显示引用、密钥或存储路径。绑定/替换、解绑和目标变化后由刷新后的列表更新状态；新增 1 项 Renderer 测试，完整 34 文件 / 826 项；B2-6 待人工验收。
 
 验证（B1-14 历史）：`npm run test:unit`（25 文件、620 项）；`npm run typecheck`；`npx tsc -p tsconfig.electron.json --noEmit`；`npm run lint`。

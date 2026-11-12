@@ -15,8 +15,9 @@ Agent contracts through `configuration-fields.ts`; Agent behavior is unchanged.
 - Update requests require ID, expectedVersion (1-2147483646), and full draft.
   They cannot set a credential reference. A future separate Main-only credential
   service must authenticate and bind references; reference syntax is not authority.
-- Public records/projected results exclude credentialRef entirely. No API key,
-  password, headers, approval or permission fields are allowed.
+- Public records/projected results exclude credentialRef entirely. B2-6 adds only
+  the read-only boolean `credentialBound`; no API key, password, headers, approval
+  or permission fields are allowed.
 - Name: trimmed, 1-100 UTF-16 code units. Model name: 1-200, no surrounding
   whitespace or control characters. Model identifier content is otherwise
   preserved. Base URL: 1-2048 characters. Capabilities are explicit booleans

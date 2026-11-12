@@ -103,6 +103,7 @@ describe('model write IPC contract', () => {
   const model = {
     ...draft, id, version: 1,
     createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
+    credentialBound: false,
   };
 
   it('accepts exactly one strict model draft for creation', () => {
@@ -171,6 +172,7 @@ describe('credential IPC contract', () => {
     baseUrl: 'https://api.example.com/v1', modelName: 'test-model',
     capabilities: { streaming: true, toolCalling: false },
     createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T02:00:00.000Z',
+    credentialBound: true,
   };
   const request = { id, expectedVersion: 1, secret: 'sk-test-credential-value' };
 
@@ -211,6 +213,7 @@ describe('credential IPC contract', () => {
       { ok: true, data: { model: { ...model, credentialRef: `credential:${id}` }, credentialBound: true } },
       { ok: true, data: { model, credentialBound: true }, secret: request.secret },
       { ok: true, data: { model, credentialBound: 'true' } },
+      { ok: true, data: { model, credentialBound: false } },
     ]) {
       expect(credentialResultSchema.safeParse(invalid).success).toBe(false);
     }

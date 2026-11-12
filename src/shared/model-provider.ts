@@ -88,6 +88,9 @@ export type ModelCredentialDeleteRequest = z.infer<
 export const modelCredentialResultSchema = z.strictObject({
   model: publicModelConfigSchema,
   credentialBound: z.boolean(),
-});
+}).refine(
+  (value) => value.model.credentialBound === value.credentialBound,
+  { message: 'Credential state mismatch.', path: ['credentialBound'] },
+);
 
 export type ModelCredentialResult = z.infer<typeof modelCredentialResultSchema>;

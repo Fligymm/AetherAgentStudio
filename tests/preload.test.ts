@@ -151,7 +151,8 @@ describe('sandbox preload bundle', () => {
       modelName: 'llama3', capabilities: { streaming: true, toolCalling: false },
     };
     const model = { ...draft, id, version: 1,
-      createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z' };
+      createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
+      credentialBound: false };
     const created = execute({ ok: true, data: model });
     expect(await created.api.createModel(draft)).toEqual({ ok: true, data: model });
     expect(created.invoke).toHaveBeenCalledExactlyOnceWith('model:create', draft);
@@ -203,6 +204,7 @@ describe('sandbox preload bundle', () => {
       baseUrl: 'http://127.0.0.1:11434', modelName: 'llama3',
       capabilities: { streaming: true, toolCalling: false },
       createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T02:00:00.000Z',
+      credentialBound: true,
     };
     const payload = { ok: true, data: { model, credentialBound: true } };
     const { api, invoke } = execute(payload);
@@ -220,6 +222,7 @@ describe('sandbox preload bundle', () => {
       { ok: true, data: { model } },
       { ok: true, data: { model, credentialBound: true, secret: request.secret } },
       { ok: true, data: { model: { ...model, credentialRef: `credential:${id}` }, credentialBound: true } },
+      { ok: true, data: { model, credentialBound: false } },
       { ok: true },
     ]) {
       expect(await execute(malformed).api.saveModelCredential(request))
@@ -239,6 +242,7 @@ describe('sandbox preload bundle', () => {
       baseUrl: 'http://127.0.0.1:11434', modelName: 'llama3',
       capabilities: { streaming: true, toolCalling: false },
       createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T03:00:00.000Z',
+      credentialBound: false,
     };
     const payload = { ok: true, data: { model, credentialBound: false } };
     const { api, invoke } = execute(payload);

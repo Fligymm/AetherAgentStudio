@@ -80,8 +80,11 @@ export const modelConfigSchema = z.strictObject({
   credentialRef: credentialRefSchema.optional(),
 }).refine(validEndpoint, endpointIssue).refine(orderedTime);
 
-export const publicModelConfigSchema = z.strictObject(storedFields)
-  .refine(validEndpoint, endpointIssue).refine(orderedTime);
+export const publicModelConfigSchema = z.strictObject({
+  ...storedFields,
+  // Visibility only; the reference and secret never leave Main.
+  credentialBound: z.boolean(),
+}).refine(validEndpoint, endpointIssue).refine(orderedTime);
 
 export const modelConfigUpdateRequestSchema = z.strictObject({
   id: configurationIdSchema,
@@ -116,5 +119,6 @@ export function projectModelConfig(value: ModelConfig): PublicModelConfig {
     id: parsed.id, version: parsed.version, name: parsed.name,
     providerType: parsed.providerType, baseUrl: parsed.baseUrl, modelName: parsed.modelName,
     capabilities: parsed.capabilities, createdAt: parsed.createdAt, updatedAt: parsed.updatedAt,
+    credentialBound: parsed.credentialRef !== undefined,
   });
 }

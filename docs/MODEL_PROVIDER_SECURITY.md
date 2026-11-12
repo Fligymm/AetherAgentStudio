@@ -1,6 +1,6 @@
-# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b）
+# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b / B2-6）
 
-状态：B2-1、B2-2、B2-3、B2-4、B2-5a 已人工验收；B2-5b 已实现 `FileCredentialStore` 持久化验证，待人工验收。B2-5b **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore`/`FileCredentialStore`（测试用可逆变换）和临时 SQLite。目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实 `safeStorage`、真实凭据与真实模型验证仍需单独授权。
+状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b 已人工验收；B2-6 已实现只读凭据绑定状态，待人工验收。B2-6 **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore`/`FileCredentialStore`（测试用可逆变换）和临时 SQLite。公开模型只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实 `safeStorage`、真实凭据与真实模型验证仍需单独授权。
 
 ## 1. 范围
 
@@ -46,6 +46,13 @@ B2-5b 硬化：
 - 目标字段变化仍只清除数据库绑定；按用户确认**不自动删除旧密文**，保留可恢复性，孤儿密文继续列入已知限制。
 - 新增 `FileCredentialStore` + 临时 SQLite 的保存、重启、替换、解绑、幂等删除和加密不可用失败关闭测试；注入测试用可逆变换，不调用真实 `safeStorage`。
 - 未新增 Renderer 字段、权限或生产写入路径；测试值不进入 IPC 响应、模型投影或日志。
+
+B2-6 扩展只读状态：
+
+- `PublicModelConfig` 增加布尔 `credentialBound`；Main 投影时根据内部 `credentialRef` 计算，不返回引用或密钥；
+- 新建模型为 false；绑定/替换后为 true；解绑、目标字段变化或无绑定为 false；
+- 严格公开 Schema、IPC/Preload 响应和 Models UI 同步要求/展示该布尔值，额外字段继续拒绝；
+- UI 只显示 “Credential saved”/“No credential saved”，不显示存储路径、引用或错误详情。
 
 不包含：
 
@@ -138,6 +145,13 @@ B2-5b 硬化：
 - 加密不可用时保存返回 `CREDENTIAL_UNAVAILABLE`，模型版本和绑定不变。
 - 目标字段变化仍只清除绑定；旧密文保留，避免不可恢复的隐式删除。该选择由用户确认，孤儿密文是已知限制。
 
+### B2-6 凭据状态可见性
+
+- 公开模型增加 `credentialBound` 布尔值，表示是否存在内部绑定；它不证明密文仍可解密，也不提供引用；
+- `projectModelConfig` 只在 Main 内根据引用计算，绑定/替换/解绑结果与列表页保持一致；
+- `publicModelConfigSchema` 使用严格对象并要求该字段；含 `credentialRef`、密钥或额外字段的响应仍被拒绝；`modelCredentialResultSchema` 还拒绝内层模型与外层 `credentialBound` 不一致的结果；
+- Models UI 只渲染布尔状态；状态刷新来自重新加载的公开列表，不缓存密钥或引用。
+
 ## 6. 凭据存储
 
 - 引用格式：`credential:<lowercase-uuid>`；语法合法不代表调用者拥有该引用。
@@ -170,14 +184,14 @@ Main 内部 `ProviderFailureCode` 到公开错误码的映射是固定的；原�
 实际执行（2026-11-12，Windows，Node 24.18.0）：
 
 ```text
-npx vitest run tests/credential-persistence.test.ts
-# 1 file / 3 tests passed
+npx vitest run tests/model-config.test.ts tests/ipc.test.ts tests/preload.test.ts tests/database/configuration-service.test.ts tests/credential-service.test.ts tests/renderer.test.tsx
+# 6 files / 252 tests passed
 
 npm run test:unit
-# 34 files / 825 tests passed
+# 34 files / 826 tests passed
 
 npm test
-# unit: 34 files / 825 tests passed
+# unit: 34 files / 826 tests passed
 # isolation: 150 tests passed
 
 npx tsc -p tsconfig.electron.json --noEmit   # exit 0
@@ -186,16 +200,16 @@ npx eslint src tests                         # exit 0
 npm run build                                # exit 0
 ```
 
-B2-5b 新增 3 项文件存储持久化测试；完整单元测试从 822 增至 825。B2-5a 此前新增 17 项。
+B2-6 新增 1 项 Renderer 状态展示测试，并扩展共享投影、服务、IPC 和持久化断言；完整单元测试从 825 增至 826。B2-5b 此前新增 3 项文件存储测试。
 
 `npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对源文件和测试执行 `npx eslint src tests` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；`FileCredentialStore` 已用临时文件和测试用加密验证，真实 `safeStorage` 写入仍未验证。
+B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b/B2-6 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥；`FileCredentialStore` 已用临时文件和测试用加密验证，真实 `safeStorage` 写入仍未验证。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4、B2-5a 已人工验收；B2-5b 的文件存储持久化、替换/解绑和失败关闭待人工验收。
+1. B2-3、B2-4、B2-5a、B2-5b 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示待人工验收。
 2. 真实 `safeStorage`、真实凭据写入、恢复/轮换策略、OS 凭据库条目隔离、真实云端/本地模型验证仍需单独授权；`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不证明真实 OS 加密。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
 3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。
-5. 在 B2-5b 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
+5. 在 B2-6 人工验收及真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
