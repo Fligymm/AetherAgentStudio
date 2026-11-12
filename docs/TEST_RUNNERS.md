@@ -1,0 +1,64 @@
+# Test Runner Boundaries
+
+## Commands
+
+- `npm run test:unit`: Vitest collects only `tests/**/*.test.{ts,tsx}`.
+- `npm run test:isolation`: Node runs `scripts/isolation/*.test.mjs` with a
+  600000 ms per-file timeout. A timeout is a failure, never a pass.
+- `npm test`: runs both commands sequentially and propagates failures.
+
+Do not import `node:test` suites into Vitest. Such files can execute fixture
+code while Vitest reports zero collected tests.
+
+Windows isolation tests perform repeated read-only NTFS/reparse-point checks
+through bounded PowerShell subprocesses. Node may buffer results by file;
+quiet output alone is not a hung-process diagnosis. Retain fixture directories
+printed by the runner. Do not delete scenes or weaken path checks to speed up
+tests. These commands do not authorize real Electron launches or builds.
+
+## Workspace Metadata
+
+Upstream configuration is queried explicitly. An unconfigured or detached
+branch records `upstream: NONE` and `aheadBehind: UNKNOWN`. Git query failures,
+including status 128 for a configured but unusable upstream, propagate.
+This metadata is not remote-sync evidence or build/launch authorization.
+Existing preflight checks compare the complete baseline; they do not enforce
+a separate remote-sync gate.
+
+Infrastructure tests protect tracked `AGENTS.md`, not an untracked local
+review artifact. The existing `PAGE_SECURITY.diff` must remain untouched.
+
+## Delivery Scope
+
+The infrastructure snapshot commit includes its existing local dependencies
+(`run-lifecycle.mjs`, `build-config.mjs`) and infrastructure tests so imports
+resolve in the committed version. This records a minimal infrastructure slice,
+not acceptance of the other uncommitted isolation/lifecycle work.
+
+The runner fix is a separate local commit. Other pre-existing application,
+database, isolation, and documentation changes remain outside these commits.
+Validation in the dirty workspace covers those additional local tests too;
+it is not proof that every tested file belongs to these commits.
+
+No remote push, PR, CI result, real Electron run, production build, cleanup,
+or phase acceptance is implied. Human review is required.
+
+## Verification On 2026-11-12
+
+- Final `npm test`: exit 0; Vitest 17 files / 372 tests passed; Node 150 tests
+  passed, 0 failed/cancelled/skipped, duration 213615 ms.
+- `npm run typecheck`, `npm run lint`, and
+  `npx tsc -p tsconfig.electron.json --noEmit`: exit 0.
+- Staged diff whitespace checks passed. A scoped common-credential-pattern scan
+  had no matches; this is not a comprehensive secret audit.
+- `PAGE_SECURITY.diff` SHA-256 remained
+  `30A656DCA7A3923E9EA3B3850663061BE6AEAADFCD3BB094A2485F49482F22E5`.
+- The minimal recheck found no blocking issue in the runner separation and
+  upstream handling. It is a self-review, not independent or human acceptance.
+- Production build and real Electron verification were not run; existing output
+  directories and retained fixture scenes were not overwritten or cleaned.
+- PR/CI checks remain pending because no remote push was authorized.
+
+The prior quiet interval was not proof of a hang. Vitest had also collected
+Node suites incorrectly; runner separation fixes that collection problem.
+The Windows filesystem checks still take minutes and are deliberately retained.
