@@ -8,7 +8,7 @@ Phase 2-A 数据库基础设施实现及边界见 [DATABASE_PHASE2A_REPORT.md](D
 
 Phase 3 Tool Registry、Policy Engine、受控执行和审计接口为 Main 侧最小安全闭环；尚未接通 Renderer IPC、审批 UI、Agent Runtime 或持久化审计。
 
-2026-11-12 B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b 已人工验收；B2-5b 用 `FileCredentialStore` + 临时 SQLite 验证保存、重启、替换和解绑；目标字段变化仍只清除绑定，**不自动删除旧密文**（用户明确选择保留可恢复性），孤儿密文仍是已知限制。B2-6 在公开模型投影中只增加布尔 `credentialBound`，不公开 `credentialRef`、密钥或存储路径；待人工验收。测试只使用 `MemoryCredentialStore`、`FileCredentialStore`（注入测试用可逆变换）、临时 SQLite、本机回环 mock/fake tester，未写真实凭据、未验证真实 `safeStorage`、未发起真实云端/本地模型请求；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
+2026-11-12 B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b 已人工验收；B2-5b 用 `FileCredentialStore` + 临时 SQLite 验证保存、重启、替换和解绑；目标字段变化仍只清除绑定，**不自动删除旧密文**（用户明确选择保留可恢复性），孤儿密文仍是已知限制。B2-6 在公开模型投影中只增加布尔 `credentialBound`，不公开 `credentialRef`、密钥或存储路径，已人工验收；全量 Lint 仅排除未跟踪的 DSH 插件工具目录，应用源码仍全量检查。测试只使用 `MemoryCredentialStore`、`FileCredentialStore`（注入测试用可逆变换）、临时 SQLite、本机回环 mock/fake tester，未写真实凭据、未验证真实 `safeStorage`、未发起真实云端/本地模型请求；见 [MODEL_PROVIDER_SECURITY.md](MODEL_PROVIDER_SECURITY.md)。
 
 状态：设计决策，尚未实现和验证。
 

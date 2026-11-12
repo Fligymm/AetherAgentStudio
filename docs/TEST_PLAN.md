@@ -6,7 +6,7 @@ Phase 4.5 的隔离策略、边界用例和实际执行记录见 [TRUST_BOUNDARY
 
 Phase 2-A 数据库测试结果见 [DATABASE_PHASE2A_REPORT.md](DATABASE_PHASE2A_REPORT.md)。
 
-状态：分层测试策略。2026-11-12 已执行 B2-6 定向测试（6 文件 / 252 项）和完整 Vitest（34 文件 / 826 项）；B2-6 覆盖公开模型 `credentialBound` 投影、绑定/解绑/目标变化状态、IPC/Preload 严格字段和 Models UI 状态展示，不返回引用或密钥。B2-5b 已人工验收；B2-6 待人工验收。完整 `npm test` 通过：Vitest 34 文件 / 826 项、Node 隔离套件 150 项。B2-5b 的文件存储测试仍使用临时 SQLite 和测试用可逆变换，不写真实凭据、不验证真实 `safeStorage`；目标变更后的旧密文按用户选择保留。早期 Phase 1/构建/真实 Electron 记录不代表当前执行范围。
+状态：分层测试策略。2026-11-12 已执行 B2-6 定向测试（6 文件 / 252 项）和完整 Vitest（34 文件 / 826 项）；B2-6 覆盖公开模型 `credentialBound` 投影、绑定/解绑/目标变化状态、IPC/Preload 严格字段和 Models UI 状态展示，不返回引用或密钥。B2-5b、B2-6 已人工验收。完整 `npm test` 通过：Vitest 34 文件 / 826 项、Node 隔离套件 150 项。2026-11-13 的全量 `npm run lint` 通过；未跟踪 DSH 插件工具目录按 [ESLint 扫描范围](LINT_SCOPE.md) 排除，`npx eslint src tests` 通过。B2-5b 的文件存储测试仍使用临时 SQLite 和测试用可逆变换，不写真实凭据、不验证真实 `safeStorage`；目标变更后的旧密文按用户选择保留。早期 Phase 1/构建/真实 Electron 记录不代表当前执行范围。
 
 ## 分层
 

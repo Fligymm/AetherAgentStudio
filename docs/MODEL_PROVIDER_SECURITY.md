@@ -1,6 +1,6 @@
 # Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b / B2-6）
 
-状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b 已人工验收；B2-6 已实现只读凭据绑定状态，待人工验收。B2-6 **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore`/`FileCredentialStore`（测试用可逆变换）和临时 SQLite。公开模型只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实 `safeStorage`、真实凭据与真实模型验证仍需单独授权。
+状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收；B2-6 只读凭据绑定状态已验收。B2-6 **不写入真实凭据、不发起真实云端或本地模型请求**；测试只使用 fake transport、fake tester、本机回环 mock server、`MemoryCredentialStore`/`FileCredentialStore`（测试用可逆变换）和临时 SQLite。公开模型只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实 `safeStorage`、真实凭据与真实模型验证仍需单独授权。
 
 ## 1. 范围
 
@@ -202,13 +202,13 @@ npm run build                                # exit 0
 
 B2-6 新增 1 项 Renderer 状态展示测试，并扩展共享投影、服务、IPC 和持久化断言；完整单元测试从 825 增至 826。B2-5b 此前新增 3 项文件存储测试。
 
-`npm run lint` 全量执行被工作区中既有的未跟踪文件 `tools/dsh-status-badge/lib/client.js` 阻断（2 个既有错误，非本切片代码）；对源文件和测试执行 `npx eslint src tests` 通过。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
+`npm run lint` 全量通过：`eslint.config.js` 只将未跟踪的 DSH 浏览器插件目录 `tools/dsh-status-badge/**` 排除出应用范围，不修改该文件或关闭应用规则；`npx eslint src tests` 同样通过。范围理由见 [ESLint 扫描范围](LINT_SCOPE.md)。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
 B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b/B2-6 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥；`FileCredentialStore` 已用临时文件和测试用加密验证，真实 `safeStorage` 写入仍未验证。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4、B2-5a、B2-5b 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示待人工验收。
+1. B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收。
 2. 真实 `safeStorage`、真实凭据写入、恢复/轮换策略、OS 凭据库条目隔离、真实云端/本地模型验证仍需单独授权；`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不证明真实 OS 加密。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
 3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。

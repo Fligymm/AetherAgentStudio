@@ -2,13 +2,19 @@
 
 ## Unreleased
 
-### 2026-11-12 / B2-6 凭据状态可见性（待人工验收）
+### 2026-11-13 / ESLint 扫描范围修正
+
+- `npm run lint` 不再扫描未跟踪的 DSH 浏览器插件目录 `tools/dsh-status-badge/**`；该插件使用宿主提供的 `window` 全局，不是 Aether 应用构建的一部分。
+- 只排除该具体工具目录，不关闭应用规则、不修改或删除未知文件；`npx eslint src tests` 仍通过。
+- 范围说明见 [LINT_SCOPE.md](LINT_SCOPE.md)；`npm run lint` 退出 0。
+
+### 2026-11-12 / B2-6 凭据状态可见性（已人工验收）
 
 - `PublicModelConfig` 增加只读布尔 `credentialBound`；Main 投影时由内部 `credentialRef` 计算，布尔值不含引用或密钥。
 - 绑定/替换后为 true，解绑、无绑定或目标字段变化后为 false；公开模型、列表和凭据结果保持一致。
 - Models UI 显示 “Credential saved”/“No credential saved”，不渲染引用、密钥或存储路径。
 - 严格公开 Schema、IPC、Preload 和测试同步要求布尔字段；额外字段继续拒绝，内层与外层布尔不一致的凭据结果也拒绝。
-- 新增 1 项 Renderer 测试并扩展共享/服务/IPC/持久化断言；定向 6 文件 / 252 项、完整 34 文件 / 826 项、两套类型检查、构建和目标 ESLint 通过。未写真实凭据、未发起真实模型请求；待人工验收。
+- 新增 1 项 Renderer 测试并扩展共享/服务/IPC/持久化断言；定向 6 文件 / 252 项、完整 34 文件 / 826 项、两套类型检查、构建和目标 ESLint 通过。未写真实凭据、未发起真实模型请求；该切片随后已人工验收。
 
 ### 2026-11-12 / B2-5b 凭据文件持久化验证（已人工验收）
 
