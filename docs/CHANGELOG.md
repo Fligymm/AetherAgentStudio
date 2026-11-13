@@ -2,14 +2,16 @@
 
 ## Unreleased
 
-### 2026-11-14 / W0 收口：PR #9 合并、A1/A2 复核与 UI 真值修正（待验收）
+### 2026-11-14 / W0 收口：PR #9 合并、A1/A2 复核、UI 真值修正与依赖固定（待验收）
 
-- **W0-1**：PR #9 合并到 `main`（合并提交 `0dda8ed`）；本地 `main` 快进同步，分支 `codex/w0-closure` 基于新基线重建；未删除远程分支。
-- **W0-2**：A1 两个准备模块已随 PR #3（`ae13607`）进入 `main`；4 个准备测试文件 39 项通过；A2 的 128 条固定输入摘要重算一致，127 条已跟踪，仅 `PAGE_SECURITY.diff` 按设计保留未跟踪。记录仍为同一代理复核，非独立审计。
+- **W0-1**：PR #9 合并到 `main`（合并提交 `0dda8ed`）；本地 `main` 快进同步，分支 `codex/w0-closure` 基于新基线重建；未删除远程分支；`main` 的 `Verify` 运行 `43466381063` 成功。
+- **W0-2**：A1 两个准备模块已随 PR #3（`ae13607`）进入 `main`；4 个准备测试文件 39 项通过；A2 的 128 条固定输入摘要重算一致，127 条已跟踪，仅 `PAGE_SECURITY.diff` 按设计保留未跟踪；用户确认接受内部复核（非独立审计）。
 - **W0-3**：Overview/Security/Tools 文案改为实际能力（本地数据/可配置/内部服务未接线/运行时未连接），删除 “Prototype · Not connected”“Policy engine not implemented” 等失真描述；README 瘦身并指向推进书；B2 收口文档补充 150→161 计数说明；新增 1 项 Renderer 文案断言。
-- 验证：两套类型检查、`npm run lint` 退出 0；Vitest 36 文件 / 861 项通过；完整 `npm test` 与 `npm run build` 待本轮收尾复跑后记录。
+- **W0-4**：`package.json` 与 lockfile 根条目中 24 个依赖全部固定为已安装精确版本（Electron 44.9.0、React 19.3.1、TypeScript 6.0.3、Vite 8.3.4 等），不改变实际依赖版本；`npm ci --dry-run --offline` 退出 0。
+- **W0-5**：Phase 3 流式输出记录为后续版本例外，不阻塞 B3；不以 B2 范围完成代替 Phase 3 整体验收。
+- 验证：两套类型检查、`npm run lint`、`npm run test:unit`（36 文件 / 861 项）、`npm test`（隔离 161 项）与 `npm run build` 均退出 0。
 - 未推送、未创建 PR、未合并 W0 分支、未进入 B3/B4；`C1 = FAIL`、B3 关闭不变。
-- 详见[任务推进书](任务推进书.md)与[台账](实时任务开发记录.md) TRACK-024。
+- 详见[任务推进书](任务推进书.md)与[台账](实时任务开发记录.md) TRACK-024/TRACK-025。
 
 ### 2026-11-14 / 项目复核与任务推进书（文档，待验收）
 
