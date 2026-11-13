@@ -1,0 +1,96 @@
+# B2 收口验证
+
+状态（2026-11-13）：**本地 Electron 生产文件分支 + 真实本机 Ollama 的收口验证通过，待人工验收**。本文件只记录已执行证据；真正安装包、真实云端和真实用户凭据仍未验证。
+
+## 1. 基线与范围
+
+- `main` 基线：`5544dc7`（PR #5 合并提交，合并时间 2026-11-13T03:28:15Z）。
+- PR #5：`MERGED`，合并提交 `5544dc7`；B2-8 代码已进入 `main`。
+- 收口分支：`codex/b2-closure-validation`。
+- 本轮只增加验证脚本和文档，不改变生产调用路径，不进入 B3/B4。
+- 目标：验证 Renderer → Preload → Main IPC → `ModelInvocationService` → Provider 的真实 Electron 路径，并覆盖成功、校验失败、并发冲突、取消、不可用、畸形响应脱敏、凭据存储隔离和未注册窗口拒绝。
+
+## 2. 执行的验证
+
+### 2.1 单元、集成与隔离
+
+```powershell
+npm test
+# Vitest: 36 files / 860 tests passed
+# Node isolation: 150 tests passed
+
+npm run typecheck
+npx tsc -p tsconfig.electron.json --noEmit
+npm run lint
+# all exit 0
+```
+
+B2-8 定向测试仍为 6 文件 / 139 项；完整单元测试数量与合并前一致。GitHub `main` 的 `Verify` 运行 `43359175830` 为 `success`。
+
+### 2.2 真实 Electron + 本机 Ollama
+
+命令：
+
+```powershell
+npm run test:electron-b2-e2e
+```
+
+该命令先执行 `npm run build`，再启动真实 Electron Main 入口，使用临时 profile、构建后的 `dist/` 与 `dist-electron/`，并加载生产 `file:` 分支。随后通过实际 Models UI 发起一次提示，同时连接本机 `127.0.0.1:11434` 的 `qwen2.5:3b`。
+
+实测固定标志：
+
+```json
+{
+  "ok": true,
+  "productionFileBranch": true,
+  "realOllama": true,
+  "uiResponseMatched": true,
+  "responseChars": 9,
+  "responseTruncated": false,
+  "validationRejected": true,
+  "conflictRejected": true,
+  "cancelSettledAsCancelled": true,
+  "providerUnavailableMapped": true,
+  "malformedBodyRedacted": true,
+  "credentialBound": true,
+  "credentialPlaintextNotProjected": true,
+  "unregisteredSenderForbidden": true,
+  "promptMarkerPersisted": false,
+  "responsePersisted": false,
+  "plaintextCredentialPersisted": false,
+  "temporaryProfile": true
+}
+```
+
+覆盖细节：
+
+- **真实成功路径**：Models UI 中选择已保存的 Ollama 模型，输入有界提示，真实返回 `AETHER_OK`；响应文本 9 字符，未截断。
+- **严格校验**：通过真实 preload 调用提交 4097 字符提示、带额外字段请求和非法模型 id，均在 IPC 边界被拒绝为 `VALIDATION_ERROR`。
+- **并发冲突**：对同一模型同时发起两个请求，第二个返回 `CONFLICT`。
+- **取消**：取消在途请求后，挂起的 loopback provider socket 关闭，首个请求最终为 `PROVIDER_CANCELLED`，而不是成功或超时。
+- **不可用**：指向已关闭的 loopback 端口时映射为 `PROVIDER_UNAVAILABLE`。
+- **畸形响应脱敏**：loopback mock 返回 `SECRET_PROVIDER_BODY`，UI 只显示固定文案 `The model provider returned an invalid response.`，页面不出现原始响应。
+- **凭据**：通过真实 Windows `safeStorage` 保存一次性测试密钥后，公开结果只显示 `credentialBound=true`；`credentialRef` 和明文密钥均未投影；删除后解除绑定。
+- **未注册窗口**：另一个未注册的 `BrowserWindow` 加载同一页面后调用 `invokeModel`，返回 `FORBIDDEN`。
+- **不持久化**：退出后扫描临时 profile 中的 SQLite 文件，提示标记和 `AETHER_OK` 均不存在；凭据文件不包含明文测试密钥。
+- **超时**：120 秒 UI 超时未做真实等待；确定性的 `ModelInvocationService` 50 ms 本地无响应测试覆盖 `PROVIDER_TIMEOUT`，取消路径另有真实 socket 覆盖。
+
+脚本：
+
+- `scripts/electron-b2-e2e-smoke.mjs`：外层 Electron 进程、临时 profile、Ollama 可用性检查、超时/清理、结果与落盘证据断言。
+- `scripts/electron-b2-e2e-probe.mjs`：真实 Main 入口、loopback mock、Models UI 驱动和固定标志输出。
+
+## 3. 未覆盖与限制
+
+- **真正安装包/打包产物未验证**：项目没有 electron-builder/electron-packager 依赖或打包脚本；本轮验证的是生产 `file:` 加载分支（测试中覆盖 `app.isPackaged`），不是安装器、asar 或签名产物。
+- **真实云端未验证**：没有云凭据或云请求授权；OpenAI-compatible 仅由现有本地 mock 单测覆盖。
+- **真实用户凭据/profile 未验证**：使用临时 profile 和一次性测试密钥，不读取或写入真实用户凭据。
+- **120 秒真实 UI 超时未等待**：超时映射由确定性服务测试覆盖；E2E 的取消使用真实挂起 socket。
+- 未验证流式、工具调用、多轮、Agent Runtime、安装/更新、真实网络故障注入或并发 UI 多窗口。
+- B2 整体仍需人工验收；C1 仍为 FAIL，B3 关闭。
+
+## 4. 验收建议
+
+1. 复核本文件、`npm test` 和 `npm run test:electron-b2-e2e` 输出。
+2. 确认“生产文件分支”不等同于安装包验收。
+3. 若要完成真正 B2 发布级收口，需另行授权打包工具、真实云端/用户凭据和安装包端到端验证；不得把本轮结果扩展解释为上述验证。

@@ -1,12 +1,12 @@
 # 后续开发规划
 
-核对日期：2026-11-13（Asia/Shanghai）。依据原始[任务书](开发任务书.md)、[开发台账](实时任务开发记录.md)及现有代码。用户已确认 B2-6、B2-7 验收通过，并授权 B2-8 在本机 Ollama 上验证一次性模型调用；B2-8 已实现并通过自动验证与本机 `qwen2.5:3b` Smoke，待人工验收。该确认不替代云端凭据、真实用户凭据、打包应用或发布授权。
+核对日期：2026-11-13（Asia/Shanghai）。依据原始[任务书](开发任务书.md)、[开发台账](实时任务开发记录.md)及现有代码。用户已确认 B2-6、B2-7 验收通过，并授权 B2-8 在本机 Ollama 上验证一次性模型调用；B2-8 已合并到 `main` 并通过自动验证、本机 `qwen2.5:3b` Smoke 和 B2 收口 Electron E2E，待人工验收。该确认不替代云端凭据、真实用户凭据、真正安装包或发布授权。
 
 ## 当前状态（2026-11-13）
 
 - **B1 已人工验收通过并冻结。**
 - B1 收口修复（Agent 删除测试、UI 文案、状态文档）已实施并通过自动验证：25 文件 / 631 项单元测试、两套类型检查和 Lint 通过。
-- **B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**；**B2-8 一次性模型调用已实现，自动验证和本机 Ollama Smoke 通过，待人工验收**。B2 尚未整体完成，真实云端、真实用户凭据、打包应用和完整端到端待后续，不得进入 B3/B4。
+- **B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**；**B2-8 一次性模型调用已合并到 `main`（PR #5，`5544dc7`），自动验证、本机 Ollama Smoke 和 B2 收口 Electron E2E 通过，待人工验收**。B2 尚未整体完成，真正安装包/asar/签名产物、真实云端、真实用户凭据和发布级端到端待后续，不得进入 B3/B4。
 
 ## 当前结论
 
@@ -105,13 +105,15 @@ B2-6 更新：`PublicModelConfig` 增加只读布尔 `credentialBound`，由 Mai
 
 B2-7 更新：新增真实 Electron `safeStorage` 隔离 Smoke。父进程创建一次性随机引用和测试密钥，在临时工作区 profile 中启动两个 Electron 探针；第一个进程通过生产 `createElectronCredentialStore` + `CredentialService.save` 写入并验证密文不含明文，第二个进程重开同一 SQLite/profile 后读取并解绑，验证公开 `credentialBound=false`、数据库引用和密文条目消失、再次解绑幂等。`npm run test:electron-safe-storage` 退出 0，核心输出为固定布尔标志，另含临时模型 UUID/版本用于编排；不含密钥、凭据引用或密文。不读取用户 profile、不发网络请求、不写真实凭据。细节和限制见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。B2-7 已人工验收。
 
-B2-8 更新：新增一次性非流式模型调用。Renderer 只提交已保存 `modelConfigId` 和最大 4096 字符提示；Main-only `ModelInvocationService` 负责端点准入、按需凭据、120 秒超时和取消，协调器限制同一模型最多一个在途调用。`NodeHttpTransport` 增加最大 64 KiB 的有界 POST；OpenAI-compatible 调用 `/chat/completions`，Ollama 调用 `/api/chat`，响应上限 256 KiB，公开文本上限 16384 字符并带 `truncated`。Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词/响应不持久化。新增 34 项测试，定向 6 文件 / 139 项、完整 `npm test` 通过（Vitest 36 文件 / 860 项、Node 隔离套件 150 项）、两套类型检查、`npm run lint` 和 `npm run build` 通过。`npm run test:model-invocation:local` 使用本机 `qwen2.5:3b` 返回 `AETHER_OK`，退出 0；未调用云端、未使用真实用户凭据、未验证打包应用或完整 Electron 端到端。B2-8 已提交 `c27333d` 并创建 PR #5，待人工评审与验收，细节见 [一次性模型调用](MODEL_INVOCATION.md)。
+B2-8 更新：新增一次性非流式模型调用。Renderer 只提交已保存 `modelConfigId` 和最大 4096 字符提示；Main-only `ModelInvocationService` 负责端点准入、按需凭据、120 秒超时和取消，协调器限制同一模型最多一个在途调用。`NodeHttpTransport` 增加最大 64 KiB 的有界 POST；OpenAI-compatible 调用 `/chat/completions`，Ollama 调用 `/api/chat`，响应上限 256 KiB，公开文本上限 16384 字符并带 `truncated`。Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词/响应不持久化。新增 34 项测试，定向 6 文件 / 139 项、完整 `npm test` 通过（Vitest 36 文件 / 860 项、Node 隔离套件 150 项）、两套类型检查、`npm run lint` 和 `npm run build` 通过。`npm run test:model-invocation:local` 使用本机 `qwen2.5:3b` 返回 `AETHER_OK`，退出 0；未调用云端、未使用真实用户凭据。B2-8 的 PR #5 已合并到 `main`（`5544dc7`），仍待人工验收，细节见 [一次性模型调用](MODEL_INVOCATION.md)。
+
+B2 收口更新：新增 `npm run test:electron-b2-e2e`，以真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile 和实际 Models UI 连接本机 Ollama。覆盖成功提示、4097 字符/额外字段/非法 id 拒绝、同模型冲突、取消、关闭端口不可用、畸形响应脱敏、真实 `safeStorage` 测试凭据、未注册窗口拒绝，并扫描 SQLite/凭据文件确认提示词、响应和明文测试密钥未落盘。E2E 退出 0；完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过。尚无真正安装包/asar/签名产物，真实云端/真实用户凭据未验证；120 秒 UI 超时由 50 ms 服务测试覆盖。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)，B2 收口待人工验收。
 
 2026-11-13 Lint 范围修正：`eslint .` 只把未跟踪的 DSH 浏览器插件 `tools/dsh-status-badge/**` 排除出应用 lint 范围，不修改或删除该插件；应用源码、测试和脚本仍按原规则检查。`npm run lint` 与 `npx eslint src tests` 均通过，范围说明见 [ESLint 扫描范围](LINT_SCOPE.md)。
 
 - 依赖 B1 的模型配置契约。统一 Provider 能力声明、OpenAI-compatible/Ollama 适配、连接测试、流式输出、错误分类及超时取消中，B2-2/B2-3 已完成连接测试链路；B2-8 完成一次性非流式调用，流式输出仍属后续。
 - 凭据经 Main 侧受保护存储保存，业务库仅留引用；先明确本地/云端 URL、重定向、SSRF 与敏感数据发送策略，禁止静默云端切换。B2-4 已开放模型配置 CRUD；B2-5a 已开放凭据输入/绑定/替换/解绑；B2-5b 验证文件存储持久化；B2-6 只公开绑定状态布尔值，不公开引用/密钥；B2-7 在隔离 profile 中验证真实 `safeStorage` 写入/重开/解绑；B2-8 支持对已保存模型的一次性有界调用；目标变更后的旧密文仍保留，不使用真实用户凭据。
-- 验收：模拟服务器测试成功、鉴权失败、畸形响应、超时/取消和重定向（B2-2 已完成）；B2-3 的连接测试按钮、固定错误和取消语义已人工验收；B2-4 的创建/编辑/删除、版本冲突和 Renderer 边界已人工验收；B2-5a 的版本化凭据保存/替换/删除、内存存储和 Renderer 不返回密钥已人工验收；B2-5b 的文件存储持久化、替换/解绑和失败关闭已人工验收；B2-6 的只读绑定状态、无引用/密钥返回和 UI 展示已人工验收；B2-7 的真实 `safeStorage` 写入、跨进程重开和解绑隔离 Smoke 已人工验收；B2-8 的一次性调用、固定错误、取消、超时和本机 Ollama 真实 Smoke 通过，待人工验收；B2-8 未验证真实云端或真实用户凭据；日志和 Renderer 返回不得包含密钥、原始 Provider 响应或提示词。
+- 验收：模拟服务器测试成功、鉴权失败、畸形响应、超时/取消和重定向（B2-2 已完成）；B2-3 的连接测试按钮、固定错误和取消语义已人工验收；B2-4 的创建/编辑/删除、版本冲突和 Renderer 边界已人工验收；B2-5a 的版本化凭据保存/替换/删除、内存存储和 Renderer 不返回密钥已人工验收；B2-5b 的文件存储持久化、替换/解绑和失败关闭已人工验收；B2-6 的只读绑定状态、无引用/密钥返回和 UI 展示已人工验收；B2-7 的真实 `safeStorage` 写入、跨进程重开和解绑隔离 Smoke 已人工验收；B2-8 的一次性调用、固定错误、取消、超时和本机 Ollama 真实 Smoke 通过，待人工验收；B2 收口新增真实 Electron/Models UI/本机 Ollama E2E，覆盖成功、校验、冲突、取消、不可用、脱敏、凭据和未注册发送者，待人工验收；B2-8 未验证真实云端或真实用户凭据；日志和 Renderer 返回不得包含密钥、原始 Provider 响应或提示词。
 
 ### B3：产品 Phase 4 Agent 配置与创建
 
