@@ -272,6 +272,34 @@ const completed = () => {
   return { f, session, expected, evidence: session.snapshot() };
 };
 
+test('stream ends after spawn remain a complete capture', () => {
+  const { evidence, expected } = completed();
+  assert.equal(evidence.payload.evidenceStatus, 'CAPTURED_ADAPTER_EVIDENCE');
+  assert.equal(evidence.payload.journal.at(-1).type, 'close');
+  assert.equal(validateElectronObservationEvidence(evidence, expected).status,
+    'VALIDATED_SUPPLIED_EVIDENCE');
+});
+
+test('stream ends before spawn are insufficient and cannot be resealed as captured', () => {
+  for (const early of [['stdout'], ['stderr'], ['stdout', 'stderr']]) {
+    const f = fixture(), session = f.attach(), expected = expectedBinding(f);
+    for (const name of early) f.child[name].emit('end');
+    f.child.emit('spawn');
+    for (const name of ['stdout', 'stderr']) {
+      if (!early.includes(name)) f.child[name].emit('end');
+    }
+    f.child.emit('exit', 0, null);
+    f.child.emit('close', 0, null);
+    const evidence = session.snapshot();
+    assert.equal(evidence.payload.evidenceStatus, 'EVIDENCE_INSUFFICIENT');
+    const forged = clone(evidence);
+    forged.payload.evidenceStatus = 'CAPTURED_ADAPTER_EVIDENCE';
+    reseal(forged);
+    assert.throws(() => validateElectronObservationEvidence(forged, expected),
+      /INVALID_ELECTRON/u);
+  }
+});
+
 test('consumer validates actual producer evidence against independently retained binding', () => {
   const { evidence, expected, session } = completed();
   const result = validateElectronObservationEvidence(evidence, expected);

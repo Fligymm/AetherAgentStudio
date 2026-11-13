@@ -105,6 +105,11 @@ export function observeBoundElectronProcess(prepared, outputBinding, executableB
       listen(child, event, () => {
         if (disposed) return;
         record(event);
+        if (event === 'spawn' && (streams.stdout?.ended || streams.stderr?.ended)) {
+          // A stream ending before spawn cannot describe a complete lifecycle
+          // window. Spawn failure remains distinct because it has no spawn event.
+          insufficient = true;
+        }
         if (event === 'close') closeSeen = true;
       });
     }
