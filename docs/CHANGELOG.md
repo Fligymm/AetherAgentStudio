@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-11-14 / 项目复核与任务推进书（文档，待验收）
+
+- 新增[任务推进书](任务推进书.md)：固定当前基线、Phase 0–8 进度矩阵、审查发现 F-01…F-09、单任务标准流程与 W0–W3 任务队列。
+- 复核并实跑：`npm run typecheck`、`npx tsc -p tsconfig.electron.json --noEmit`、`npm run lint`、`npm run test:unit`（36 文件 / 860 项）、`npm test`（追加 Node 隔离 161 项）与 `npm run build`，均退出 0；`PAGE_SECURITY.diff` 摘要不变。
+- 记录 PR #9 当前为 `OPEN`/`MERGEABLE` 且 CI 成功；未合并、未推送、未进入 B3/B4，`C1 = FAIL`、B3 关闭不变。
+- 同步更新 `PROJECT_STATUS.json`、台账（TRACK-023）、README 文档入口；未修改业务代码。
+
 ### 2026-11-13 / Observation Manifest buildConfiguration 兼容性（PR #9，待合并）
 
 - `electron-observation-manifest.mjs` 接受 `manifestFor()` 产生的两种 build manifest 形状：`infrastructure-only` 与 `isolated-build`。
