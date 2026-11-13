@@ -1,7 +1,7 @@
 {
-  "updated": "2026-11-13",
+  "updated": "2026-11-14",
   "phase": "B2 accepted",
-  "phaseState": "B2-8 与 B2 收口已人工验收通过；B2 按已定义范围完成",
-  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；用户已批准合并 PR #6 并确认 B2-8/B2 收口验收通过。安装器/asar/签名产物、真实云端与真实用户凭据仍属后续独立范围；C1 FAIL、B3 关闭。",
-  "next": "B2 已按已定义范围验收；后续发布级工作（安装器/asar/签名、真实云端/用户凭据、发布级端到端）需另行授权。A1/A2 独立审查仍待办；未获明确授权不进入 B3/B4。"
+  "phaseState": "B2 按已定义范围完成；W0 已收口（PR #9 合并、A1/A2 复核确认、UI/文档真值修正、依赖固定、流式记为例外）；产品 Phase 3 流式未实现、Phase 4–8 尚未验收；C1 FAIL、B3 关闭，等待 B3 授权",
+  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；用户已批准合并 PR #6 并确认 B2-8/B2 收口验收通过。2026-11-14：PR #9 已合并为 main 的 0dda8ed，main Verify 运行 43466381063 成功。W0-1 合并与基线重建完成；W0-2 A1 定向 39 项通过、A2 的 128 条记录摘要一致且 127 条已跟踪（仅 PAGE_SECURITY.diff 例外），用户确认接受内部复核（非独立审计）；W0-3 UI/文档真值修正完成，Vitest 861 项、隔离 161 项、构建通过；W0-4 依赖固定为 lockfile 精确版本（Electron 44.9.0、React 19.3.1、TypeScript 6.0.3、Vite 8.3.4 等），npm ci --dry-run --offline 退出 0；W0-5 流式输出记为后续版本例外。安装器/asar/签名产物、真实云端与真实用户凭据仍属后续独立范围；C1 FAIL、B3 关闭。",
+  "next": "W0 已完成，等待用户授权 B3/Phase 4（建议先 W1-1 手工创建 Agent，再 W1-2 导入导出、W1-3 自然语言生成）。B4/Runtime 与生产工具仍受 C1 FAIL 与 B3 完成门禁；未获明确授权不进入 B4，也不推送/合并 W0 分支或发布。详见 docs/任务推进书.md。"
 }
