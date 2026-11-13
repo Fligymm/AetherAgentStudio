@@ -8,7 +8,7 @@
 - 覆盖真实成功提示（`AETHER_OK`，9 字符、未截断）、4097 字符/额外字段/非法 id 拒绝、同模型并发 `CONFLICT`、取消 `PROVIDER_CANCELLED`、关闭端口 `PROVIDER_UNAVAILABLE`、畸形响应固定错误与原文不泄露、真实 Windows `safeStorage` 测试凭据绑定/删除、未注册窗口 `FORBIDDEN`。
 - 退出后扫描临时 SQLite 与凭据文件，确认提示词、响应和明文测试密钥未落盘；E2E 退出 0。
 - 回归：`npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过；`main` 的 `Verify` 运行 `43359175830` 成功。
-- 仍未验证真正安装包/asar/签名产物、真实云端、真实用户凭据/profile；120 秒 UI 超时由 50 ms 服务测试覆盖，未真实等待。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。B2 收口待人工验收，C1 FAIL、B3 关闭。
+- 仍未验证真正安装包/asar/签名产物、真实云端、真实用户凭据/profile；120 秒 UI 超时由 50 ms 服务测试覆盖，未真实等待。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md) 与 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)；PR #6 未合并。B2 收口待人工验收，C1 FAIL、B3 关闭。
 
 ### 2026-11-13 / B2-8 一次性模型调用（已合并，待人工验收）
 

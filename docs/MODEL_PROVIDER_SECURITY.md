@@ -195,7 +195,7 @@ B2-8 增加一次性非流式模型调用：
 - 真实 Windows `safeStorage` 写入一次性测试凭据后，公开结果仅含 `credentialBound=true`，不含引用或明文；删除后解绑。
 - 未注册 `BrowserWindow` 的 `invokeModel` 返回 `FORBIDDEN`。
 - 退出后扫描临时 SQLite 与凭据文件，提示词标记、响应 `AETHER_OK` 和明文测试密钥均未落盘。
-- 该 E2E 已退出 0；完整 `npm test`、两套类型检查、Lint、构建通过。不是安装包/asar/签名产物验收；120 秒 UI 超时未真实等待，由 50 ms 服务测试覆盖。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。
+- 该 E2E 已退出 0；完整 `npm test`、两套类型检查、Lint、构建通过。不是安装包/asar/签名产物验收；120 秒 UI 超时未真实等待，由 50 ms 服务测试覆盖。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md) 与 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)（未合并）。
 
 ## 6. 凭据存储
 

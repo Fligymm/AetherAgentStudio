@@ -1,12 +1,12 @@
 # B2 收口验证
 
-状态（2026-11-13）：**本地 Electron 生产文件分支 + 真实本机 Ollama 的收口验证通过，待人工验收**。本文件只记录已执行证据；真正安装包、真实云端和真实用户凭据仍未验证。
+状态（2026-11-13）：**本地 Electron 生产文件分支 + 真实本机 Ollama 的收口验证通过，PR #6 待评审与人工验收**。本文件只记录已执行证据；真正安装包、真实云端和真实用户凭据仍未验证。
 
 ## 1. 基线与范围
 
 - `main` 基线：`5544dc7`（PR #5 合并提交，合并时间 2026-11-13T03:28:15Z）。
 - PR #5：`MERGED`，合并提交 `5544dc7`；B2-8 代码已进入 `main`。
-- 收口分支：`codex/b2-closure-validation`。
+- 收口分支：`codex/b2-closure-validation`；提交 `3b11001`，[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6) 已创建，未合并。
 - 本轮只增加验证脚本和文档，不改变生产调用路径，不进入 B3/B4。
 - 目标：验证 Renderer → Preload → Main IPC → `ModelInvocationService` → Provider 的真实 Electron 路径，并覆盖成功、校验失败、并发冲突、取消、不可用、畸形响应脱敏、凭据存储隔离和未注册窗口拒绝。
 
@@ -91,6 +91,6 @@ npm run test:electron-b2-e2e
 
 ## 4. 验收建议
 
-1. 复核本文件、`npm test` 和 `npm run test:electron-b2-e2e` 输出。
+1. 复核本文件、[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)、`npm test` 和 `npm run test:electron-b2-e2e` 输出。
 2. 确认“生产文件分支”不等同于安装包验收。
 3. 若要完成真正 B2 发布级收口，需另行授权打包工具、真实云端/用户凭据和安装包端到端验证；不得把本轮结果扩展解释为上述验证。

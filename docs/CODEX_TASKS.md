@@ -4,7 +4,7 @@
 
 ## 当前执行顺序
 
-最新任务 B2 收口验证：PR #5 已合并到 `main`（`5544dc7`），B2-8 进入主线但仍待人工验收。新增 `npm run test:electron-b2-e2e`，以真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile 和实际 Models UI 连接本机 Ollama `qwen2.5:3b`；覆盖成功、4097 字符/额外字段/非法 id 拒绝、同模型 `CONFLICT`、取消、关闭端口不可用、畸形响应脱敏、真实 Windows `safeStorage` 测试凭据、未注册窗口 `FORBIDDEN`，并确认提示词/响应/明文测试密钥未落盘。E2E 退出 0；完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过。仍无真正安装包/asar/签名产物，真实云端与真实用户凭据未验证；**待人工验收**，见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。不自动进入 B3/B4。
+最新任务 B2 收口验证：PR #5 已合并到 `main`（`5544dc7`），B2-8 进入主线但仍待人工验收。新增 `npm run test:electron-b2-e2e`，以真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile 和实际 Models UI 连接本机 Ollama `qwen2.5:3b`；覆盖成功、4097 字符/额外字段/非法 id 拒绝、同模型 `CONFLICT`、取消、关闭端口不可用、畸形响应脱敏、真实 Windows `safeStorage` 测试凭据、未注册窗口 `FORBIDDEN`，并确认提示词/响应/明文测试密钥未落盘。E2E 退出 0；完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过。仍无真正安装包/asar/签名产物，真实云端与真实用户凭据未验证；已创建 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)，**待评审与人工验收**，见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。不自动进入 B3/B4。
 
 B2-7：新增真实 Electron `safeStorage` 隔离 Smoke。临时工作区 profile + 一次性随机测试密钥；第一个进程通过生产凭据存储和 `CredentialService.save` 验证密文写入，第二个进程重开同一 SQLite/profile 读取并解绑，验证 `credentialBound=false`、数据库引用/密文消失和幂等解绑。`npm run test:electron-safe-storage` 退出 0；不读取用户 profile、不发网络请求、不写真实凭据。已人工验收，见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
 
