@@ -10,7 +10,7 @@
 - 公开结果只含 `providerType`、`modelName`、最大 16384 字符文本、`truncated`、`latencyMs` 和完成时间。
 - Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词/响应不持久化，响应按文本渲染。
 - 新增 34 项定向测试（6 文件 / 139 项）；完整 Vitest 36 文件 / 860 项、两套类型检查、`npm run lint`、`npm run build` 通过。新增 `npm run test:model-invocation:local`，真实 `qwen2.5:3b` 返回 `AETHER_OK`，退出 0。
-- B2-7 的 PR #4 已合并到 `main`（`bf7a089`）；B2-8 待人工验收，B2 仍未整体完成，未进入 B3/B4。详见 [一次性模型调用](MODEL_INVOCATION.md)。
+- B2-7 的 PR #4 已合并到 `main`（`bf7a089`）；B2-8 已提交 `c27333d` 并创建 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5)，待人工评审与验收，B2 仍未整体完成，未进入 B3/B4。详见 [一次性模型调用](MODEL_INVOCATION.md)。
 
 ### 2026-11-13 / B2-7 真实 safeStorage 隔离 Smoke（已人工验收）
 

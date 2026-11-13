@@ -4,7 +4,7 @@
 
 ## 当前执行顺序
 
-最新任务 B2-8：一次性模型调用。新增严格 `model:invoke`/`model:cancel-invocation`、Main-only `ModelInvocationService` 与协调器、有界 POST 传输、OpenAI-compatible/Ollama 生成适配器、Preload 白名单和 Models Prompt 面板。Renderer 只能提交已保存模型 id 与最大 4096 字符提示；结果为最大 16384 字符文本、`truncated`、Provider/模型、耗时和完成时间，不含原始响应、URL、引用或密钥。默认 120 秒超时，同一模型最多一个在途调用，可取消。完整 Vitest 36 文件 / 860 项、两套类型检查、`npm run lint`、`npm run build` 通过；`npm run test:model-invocation:local` 使用真实本机 `qwen2.5:3b` 返回 `AETHER_OK` 并退出 0。**待人工验收**，见 [一次性模型调用](MODEL_INVOCATION.md)。B2-7 的 PR #4 已合并到 `main`（`bf7a089`），不自动进入 B3/B4。
+最新任务 B2-8：一次性模型调用。新增严格 `model:invoke`/`model:cancel-invocation`、Main-only `ModelInvocationService` 与协调器、有界 POST 传输、OpenAI-compatible/Ollama 生成适配器、Preload 白名单和 Models Prompt 面板。Renderer 只能提交已保存模型 id 与最大 4096 字符提示；结果为最大 16384 字符文本、`truncated`、Provider/模型、耗时和完成时间，不含原始响应、URL、引用或密钥。默认 120 秒超时，同一模型最多一个在途调用，可取消。完整 Vitest 36 文件 / 860 项、两套类型检查、`npm run lint`、`npm run build` 通过；`npm run test:model-invocation:local` 使用真实本机 `qwen2.5:3b` 返回 `AETHER_OK` 并退出 0。已提交 `c27333d` 并创建 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5)，**待人工评审与验收**，见 [一次性模型调用](MODEL_INVOCATION.md)。B2-7 的 PR #4 已合并到 `main`（`bf7a089`），不自动进入 B3/B4。
 
 B2-7：新增真实 Electron `safeStorage` 隔离 Smoke。临时工作区 profile + 一次性随机测试密钥；第一个进程通过生产凭据存储和 `CredentialService.save` 验证密文写入，第二个进程重开同一 SQLite/profile 读取并解绑，验证 `credentialBound=false`、数据库引用/密文消失和幂等解绑。`npm run test:electron-safe-storage` 退出 0；不读取用户 profile、不发网络请求、不写真实凭据。已人工验收，见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
 
@@ -54,7 +54,7 @@ B1-14 更新：模型只读列表及设置初始化/版本化更新 UI 已通过
 
 最新任务 B1-3：模型/设置 Main-only 持久化及 v4 迁移已实现，待人工审查；见 [实现与边界](CONFIGURATION_PERSISTENCE.md)。下一步明确 Agent 策略引用/历史事务和数据层剩余接口，尚不接真实模型或生产工具 IPC。
 
-当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过；B2-8 已实现并通过自动验证与本机 Ollama Smoke，待人工验收**（36 文件 / 860 项、两套类型检查、构建、`npm run lint` 通过；B2-7 `npm run test:electron-safe-storage` 与 B2-8 `npm run test:model-invocation:local` 退出 0）。PR #4 已合并到 `main`（`bf7a089`）。B2 尚未整体完成，真实云端/真实用户凭据验证、打包应用和完整端到端仍待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
+当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过；B2-8 已实现并通过自动验证与本机 Ollama Smoke，待人工验收**（36 文件 / 860 项、两套类型检查、构建、`npm run lint` 通过；B2-7 `npm run test:electron-safe-storage` 与 B2-8 `npm run test:model-invocation:local` 退出 0）。PR #4 已合并到 `main`（`bf7a089`）；B2-8 已创建 PR #5，待评审。B2 尚未整体完成，真实云端/真实用户凭据验证、打包应用和完整端到端仍待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
 
 历史切片：B1-1 的 Agent 业务契约与有界 JSON 草稿校验见 [契约说明](AGENT_CONTRACTS.md)；B1-2 的 [模型配置与设置契约](MODEL_SETTINGS_CONTRACTS.md)及其后的增量迁移、Main-only Repository/Service 已按专项文档实施。C1/B3 状态不变。
 
