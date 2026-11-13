@@ -1,4 +1,5 @@
 import { configurationIdSchema } from '../../../shared/configuration-fields.js';
+import { DEFAULT_AGENT_POLICY_ID } from '../../../shared/agent-definition.js';
 import { POLICY_VERSION } from './trusted-context.js';
 
 export interface PolicyReference {
@@ -8,7 +9,7 @@ export interface PolicyReference {
 }
 
 // This UUID identifies these semantics, not whichever engine ships in the future.
-export const BUILTIN_POLICY_ID = 'f8c1379a-3b5e-4a64-91bc-6e7215d09a20';
+export const BUILTIN_POLICY_ID = DEFAULT_AGENT_POLICY_ID;
 const references: readonly PolicyReference[] = Object.freeze([
   Object.freeze({
     id: BUILTIN_POLICY_ID,
