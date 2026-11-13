@@ -36,18 +36,25 @@ const assertBuildManifest = (value) => {
   keys(value, ['payload', 'integrity']);
   keys(value.integrity, ['algorithm', 'digest']);
   if (value.integrity.algorithm !== 'sha256'
-    || !/^[a-f0-9]{64}$/u.test(value.integrity.digest)
-    || value.integrity.digest !== sha256(value.payload)) fail();
+    || !/^[a-f0-9]{64}$/u.test(value.integrity.digest)) fail();
   const payload = value.payload;
-  const hasBuildConfiguration = Object.hasOwn(payload, 'buildConfiguration');
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) fail();
+  const descriptor = Object.getOwnPropertyDescriptor(payload, 'buildConfiguration');
+  const hasBuildConfiguration = descriptor !== undefined;
   // Only buildConfiguration may extend the base payload; any other extra key fails.
   keys(payload, hasBuildConfiguration
     ? [...buildPayloadKeys, 'buildConfiguration'] : buildPayloadKeys);
-  // Mode selects exactly one legal shape: no configuration for infrastructure-only,
-  // a configuration for isolated-build. Mixed or unknown modes are refused.
+  if (hasBuildConfiguration) {
+    if (!Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) fail();
+    // Validate the configuration before hashing the whole payload so the
+    // 1 MiB bound is applied before the expensive canonical digest.
+    assertBuildConfiguration(descriptor.value);
+  }
+  if (value.integrity.digest !== sha256(payload)) fail();
+  // Read payload fields only after the digest's canonical pass. This preserves
+  // the accessor rejection and avoids invoking getters during composition.
   if (!buildModes.includes(payload.mode)
     || (payload.mode === 'isolated-build') !== hasBuildConfiguration) fail();
-  if (hasBuildConfiguration) assertBuildConfiguration(payload.buildConfiguration);
   if (payload.schema !== 'aas-isolation-manifest'
     || payload.version !== 2
     || !runId(payload.runId)) fail();

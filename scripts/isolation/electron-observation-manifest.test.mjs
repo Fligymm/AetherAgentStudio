@@ -298,10 +298,20 @@ test('observation manifest refuses non-data, accessor and oversized buildConfigu
     payload: { ...buildPayload(), mode: 'isolated-build', buildConfiguration },
     integrity: { algorithm: 'sha256', digest: 'a'.repeat(64) },
   });
+
+  // These values are canonical-encodable, so give the manifest a real digest.
+  // The rejection then comes from assertBuildConfiguration, not a digest mismatch.
+  for (const configuration of [null, [], 'unexpected']) {
+    const manifest = seal({
+      ...buildPayload(), mode: 'isolated-build', buildConfiguration: configuration,
+    });
+    assert.throws(() => createElectronObservationManifest(
+      manifest, expectedBinding, evidence), invalid);
+  }
+
+  // These values cannot form a canonical payload at all; the fixed error is the
+  // end-to-end rejection even though a digest cannot be produced for them.
   for (const configuration of [
-    null,
-    [],
-    'unexpected',
     Object.assign(Object.create(null), { schema: 'aas-build-configuration/2' }),
     { schema: 'aas-build-configuration/2', hook: () => {} },
     { schema: 'aas-build-configuration/2', [Symbol('hidden')]: true },
