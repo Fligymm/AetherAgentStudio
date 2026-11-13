@@ -37,6 +37,7 @@ tests/            单元、集成、安全和端到端测试（按阶段建立�
 - [测试计划](docs/TEST_PLAN.md)
 - [阶段任务](docs/CODEX_TASKS.md)
 - [开发状态与验证台账](docs/实时任务开发记录.md)
+- [任务推进书](docs/任务推进书.md)
 - [后续开发规划](docs/DEVELOPMENT_PLAN.md)
 - [变更记录](docs/CHANGELOG.md)
 - [既有完整设计任务书](docs/开发任务书.md)
