@@ -8,8 +8,9 @@ import {
   OllamaProvider, OpenAiCompatibleProvider,
 } from '../src/electron/main/providers/provider-adapters';
 import {
-  ProviderFailure, type ProviderTestRequest,
+  ProviderFailure, type ProviderInvocationRequest, type ProviderTestRequest,
 } from '../src/electron/main/providers/provider';
+import { MODEL_INVOCATION_LIMITS } from '../src/shared/model-invocation';
 
 const secret = 'sk-test-provider-secret';
 
@@ -27,6 +28,16 @@ function providerRequest(overrides: Partial<ProviderTestRequest> = {}): Provider
     modelName: 'gpt-test',
     endpoint: endpoint('https://api.example.com/v1'),
     timeoutMs: 1000,
+    ...overrides,
+  };
+}
+
+function invocationRequest(
+  overrides: Partial<ProviderInvocationRequest> = {},
+): ProviderInvocationRequest {
+  return {
+    ...providerRequest(),
+    prompt: 'Reply with AETHER_OK.',
     ...overrides,
   };
 }
@@ -98,6 +109,58 @@ describe('OpenAI-compatible provider', () => {
     );
   });
 
+  it('posts a bounded one-shot chat request with the saved model and credential', async () => {
+    const { calls, transport } = fakeTransport(() => json(200, {
+      choices: [{ message: { content: 'AETHER_OK' } }],
+    }));
+    const result = await new OpenAiCompatibleProvider(transport).invoke(
+      invocationRequest({ credential: secret }),
+    );
+    expect(result).toEqual({ text: 'AETHER_OK', truncated: false });
+    expect(calls[0].url.toString()).toBe('https://api.example.com/v1/chat/completions');
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].headers.Authorization).toBe(`Bearer ${secret}`);
+    expect(calls[0].headers['Content-Type']).toBe('application/json');
+    expect(calls[0].headers['Content-Length']).toBeUndefined();
+    const body = JSON.parse(calls[0].body?.toString('utf8') ?? '{}');
+    expect(body).toEqual({
+      model: 'gpt-test',
+      messages: [{ role: 'user', content: 'Reply with AETHER_OK.' }],
+      max_tokens: MODEL_INVOCATION_LIMITS.maxOutputTokens,
+      stream: false,
+    });
+  });
+
+  it('rejects malformed or blank chat responses and fails closed on auth errors', async () => {
+    for (const body of [
+      {}, { choices: [] }, { choices: [{ message: { content: '' } }] },
+      { choices: [{ message: { content: '   ' } }] },
+      { choices: [{ message: { content: 42 } }] },
+    ]) {
+      const { transport } = fakeTransport(() => json(200, body));
+      await expectProviderFailure(
+        new OpenAiCompatibleProvider(transport).invoke(invocationRequest()),
+        'RESPONSE_INVALID',
+      );
+    }
+    const { transport } = fakeTransport(() => json(401, { error: 'raw provider detail' }));
+    await expectProviderFailure(
+      new OpenAiCompatibleProvider(transport).invoke(invocationRequest()),
+      'AUTH_FAILED',
+    );
+  });
+
+  it('truncates an oversized valid chat response to the public limit', async () => {
+    const content = 'x'.repeat(MODEL_INVOCATION_LIMITS.responseChars + 10);
+    const { transport } = fakeTransport(() => json(200, {
+      choices: [{ message: { content } }],
+    }));
+    const result = await new OpenAiCompatibleProvider(transport).invoke(invocationRequest());
+    expect(result).toEqual({
+      text: content.slice(0, MODEL_INVOCATION_LIMITS.responseChars), truncated: true,
+    });
+  });
+
   it('rejects invalid JSON and invalid list payloads', async () => {
     const invalidJson = fakeTransport(() => ({
       status: 200, body: Buffer.from('{not-json', 'utf8'),
@@ -145,6 +208,42 @@ describe('Ollama provider', () => {
     await new OllamaProvider(transport).testConnection(ollamaRequest({ credential: secret }));
     expect(calls[0].url.toString()).toBe('http://localhost:11434/api/tags');
     expect(calls[0].headers.Authorization).toBeUndefined();
+  });
+
+  it('posts a bounded Ollama chat request and never sends a credential', async () => {
+    const { calls, transport } = fakeTransport(() => json(200, {
+      message: { content: 'AETHER_OK' }, done: true,
+    }));
+    const request = invocationRequest({ ...ollamaRequest(), credential: secret });
+    const result = await new OllamaProvider(transport).invoke(request);
+    expect(result).toEqual({ text: 'AETHER_OK', truncated: false });
+    expect(calls[0].url.toString()).toBe('http://localhost:11434/api/chat');
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].headers.Authorization).toBeUndefined();
+    expect(JSON.parse(calls[0].body?.toString('utf8') ?? '{}')).toEqual({
+      model: 'llama-test',
+      messages: [{ role: 'user', content: 'Reply with AETHER_OK.' }],
+      stream: false,
+      options: { num_predict: MODEL_INVOCATION_LIMITS.maxOutputTokens },
+    });
+  });
+
+  it('rejects malformed Ollama chat responses and non-success statuses', async () => {
+    for (const body of [{}, { message: {} }, { message: { content: '' } },
+      { message: { content: null } }]) {
+      const { transport } = fakeTransport(() => json(200, body));
+      await expectProviderFailure(
+        new OllamaProvider(transport).invoke(
+          invocationRequest({ ...ollamaRequest() }),
+        ),
+        'RESPONSE_INVALID',
+      );
+    }
+    const { transport } = fakeTransport(() => json(500, { error: 'private detail' }));
+    await expectProviderFailure(
+      new OllamaProvider(transport).invoke(invocationRequest({ ...ollamaRequest() })),
+      'PROVIDER_UNAVAILABLE',
+    );
   });
 
   it('rejects invalid tags payloads and non-success statuses', async () => {

@@ -12,6 +12,13 @@
   secret, then verifies real `safeStorage` write, cross-process reopen and
   credential unbind. It does not read the user profile, write a real credential,
   or make a network request. See [SAFE_STORAGE_SMOKE.md](SAFE_STORAGE_SMOKE.md).
+- `npm run test:model-invocation:local`: builds Electron Main/Preload and runs
+  `scripts/model-invocation-smoke.mjs` against a local Ollama endpoint
+  (`http://127.0.0.1:11434` by default). It uses a temporary model configuration
+  and an empty credential store, sends a fixed prompt, and prints only fixed
+  flags/latency/character counts. It does not write SQLite, read a real user
+  credential, or call a cloud provider. See
+  [MODEL_INVOCATION.md](MODEL_INVOCATION.md).
 
 Do not import `node:test` suites into Vitest. Such files can execute fixture
 code while Vitest reports zero collected tests.

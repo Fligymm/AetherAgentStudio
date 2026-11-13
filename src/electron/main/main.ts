@@ -17,6 +17,7 @@ import {
   SETTINGS_GET, SETTINGS_INIT, SETTINGS_UPDATE,
   settingsUpdateIpcRequestSchema, appSettingsSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
+  MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
@@ -33,10 +34,15 @@ import { ConfigurationRepository } from './database/configuration-repository.js'
 import { ConfigurationService } from './services/configuration-service.js';
 import { CredentialService } from './services/credential-service.js';
 import { ProviderConnectionService } from './services/provider-connection-service.js';
+import { ModelInvocationService } from './services/model-invocation-service.js';
 import {
   createProviderConnectionCancelHandler, createProviderConnectionTestHandler,
   ProviderConnectionCoordinator,
 } from './ipc/provider-connection-ipc.js';
+import {
+  createModelInvocationCancelHandler, createModelInvokeHandler,
+  ModelInvocationCoordinator,
+} from './ipc/model-invocation-ipc.js';
 import { createProviderMap } from './providers/provider-adapters.js';
 import { NodeHttpTransport } from './providers/http-transport.js';
 import { createElectronCredentialStore } from './providers/electron-credential-store.js';
@@ -128,6 +134,7 @@ let agentService: AgentService | undefined;
 let configurationService: ConfigurationService | undefined;
 let credentialService: CredentialService | undefined;
 let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
+let modelInvocationCoordinator: ModelInvocationCoordinator | undefined;
 type MainErrorCode = 'VALIDATION_ERROR' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
   | 'DATABASE_ERROR' | 'CREDENTIAL_UNAVAILABLE' | 'INTERNAL_ERROR';
 function mainErrorCode(code: string): MainErrorCode {
@@ -332,6 +339,16 @@ ipcMain.handle(PROVIDER_CANCEL_TEST, createProviderConnectionCancelHandler({
   coordinator: () => providerConnectionCoordinator,
   diagnose: (diagnostic) => console.warn('provider:cancel-test failed', diagnostic),
 }));
+ipcMain.handle(MODEL_INVOKE, createModelInvokeHandler({
+  isAllowed: agentRequestCommon.isAllowed,
+  coordinator: () => modelInvocationCoordinator,
+  diagnose: (diagnostic) => console.warn('model:invoke failed', diagnostic),
+}));
+ipcMain.handle(MODEL_CANCEL_INVOCATION, createModelInvocationCancelHandler({
+  isAllowed: agentRequestCommon.isAllowed,
+  coordinator: () => modelInvocationCoordinator,
+  diagnose: (diagnostic) => console.warn('model:cancel-invocation failed', diagnostic),
+}));
 
 app.whenReady().then(async () => {
   databaseManager = new DatabaseManager(app.getPath('userData'));
@@ -351,12 +368,12 @@ app.whenReady().then(async () => {
   configurationService = new ConfigurationService(configurationRepository);
   const credentialStore = createElectronCredentialStore();
   credentialService = new CredentialService(configurationRepository, credentialStore);
+  const providers = createProviderMap(new NodeHttpTransport());
   providerConnectionCoordinator = new ProviderConnectionCoordinator(
-    new ProviderConnectionService(
-      configurationRepository,
-      credentialStore,
-      createProviderMap(new NodeHttpTransport()),
-    ),
+    new ProviderConnectionService(configurationRepository, credentialStore, providers),
+  );
+  modelInvocationCoordinator = new ModelInvocationCoordinator(
+    new ModelInvocationService(configurationRepository, credentialStore, providers),
   );
   createWindow();
   app.on('activate', () => {

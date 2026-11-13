@@ -17,6 +17,9 @@ import {
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
   providerConnectionTestIpcRequestSchema, providerConnectionTestIpcResultSchema,
   providerConnectionCancelIpcRequestSchema, providerConnectionCancelIpcResultSchema,
+  MODEL_INVOKE, MODEL_CANCEL_INVOCATION, modelInvokeIpcRequestSchema,
+  modelInvokeIpcResultSchema, modelInvocationCancelIpcRequestSchema,
+  modelInvocationCancelIpcResultSchema,
 } from '../../shared/ipc.js';
 import { failure } from '../../shared/result.js';
 
@@ -167,6 +170,26 @@ contextBridge.exposeInMainWorld('aether', {
     try { payload = await ipcRenderer.invoke(PROVIDER_CANCEL_TEST, request); }
     catch { return failure('IPC_UNAVAILABLE'); }
     const result = providerConnectionCancelIpcResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  invokeModel: async (request: unknown) => {
+    const args = [request];
+    if (!modelInvokeIpcRequestSchema.safeParse(args).success)
+      return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(MODEL_INVOKE, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = modelInvokeIpcResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  cancelModelInvocation: async (request: unknown) => {
+    const args = [request];
+    if (!modelInvocationCancelIpcRequestSchema.safeParse(args).success)
+      return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(MODEL_CANCEL_INVOCATION, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = modelInvocationCancelIpcResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
 } satisfies AetherAPI);
