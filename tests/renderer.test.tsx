@@ -88,6 +88,21 @@ describe('workspace prototype', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Aether Agent Studio');
   });
 
+  it('describes implemented capabilities without claiming a connected runtime', async () => {
+    bridge();
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.getByText('Runtime not connected')).toBeVisible();
+    expect(screen.getByText(/Agents and model connections are stored locally/u)).toBeVisible();
+    expect(screen.queryByText('Prototype · Not connected')).not.toBeInTheDocument();
+    await user.click(nav('Security'));
+    expect(screen.getByText('Internal only · Not wired')).toBeVisible();
+    expect(screen.getByText(/Policy, approval and audit services exist in the main process/u)).toBeVisible();
+    expect(screen.queryByText('Policy engine not implemented')).not.toBeInTheDocument();
+    await user.click(nav('Tools'));
+    expect(screen.getByText(/internal registry and policy services/u)).toBeVisible();
+  });
+
   it('keeps unavailable business actions disabled', async () => {
     const { getAppInfo: ipc } = bridge();
     const user = userEvent.setup();
