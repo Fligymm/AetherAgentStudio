@@ -163,11 +163,17 @@ function captured(payload, timeValid) {
     for (let i = 0; i < types.length; i++) if (types[i] === type)
       requireValue((!o.exit || i < index('exit')) && (!o.close || i < index('close')));
   }
+  const spawnIndex = payload.journal.findIndex((event) => event.type === 'spawn');
+  if (o.spawn) requireValue(spawnIndex >= 0);
   for (const name of ['stdout', 'stderr']) {
     const s = payload.streams[name], summary = o.streamSummary[name];
+    const endIndex = payload.journal.findIndex((event) => event.type === `${name}-end`);
+    // Do not trust producer captureComplete/ended flags: with a spawn, both
+    // stream ends must occur strictly after it in the retained journal.
     requireValue(s.captureComplete && summary.ended && !summary.exceeded
       && summary.bytes === s.bytes
-      && payload.journal.filter((event) => event.type === `${name}-end`).length === 1);
+      && payload.journal.filter((event) => event.type === `${name}-end`).length === 1
+      && (!o.spawn || endIndex > spawnIndex));
   }
 }
 
