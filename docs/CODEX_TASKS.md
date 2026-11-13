@@ -1,10 +1,24 @@
 # Codex 阶段任务
 
-最后核对：2026-11-12。当前状态以[开发台账](实时任务开发记录.md)为准，下一步拆分及验收条件见[开发规划](DEVELOPMENT_PLAN.md)。本文件保留早期路线供追溯，不再作为“尚未初始化工程”的现状说明。
+最后核对：2026-11-13。当前状态以[开发台账](实时任务开发记录.md)为准，下一步拆分及验收条件见[开发规划](DEVELOPMENT_PLAN.md)。本文件保留早期路线供追溯，不再作为“尚未初始化工程”的现状说明。
 
 ## 当前执行顺序
 
-最新任务 B2-2：实现 Provider 适配器与连接测试服务。新增固定解析地址的 HTTP(S) 传输、OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器、按 `modelConfigId` 编排的连接测试服务，覆盖禁止重定向、超时/取消、响应大小与 Schema 校验、凭据注入和固定错误映射。新增 39 项定向测试，完整 31 文件 / 768 项、两套类型检查通过；全量 Lint 被既有未跟踪工具文件阻断。未接 IPC/UI、未发起真实云端/本地模型请求、未写真实凭据，B2-2 待人工验收，见 [安全边界](MODEL_PROVIDER_SECURITY.md)。
+最新任务 B2-7：新增真实 Electron `safeStorage` 隔离 Smoke。临时工作区 profile + 一次性随机测试密钥；第一个进程通过生产凭据存储和 `CredentialService.save` 验证密文写入，第二个进程重开同一 SQLite/profile 读取并解绑，验证 `credentialBound=false`、数据库引用/密文消失和幂等解绑。`npm run test:electron-safe-storage` 退出 0；不读取用户 profile、不发网络请求、不写真实凭据。已人工验收，见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
+
+B2-6 更新：公开模型 `credentialBound` 和 Models UI 状态展示已**人工验收通过**；绑定/替换为 true，解绑或目标变化为 false；响应不返回引用、密钥或存储路径。新增 1 项 Renderer 测试并扩展共享/服务/IPC/持久化断言；定向 6 文件 / 252 项、完整 34 文件 / 826 项、两套类型检查、构建和目标 ESLint 通过。
+
+Lint 范围修正：`npm run lint` 的 `eslint .` 扫描到未跟踪的 DSH 浏览器插件 `tools/dsh-status-badge/lib/client.js`，因其使用宿主提供的 `window` 全局和有意不读取异常的 `catch` 而报 2 个错误。仅将该具体工具目录从应用 lint 范围排除，保留未知文件、不关闭应用规则；全量 `npm run lint` 和 `npx eslint src tests` 均通过。范围说明见 [ESLint 扫描范围](LINT_SCOPE.md)。
+
+B2-5b 更新：`FileCredentialStore` 持久化验证已**人工验收通过**；覆盖保存、重启读取、替换、解绑、幂等删除和加密不可用失败关闭。目标变化仍只清除绑定，不自动删除旧密文。
+
+B2-5a 更新：凭据保存/替换/删除的 Main IPC、Preload 白名单与 Models UI 已实现并**人工验收通过**。新增 Main-only `CredentialService`，业务库只保存 `credential:<uuid>` 引用；结果只返回公开模型和 `credentialBound`，不返回密钥或引用。仅用 `MemoryCredentialStore` 和临时 SQLite 测试，未写真实凭据；新增 17 项测试，完整 33 文件 / 822 项通过。
+
+最新任务 B2-4：接入模型配置创建/编辑/删除的 Main IPC、Preload 白名单与 Models UI。复用 Main-only `ConfigurationService`，请求使用严格 Schema 和 `expectedVersion`；删除要求确认并继续受凭据绑定及 Agent 引用保护。UI 只编辑名称、Provider、端点、模型名和能力声明，不提供凭据输入；目标变更会清除既有凭据引用。新增 9 项测试，完整 32 文件 / 805 项、两套类型检查通过；B2-4 已人工验收，见 [模型设置边界](MODEL_SETTINGS_UI.md)。
+
+最新任务 B2-3：将已验收的 Provider 连接测试服务接入 Main IPC、Preload 与 Models UI。新增 `provider:test-connection`/`provider:cancel-test`、按 `modelConfigId` 的活动测试协调器、严格请求/响应校验、逐模型测试/取消状态和固定错误展示；Renderer 不能提交 URL、认证头或密钥。新增 28 项测试，完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。未提供凭据输入/生命周期、未发起真实云端/本地模型请求，B2-3 已人工验收，见 [安全边界](MODEL_PROVIDER_SECURITY.md)。
+
+最新任务 B2-2：实现 Provider 适配器与连接测试服务。新增固定解析地址的 HTTP(S) 传输、OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器、按 `modelConfigId` 编排的连接测试服务，覆盖禁止重定向、超时/取消、响应大小与 Schema 校验、凭据注入和固定错误映射。新增 39 项定向测试，完整 31 文件 / 768 项、两套类型检查通过；全量 Lint 被既有未跟踪工具文件阻断。B2-2 已人工验收；此后 B2-3 接入 IPC/UI。
 
 最新任务 B2-1：建立模型 Provider 安全基础。新增共享连接测试/错误/凭据契约、Main 侧端点与 DNS 准入（公网 IPv4/IPv6 拒绝私网/保留地址，Ollama 仅回环）、凭据存储抽象与 Electron `safeStorage` 加密文件实现。新增 77 项定向测试，完整 28 文件 / 729 项、两套类型检查和 Lint 通过。未发起真实模型请求、未写真实凭据、未接 IPC/UI；B2-1 已人工验收通过，见 [安全边界](MODEL_PROVIDER_SECURITY.md)。
 
@@ -38,13 +52,13 @@ B1-14 更新：模型只读列表及设置初始化/版本化更新 UI 已通过
 
 最新任务 B1-3：模型/设置 Main-only 持久化及 v4 迁移已实现，待人工审查；见 [实现与边界](CONFIGURATION_PERSISTENCE.md)。下一步明确 Agent 策略引用/历史事务和数据层剩余接口，尚不接真实模型或生产工具 IPC。
 
-当前状态：**B1 已人工验收通过并冻结；B2-1 已人工验收通过；B2-2 已实现，待人工验收**（31 文件 / 768 项、两套类型检查通过；全量 Lint 被既有未跟踪工具文件阻断，B2-2 文件 ESLint 通过）。B2 尚未整体完成，B2-3 及后续需在 B2-2 验收后推进。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
+当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**（34 文件 / 826 项、两套类型检查、构建、`npm run lint` 和目标 ESLint 通过；B2-7 `npm run test:electron-safe-storage` 退出 0）。B2 尚未整体完成，真实用户凭据和真实模型验证待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
 
 历史切片：B1-1 的 Agent 业务契约与有界 JSON 草稿校验见 [契约说明](AGENT_CONTRACTS.md)；B1-2 的 [模型配置与设置契约](MODEL_SETTINGS_CONTRACTS.md)及其后的增量迁移、Main-only Repository/Service 已按专项文档实施。C1/B3 状态不变。
 
 1. P0：复核隔离准备接口的授权语义和根进程身份校验；保持 C1 FAIL、B3 关闭。
 2. P0：为未提交成果建立可追溯基线，按最小任务明确隔离验证授权与人工验收。
-3. P1：B1/B2-1 已人工验收通过；B2-2 适配器/连接测试待验收，验收后继续 B2-3 IPC/UI，不自动进入 B3。
+3. P1：B1/B2-1/B2-2/B2-3/B2-4/B2-5a/B2-5b/B2-6 已人工验收通过；再规划真实 `safeStorage`、真实凭据（仍需单独授权）与真实模型验证，不自动进入 B3。
 4. P1：产品 Phase 3 双模型与安全凭据，再推进 Phase 4 Agent 创建；均以单独任务授权为准。
 5. P0 接入门槛：身份、超时取消、停止证明、审计/副作用一致性满足验收后，才接入 Phase 5/6 Runtime 与工具审批。
 6. P2：核心闭环及安全验收后安排 Windows 安装包和归档。

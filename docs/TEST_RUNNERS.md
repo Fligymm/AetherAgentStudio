@@ -6,6 +6,12 @@
 - `npm run test:isolation`: Node runs `scripts/isolation/*.test.mjs` with a
   600000 ms per-file timeout. A timeout is a failure, never a pass.
 - `npm test`: runs both commands sequentially and propagates failures.
+- `npm run test:electron-safe-storage`: builds Electron Main/Preload and runs
+  `scripts/electron-safe-storage-smoke.mjs`. It launches two isolated Electron
+  probe processes with a temporary workspace profile and a one-time random test
+  secret, then verifies real `safeStorage` write, cross-process reopen and
+  credential unbind. It does not read the user profile, write a real credential,
+  or make a network request. See [SAFE_STORAGE_SMOKE.md](SAFE_STORAGE_SMOKE.md).
 
 Do not import `node:test` suites into Vitest. Such files can execute fixture
 code while Vitest reports zero collected tests.
@@ -14,7 +20,10 @@ Windows isolation tests perform repeated read-only NTFS/reparse-point checks
 through bounded PowerShell subprocesses. Node may buffer results by file;
 quiet output alone is not a hung-process diagnosis. Retain fixture directories
 printed by the runner. Do not delete scenes or weaken path checks to speed up
-tests. These commands do not authorize real Electron launches or builds.
+tests. `npm test` and the isolation runner do not authorize real Electron
+launches or builds. The separate B2-7 safeStorage smoke explicitly launches
+Electron for its isolated, test-only profile under the user's B2-7
+authorization; it is not a general launch/build authorization.
 
 ## Workspace Metadata
 

@@ -1,12 +1,12 @@
 # 后续开发规划
 
-核对日期：2026-11-12（Asia/Shanghai）。依据原始[任务书](开发任务书.md)、[开发台账](实时任务开发记录.md)及现有代码。用户已确认按建议持续推进，本轮先执行 A1；该确认不替代各项人工验收、远程推送、受限实验或发布授权。
+核对日期：2026-11-13（Asia/Shanghai）。依据原始[任务书](开发任务书.md)、[开发台账](实时任务开发记录.md)及现有代码。用户已确认 B2-6 验收通过，并要求修正全量 Lint 被未跟踪 DSH 插件工具阻断的问题；随后授权 B2-7 真实 `safeStorage` 隔离 Smoke，并确认 B2-7 验收通过。该确认不替代用户凭据使用、真实模型请求或发布授权。
 
-## 当前状态（2026-11-12）
+## 当前状态（2026-11-13）
 
 - **B1 已人工验收通过并冻结。**
 - B1 收口修复（Agent 删除测试、UI 文案、状态文档）已实施并通过自动验证：25 文件 / 631 项单元测试、两套类型检查和 Lint 通过。
-- **B2-1 已人工验收通过；B2-2 Provider 适配与连接测试服务已实现，待人工验收**；B2 尚未整体完成，B2-3 需在验收后推进。
+- **B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**。B2 尚未整体完成，真实用户凭据和真实模型验证待后续，不得进入 B3/B4。
 
 ## 当前结论
 
@@ -91,11 +91,25 @@ B1-3 更新：已实现模型配置创建/读取/版本更新、设置显式初�
 
 B2-1 更新：建立 Provider 安全基础，已人工验收。新增共享连接测试/错误/凭据契约、运行时端点与 DNS 准入（公网 IPv4/IPv6 拒绝私网/保留地址，Ollama 仅回环）、凭据存储抽象与 `safeStorage` 加密文件实现。新增 77 项定向测试，完整 28 文件 / 729 项、两套类型检查和 Lint 通过。
 
-B2-2 更新：实现固定解析地址的 HTTP(S) 传输、OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器、按 `modelConfigId` 编排的连接测试服务。新增 39 项定向测试，完整 31 文件 / 768 项、两套类型检查通过；全量 Lint 被工作区既有未跟踪工具文件阻断，B2-2 文件 ESLint 通过。未发起真实云端/本地模型请求（仅本机回环 mock）、未写真实凭据、未接 IPC/UI；见 [Model Provider 安全](MODEL_PROVIDER_SECURITY.md)。
+B2-2 更新：实现固定解析地址的 HTTP(S) 传输、OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器、按 `modelConfigId` 编排的连接测试服务。新增 39 项定向测试，完整 31 文件 / 768 项、两套类型检查通过；全量 Lint 被工作区既有未跟踪工具文件阻断，B2-2 文件 ESLint 通过。已人工验收；未发起真实云端/本地模型请求（仅本机回环 mock）、未写真实凭据；见 [Model Provider 安全](MODEL_PROVIDER_SECURITY.md)。
 
-- 依赖 B1 的模型配置契约。实现统一 Provider 能力声明、OpenAI-compatible/Ollama 适配、连接测试、流式输出、错误分类及超时取消。
-- 凭据经 Main 侧受保护存储保存，业务库仅留引用；先明确本地/云端 URL、重定向、SSRF 与敏感数据发送策略，禁止静默云端切换。
-- 验收：模拟服务器测试成功、鉴权失败、畸形响应、超时/取消和重定向（B2-2 已完成）；人工批准目标及数据范围后分别验证真实本地与云端模型（B2-3/后续）；日志和 Renderer 返回不得包含密钥。
+B2-3 更新：把已验收的连接测试服务接入 Main IPC、Preload 与 Models UI。新增 `provider:test-connection`/`provider:cancel-test`、Main 活动测试协调器、严格请求/响应校验、逐模型测试/取消状态和固定错误展示；只接受 `modelConfigId`，Renderer 不能提供 URL、认证头或密钥。新增 28 项测试，完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。未提供凭据输入/生命周期、未发起真实模型请求，B2-3 已人工验收。
+
+B2-4 更新：新增模型配置创建/编辑/删除的 Main IPC、Preload 白名单与 Models UI。写入复用 Main-only `ConfigurationService`，请求使用严格 Schema 和 `expectedVersion`；删除要求确认，并继续受凭据绑定及 Agent 引用保护。UI 只编辑名称、Provider、端点、模型名和能力声明，不提供凭据输入；目标变更会清除既有凭据引用。新增 9 项定向测试，完整 32 文件 / 805 项、两套类型检查通过；B2-4 已人工验收。
+
+B2-5a 更新：新增 `credential:save`/`credential:delete` 与 Main-only `CredentialService`，支持凭据绑定、替换和解绑；`safeStorage` 加密存储与 Provider 连接测试共享同一实例，业务库只保存 `credential:<uuid>` 引用，响应仅含公开模型和 `credentialBound`。Models UI 增加密码输入、保存/移除和固定错误展示，成功或取消后清除输入。使用 `MemoryCredentialStore` 和真实临时 SQLite 验证 9 项生命周期测试，另含共享 IPC 3、Preload 2、Renderer 3；定向 4 文件 / 134 项、完整 33 文件 / 822 项和 Node 隔离套件 150 项通过，两套类型检查、`npm run build` 和目标 ESLint 通过。仅完成 B2-5a 的受控 IPC/UI 与内存 fake，不写真实凭据、不发起真实模型请求；B2-5a 已人工验收，B2 尚未整体完成。
+
+B2-5b 更新：用户确认不自动删除目标变更后的旧密文，保留可恢复性；目标变化继续只清除绑定。新增临时 SQLite、`FileCredentialStore` 和测试用可逆变换的持久化验证，覆盖保存后重启读取、替换、解绑、幂等删除以及加密不可用时失败关闭；真实 `safeStorage` 仍未验证。新增 3 项测试，定向 1 文件 / 3 项、完整 34 文件 / 825 项通过；两套类型检查、构建和目标 ESLint 通过。B2-5b 已人工验收，不写真实凭据、不发起真实模型请求。
+
+B2-6 更新：`PublicModelConfig` 增加只读布尔 `credentialBound`，由 Main 投影时根据内部引用计算；绑定/替换后为 true，解绑或目标变化后为 false。Models UI 显示 “Credential saved”/“No credential saved”，不返回引用、密钥、存储路径或错误详情。严格 IPC/Preload 响应 Schema 同步要求该布尔值，额外字段仍拒绝；新增 1 项 Renderer 状态展示测试，扩展共享、服务、IPC 和持久化测试。定向 6 文件 / 252 项、完整 34 文件 / 826 项通过；两套类型检查、构建和目标 ESLint 通过。B2-6 已人工验收，不写真实凭据、不发起真实模型请求。
+
+B2-7 更新：新增真实 Electron `safeStorage` 隔离 Smoke。父进程创建一次性随机引用和测试密钥，在临时工作区 profile 中启动两个 Electron 探针；第一个进程通过生产 `createElectronCredentialStore` + `CredentialService.save` 写入并验证密文不含明文，第二个进程重开同一 SQLite/profile 后读取并解绑，验证公开 `credentialBound=false`、数据库引用和密文条目消失、再次解绑幂等。`npm run test:electron-safe-storage` 退出 0，核心输出为固定布尔标志，另含临时模型 UUID/版本用于编排；不含密钥、凭据引用或密文。不读取用户 profile、不发网络请求、不写真实凭据。细节和限制见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。B2-7 已人工验收。
+
+2026-11-13 Lint 范围修正：`eslint .` 只把未跟踪的 DSH 浏览器插件 `tools/dsh-status-badge/**` 排除出应用 lint 范围，不修改或删除该插件；应用源码、测试和脚本仍按原规则检查。`npm run lint` 与 `npx eslint src tests` 均通过，范围说明见 [ESLint 扫描范围](LINT_SCOPE.md)。
+
+- 依赖 B1 的模型配置契约。统一 Provider 能力声明、OpenAI-compatible/Ollama 适配、连接测试、流式输出、错误分类及超时取消中，B2-2/B2-3 已完成连接测试链路；流式输出仍属后续。
+- 凭据经 Main 侧受保护存储保存，业务库仅留引用；先明确本地/云端 URL、重定向、SSRF 与敏感数据发送策略，禁止静默云端切换。B2-4 已开放模型配置 CRUD；B2-5a 已开放凭据输入/绑定/替换/解绑；B2-5b 验证文件存储持久化；B2-6 只公开绑定状态布尔值，不公开引用/密钥；B2-7 在隔离 profile 中验证真实 `safeStorage` 写入/重开/解绑；目标变更后的旧密文仍保留，不使用真实用户凭据。
+- 验收：模拟服务器测试成功、鉴权失败、畸形响应、超时/取消和重定向（B2-2 已完成）；B2-3 的连接测试按钮、固定错误和取消语义已人工验收；B2-4 的创建/编辑/删除、版本冲突和 Renderer 边界已人工验收；B2-5a 的版本化凭据保存/替换/删除、内存存储和 Renderer 不返回密钥已人工验收；B2-5b 的文件存储持久化、替换/解绑和失败关闭已人工验收；B2-6 的只读绑定状态、无引用/密钥返回和 UI 展示已人工验收；B2-7 的真实 `safeStorage` 写入、跨进程重开和解绑隔离 Smoke 已人工验收；人工批准目标及数据范围后分别验证真实本地与云端模型（后续）；日志和 Renderer 返回不得包含密钥。
 
 ### B3：产品 Phase 4 Agent 配置与创建
 

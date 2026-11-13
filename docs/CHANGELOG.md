@@ -2,13 +2,64 @@
 
 ## Unreleased
 
-### 2026-11-12 / B2-2 Provider 适配与连接测试服务（待人工验收）
+### 2026-11-13 / B2-7 真实 safeStorage 隔离 Smoke（已人工验收）
+
+- 新增 `scripts/electron-safe-storage-smoke.mjs` 和探针脚本：使用临时工作区 profile、一次性随机引用/测试密钥，启动两个真实 Electron 进程。
+- 第一个进程通过生产凭据存储与 `CredentialService.save` 写入并校验密文不含明文；第二个进程重开同一 SQLite/profile，读取并解绑，校验 `credentialBound=false`、数据库引用和密文条目消失、再次解绑幂等。
+- 新增 `npm run test:electron-safe-storage`，核心输出为固定布尔标志，另含仅用于跨进程编排的临时模型 UUID/版本；不含密钥、凭据引用或密文。不读取真实用户 profile，不写真实凭据，不发网络请求。
+- 命令退出 0；Vitest 仍为 34 文件 / 826 项，Node 隔离套件 150 项。该 Smoke 不替代真实模型、打包应用或完整端到端验证；B2-7 已人工验收。
+
+### 2026-11-13 / ESLint 扫描范围修正
+
+- `npm run lint` 不再扫描未跟踪的 DSH 浏览器插件目录 `tools/dsh-status-badge/**`；该插件使用宿主提供的 `window` 全局，不是 Aether 应用构建的一部分。
+- 只排除该具体工具目录，不关闭应用规则、不修改或删除未知文件；`npx eslint src tests` 仍通过。
+- 范围说明见 [LINT_SCOPE.md](LINT_SCOPE.md)；`npm run lint` 退出 0。
+
+### 2026-11-12 / B2-6 凭据状态可见性（已人工验收）
+
+- `PublicModelConfig` 增加只读布尔 `credentialBound`；Main 投影时由内部 `credentialRef` 计算，布尔值不含引用或密钥。
+- 绑定/替换后为 true，解绑、无绑定或目标字段变化后为 false；公开模型、列表和凭据结果保持一致。
+- Models UI 显示 “Credential saved”/“No credential saved”，不渲染引用、密钥或存储路径。
+- 严格公开 Schema、IPC、Preload 和测试同步要求布尔字段；额外字段继续拒绝，内层与外层布尔不一致的凭据结果也拒绝。
+- 新增 1 项 Renderer 测试并扩展共享/服务/IPC/持久化断言；定向 6 文件 / 252 项、完整 34 文件 / 826 项、两套类型检查、构建和目标 ESLint 通过。未写真实凭据、未发起真实模型请求；该切片随后已人工验收。
+
+### 2026-11-12 / B2-5b 凭据文件持久化验证（已人工验收）
+
+- 新增临时 SQLite + `FileCredentialStore` + 测试用可逆变换的持久化测试，覆盖保存后重启读取、替换、解绑、重开和幂等删除；不代表真实 `safeStorage` 验证。
+- 目标字段变化时继续只清除绑定，**不自动删除旧密文**；用户已确认保留旧凭据的可恢复性，孤儿密文仍是已知限制。
+- 加密不可用时保存失败关闭，模型版本和绑定不变。
+- 新增 3 项测试；定向 1 文件 / 3 项、完整 34 文件 / 825 项、两套类型检查、构建和目标 ESLint 通过。未写真实凭据、未发起真实模型请求；该切片随后已人工验收。
+
+### 2026-11-12 / B2-5a 凭据保存/替换/解绑 IPC/Preload/UI（已人工验收）
+
+- 新增 `credential:save`/`credential:delete` 严格契约，结果只返回公开模型和 `credentialBound`，不接受或返回 `credentialRef`、认证头或额外字段。
+- 新增 Main-only `CredentialService`：先写加密存储再按 `expectedVersion` 更新数据库引用；数据库失败清理新密文，旧密文清理失败不回滚成功绑定；解绑先移除引用再尽力删除密文。
+- 生产装配让凭据服务与 Provider 连接测试共享同一个 `safeStorage` 存储实例；Repository 仅新增内部引用更新方法，业务库仍只存 `credential:<uuid>`。
+- Models UI 增加密码输入、保存/移除/取消、固定公开错误和成功提示；成功或取消后清除输入，密钥不进入模型草稿。
+- 新增 17 项测试（生命周期 9、共享 IPC 3、Preload 2、Renderer 3）；定向 4 文件 / 134 项、完整 33 文件 / 822 项、两套类型检查、目标 ESLint 和构建通过。测试仅使用 `MemoryCredentialStore` 和临时 SQLite，不写真实凭据、不发起真实模型请求；该切片随后已人工验收。
+
+### 2026-11-12 / B2-4 模型配置管理 IPC/Preload/UI（已人工验收）
+
+- 新增 `model:create`/`model:update`/`model:delete` 共享 IPC 契约，复用严格 ModelConfig Schema、可信 sender 和 `expectedVersion`；凭据引用不能由 Renderer 提交。
+- Models UI 增加创建/编辑/删除表单、Provider/端点/模型名/能力声明编辑和列表刷新；删除要求确认，失败显示固定公开错误。
+- 删除继续受凭据绑定和 Agent 引用保护；目标变更会清除既有凭据引用，凭据输入、绑定、轮换和删除仍未开放。
+- 新增 9 项测试（共享 IPC 4、Preload 2、Renderer 3）；完整 32 文件 / 805 项、两套类型检查和 `npm run build` 通过；全量 Lint 仍被既有未跟踪工具文件阻断。
+
+### 2026-11-12 / B2-3 Provider 连接测试 IPC/Preload/UI（已人工验收）
+
+- 新增 `provider:test-connection`/`provider:cancel-test` 共享 IPC 契约；两个入口都只接受 `{ modelConfigId }`，拒绝 URL、认证头、密钥和额外字段。
+- 新增 Main `ProviderConnectionCoordinator`：同一模型仅允许一个在途测试，重复请求返回 `CONFLICT`，取消通过 AbortSignal 传递且幂等；已取消的测试即使底层返回成功也不报告成功。
+- 新增 Preload 白名单方法及请求/结果校验；Models UI 逐模型提供测试/取消、加载、成功、失败和取消状态，只显示固定公开错误文案。
+- 新增 28 项测试（共享契约 3、Main 协调器/处理器 19、Preload 3、Renderer 3）；完整 32 文件 / 796 项、两套类型检查通过；`npx eslint src tests` 通过，全量 Lint 仍被既有未跟踪工具文件阻断。
+- 未提供凭据输入/替换/删除、模型新增/编辑或真实模型请求；测试使用 fake tester 和本地回环 mock。B2-3 已人工验收，B2 尚未整体完成。
+
+### 2026-11-12 / B2-2 Provider 适配与连接测试服务（已人工验收）
 
 - 新增固定解析地址的 HTTP(S) GET 传输：只连接已校验 IP、保留 Host/SNI、不使用代理、不跟随 3xx、默认校验 TLS、支持超时/取消和 256 KiB 响应上限。
 - 新增 OpenAI-compatible `/models` 与 Ollama `/api/tags` 适配器；只在配置了凭据时向 OpenAI-compatible 发送 Bearer，Ollama 不发送认证头。
 - 新增 Main-only `ProviderConnectionService`：按 `modelConfigId` 读取模型、执行端点准入、读取并校验 `credentialRef`、调用适配器，结果不含 URL、密钥或原始响应。
 - 新增 39 项定向测试（传输 8、适配器 16、连接服务 15）；完整 31 文件 / 768 项、两套类型检查通过。B2-2 文件 ESLint 通过；全量 Lint 被既有未跟踪工具文件阻断。
-- 测试只连接本机回环 mock server，未发起真实云端/本地模型请求，未写真实凭据，未接 IPC/Preload/UI，未提交、推送或创建 PR。B2-2 待人工验收，B2 尚未整体完成。
+- 测试只连接本机回环 mock server，未发起真实云端/本地模型请求，未写真实凭据；B2-2 范围未接 IPC/Preload/UI，后续 B2-3 已接入。B2-2 已人工验收，B2 尚未整体完成。
 
 ### 2026-11-12 / B2-1 模型 Provider 安全基础（已人工验收）
 

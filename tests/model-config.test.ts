@@ -83,15 +83,24 @@ describe('model configuration contracts', () => {
     expect(modelConfigDraftSchema.safeParse(data).success).toBe(false);
   });
 
-  it('projects a detached public record without the credential reference', () => {
+  it('projects a detached public record with credential visibility only', () => {
     const data = { ...stored(), credentialRef: `credential:${id}` };
     expect(modelConfigSchema.parse(data)).toEqual(data);
     const projected = projectModelConfig(data);
-    expect(projected).toEqual(stored());
+    expect(projected).toEqual({ ...stored(), credentialBound: true });
     expect(publicModelConfigSchema.safeParse(data).success).toBe(false);
+    expect(publicModelConfigSchema.safeParse({ ...stored(), credentialBound: false }).success)
+      .toBe(true);
+    expect(publicModelConfigSchema.safeParse({ ...stored(), credentialBound: 'true' }).success)
+      .toBe(false);
+    expect(publicModelConfigSchema.safeParse({
+      ...stored(), credentialBound: false, credentialRef: `credential:${id}`,
+    }).success).toBe(false);
     data.capabilities.streaming = false;
     expect(projected.capabilities.streaming).toBe(true);
-    expect(JSON.stringify(projected)).not.toContain('credential');
+    expect(projected.credentialBound).toBe(true);
+    expect(JSON.stringify(projected)).not.toContain('credentialRef');
+    expect(JSON.stringify(projected)).not.toContain('credential:');
   });
 
   it.each(['private', 'sk-private', '../store', `credential:${id.toUpperCase()}`,

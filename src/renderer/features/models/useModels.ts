@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { modelListResultSchema } from '../../../shared/ipc';
 import type { ModelConfigListRequest, PublicModelConfigPage } from '../../../shared/model-config';
 
@@ -8,6 +8,8 @@ type State = { status: 'loading' | 'unavailable' | 'error' } |
 export function useModels(request: ModelConfigListRequest = { limit: 100 }) {
   const { limit, afterId } = request;
   const [state, setState] = useState<State>({ status: 'loading' });
+  const [revision, setRevision] = useState(0);
+  const retry = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     let cancelled = false;
     async function load() {
@@ -22,6 +24,6 @@ export function useModels(request: ModelConfigListRequest = { limit: 100 }) {
     }
     void load();
     return () => { cancelled = true; };
-  }, [limit, afterId]);
-  return state;
+  }, [limit, afterId, revision]);
+  return { ...state, retry };
 }

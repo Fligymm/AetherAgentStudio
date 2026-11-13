@@ -5,12 +5,21 @@ import {
   agentHistoryRequestSchema, type AgentHistoryPage,
 } from './agent-definition.js';
 import {
-  modelConfigListRequestSchema, publicModelConfigSchema, type PublicModelConfigPage,
+  modelConfigDraftSchema, modelConfigListRequestSchema, modelConfigUpdateRequestSchema,
+  modelConfigDeleteRequestSchema, publicModelConfigSchema,
+  type PublicModelConfig, type PublicModelConfigPage,
 } from './model-config.js';
+import { configurationIdSchema } from './configuration-fields.js';
 import {
   appSettingsSchema, appSettingsUpdateRequestSchema,
   type AppSettings,
 } from './app-settings.js';
+import {
+  providerConnectionTestRequestSchema, providerConnectionTestResultSchema,
+  modelCredentialSaveRequestSchema, modelCredentialDeleteRequestSchema,
+  modelCredentialResultSchema,
+  type ProviderConnectionTestResult, type ModelCredentialResult,
+} from './model-provider.js';
 export { appSettingsSchema } from './app-settings.js';
 
 export const APP_GET_INFO = 'app:get-info';
@@ -59,12 +68,33 @@ export const modelPageSchema = z.strictObject({
   nextAfterId: z.string().uuid().optional(),
 });
 export const modelListResultSchema = resultSchema(modelPageSchema);
+export const MODEL_CREATE = 'model:create';
+export const MODEL_UPDATE = 'model:update';
+export const MODEL_DELETE = 'model:delete';
+export const modelCreateIpcRequestSchema = z.tuple([modelConfigDraftSchema]);
+export const modelUpdateIpcRequestSchema = z.tuple([modelConfigUpdateRequestSchema]);
+export const modelWriteResultSchema = resultSchema(publicModelConfigSchema);
+export const modelDeleteIpcRequestSchema = z.tuple([modelConfigDeleteRequestSchema]);
+export const modelDeletePayloadSchema = z.strictObject({ id: configurationIdSchema });
+export const modelDeleteResultSchema = resultSchema(modelDeletePayloadSchema);
+export type ModelDeletePayload = z.infer<typeof modelDeletePayloadSchema>;
+export const CREDENTIAL_SAVE = 'credential:save';
+export const CREDENTIAL_DELETE = 'credential:delete';
+export const credentialSaveIpcRequestSchema = z.tuple([modelCredentialSaveRequestSchema]);
+export const credentialDeleteIpcRequestSchema = z.tuple([modelCredentialDeleteRequestSchema]);
+export const credentialResultSchema = resultSchema(modelCredentialResultSchema);
 export const SETTINGS_GET = 'settings:get';
 export const SETTINGS_INIT = 'settings:init';
 export const SETTINGS_UPDATE = 'settings:update';
 export const settingsGetResultSchema = resultSchema(appSettingsSchema);
 export const settingsUpdateIpcRequestSchema = z.tuple([appSettingsUpdateRequestSchema]);
 export const settingsUpdateResultSchema = resultSchema(appSettingsSchema);
+export const PROVIDER_TEST_CONNECTION = 'provider:test-connection';
+export const PROVIDER_CANCEL_TEST = 'provider:cancel-test';
+export const providerConnectionTestIpcRequestSchema = z.tuple([providerConnectionTestRequestSchema]);
+export const providerConnectionTestIpcResultSchema = resultSchema(providerConnectionTestResultSchema);
+export const providerConnectionCancelIpcRequestSchema = z.tuple([providerConnectionTestRequestSchema]);
+export const providerConnectionCancelIpcResultSchema = resultSchema(z.null());
 
 export interface AetherAPI {
   getAppInfo: () => Promise<Result<AppInfo>>;
@@ -75,7 +105,14 @@ export interface AetherAPI {
   updateAgent: (request: unknown) => Promise<Result<AgentDefinition>>;
   deleteAgent: (request: unknown) => Promise<Result<null>>;
   listModels: (request: unknown) => Promise<Result<PublicModelConfigPage>>;
+  createModel: (draft: unknown) => Promise<Result<PublicModelConfig>>;
+  updateModel: (request: unknown) => Promise<Result<PublicModelConfig>>;
+  deleteModel: (request: unknown) => Promise<Result<ModelDeletePayload>>;
+  saveModelCredential: (request: unknown) => Promise<Result<ModelCredentialResult>>;
+  deleteModelCredential: (request: unknown) => Promise<Result<ModelCredentialResult>>;
   getSettings: () => Promise<Result<AppSettings>>;
   initializeSettings: () => Promise<Result<AppSettings>>;
   updateSettings: (request: unknown) => Promise<Result<AppSettings>>;
+  testProviderConnection: (request: unknown) => Promise<Result<ProviderConnectionTestResult>>;
+  cancelProviderConnection: (request: unknown) => Promise<Result<null>>;
 }

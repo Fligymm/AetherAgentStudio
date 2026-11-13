@@ -1,11 +1,12 @@
 import {
   modelConfigSchema, modelConfigListRequestSchema, type ModelConfig,
-  type ModelConfigListRequest,
+  type ModelConfigListRequest, credentialRefSchema,
   modelConfigDeleteRequestSchema, type ModelConfigDeleteRequest,
 } from '../../../shared/model-config.js';
 import { appSettingsSchema, type AppSettings } from '../../../shared/app-settings.js';
 import {
   configurationIdSchema, configurationExpectedVersionSchema,
+  configurationTimestampSchema,
 } from '../../../shared/configuration-fields.js';
 import type { ErrorCode } from '../../../shared/result.js';
 import type { DatabaseManager } from './database-manager.js';
@@ -128,6 +129,41 @@ export class ConfigurationRepository extends DatabaseRepository {
       ]);
       if (result.changes !== 1) throw new ConfigurationError('CONFLICT');
       return model;
+    }));
+  }
+
+  /**
+   * Internal credential binding primitive. It only changes the reference and
+   * version; arbitrary model fields cannot be smuggled through this path.
+   */
+  setModelCredentialReference(input: {
+    id: string; expectedVersion: number; credentialRef?: string; updatedAt: string;
+  }): ModelConfig {
+    const key = configurationIdSchema.safeParse(input.id);
+    const version = configurationExpectedVersionSchema.safeParse(input.expectedVersion);
+    const timestamp = configurationTimestampSchema.safeParse(input.updatedAt);
+    const ref = input.credentialRef === undefined
+      ? undefined : credentialRefSchema.safeParse(input.credentialRef);
+    if (!key.success || !version.success || !timestamp.success
+      || (ref !== undefined && !ref.success))
+      throw new ConfigurationError('VALIDATION_ERROR');
+    const reference = ref?.success ? ref.data : undefined;
+    return this.access(() => this.transaction(() => {
+      const previous = this.findModel(key.data);
+      if (!previous) throw new ConfigurationError('NOT_FOUND');
+      if (previous.version !== version.data) throw new ConfigurationError('CONFLICT');
+      if (previous.updatedAt > timestamp.data) throw new ConfigurationError('VALIDATION_ERROR');
+      const result = this.execute(`UPDATE model_configurations SET version = ?,
+        credential_ref = ?, updated_at = ? WHERE id = ? AND version = ?`, [
+        version.data + 1, reference ?? null, timestamp.data, key.data, version.data,
+      ]);
+      if (result.changes !== 1) throw new ConfigurationError('CONFLICT');
+      const next: ModelConfig = {
+        ...previous, version: version.data + 1, updatedAt: timestamp.data,
+      };
+      if (reference !== undefined) next.credentialRef = reference;
+      else delete next.credentialRef;
+      return next;
     }));
   }
 
