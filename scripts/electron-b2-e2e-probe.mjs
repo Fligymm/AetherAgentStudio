@@ -11,9 +11,10 @@
  */
 import { app, BrowserWindow } from 'electron';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const profile = process.env.AETHER_B2_E2E_PROFILE;
 const marker = process.env.AETHER_B2_E2E_MARKER;
@@ -27,8 +28,11 @@ if (!profile || !marker || !secret || !resultPath) {
 
 app.setPath('userData', profile);
 app.setPath('sessionData', profile);
-// Test harness only: exercise the production file branch without an installer.
-Object.defineProperty(app, 'isPackaged', { value: true });
+// Development harness only: exercise the production file branch without an
+// installer. A packaged directory already reports isPackaged=true.
+if (!app.isPackaged) {
+  Object.defineProperty(app, 'isPackaged', { value: true });
+}
 
 let stage = 'startup';
 let hangClosed = false;
@@ -107,7 +111,14 @@ function waitForLoad(contents) {
 
 async function run() {
   progress('main-import');
-  await import('../dist-electron/electron/main/main.js');
+  const moduleDirectory = dirname(fileURLToPath(import.meta.url));
+  const mainCandidates = [
+    join(moduleDirectory, '../dist-electron/electron/main/main.js'),
+    join(moduleDirectory, 'dist-electron/electron/main/main.js'),
+  ];
+  const mainEntry = mainCandidates.find(existsSync);
+  if (!mainEntry) throw new Error('E2E_MAIN_MISSING');
+  await import(pathToFileURL(mainEntry).href);
   progress('electron-ready');
   await app.whenReady();
   const window = await waitForMainWindow();
@@ -277,10 +288,17 @@ async function run() {
   })()`);
 
   progress('trusted-sender');
+  const preloadCandidates = [
+    join(moduleDirectory, '../dist-electron/electron/preload/preload.cjs'),
+    join(moduleDirectory, 'dist-electron/electron/preload/preload.cjs'),
+    join(process.cwd(), 'dist-electron/electron/preload/preload.cjs'),
+  ];
+  const preloadPath = preloadCandidates.find(existsSync);
+  if (!preloadPath) throw new Error('E2E_PRELOAD_MISSING');
   const unregistered = new BrowserWindow({
     show: false,
     webPreferences: {
-      preload: join(process.cwd(), 'dist-electron/electron/preload/preload.cjs'),
+      preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -317,6 +335,7 @@ async function run() {
   writeFileSync(resultPath, JSON.stringify({
     ok: true,
     productionFileBranch: true,
+    packagedRuntime: app.isPackaged,
     realOllama: true,
     uiResponseMatched: result.success.matched,
     responseChars: result.success.responseLength,

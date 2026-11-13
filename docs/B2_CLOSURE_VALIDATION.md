@@ -1,14 +1,14 @@
 # B2 收口验证
 
-状态（2026-11-13）：**本地 Electron 生产文件分支 + 真实本机 Ollama 的收口验证通过，PR #6 待评审与人工验收**。本文件只记录已执行证据；真正安装包、真实云端和真实用户凭据仍未验证。
+状态（2026-11-13）：**本地 Electron 生产文件分支 + 可运行打包目录 + 真实本机 Ollama 的收口验证通过，PR #6 待评审与人工验收**。本文件只记录已执行证据；安装器/asar/签名产物、真实云端和真实用户凭据仍未验证。
 
 ## 1. 基线与范围
 
 - `main` 基线：`5544dc7`（PR #5 合并提交，合并时间 2026-11-13T03:28:15Z）。
 - PR #5：`MERGED`，合并提交 `5544dc7`；B2-8 代码已进入 `main`。
-- 收口分支：`codex/b2-closure-validation`；提交 `3b11001`，[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6) 已创建，未合并。
+- 收口分支：`codex/b2-closure-validation`；[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6) 已创建，未合并；最新提交见 PR 页面。
 - 本轮只增加验证脚本和文档，不改变生产调用路径，不进入 B3/B4。
-- 目标：验证 Renderer → Preload → Main IPC → `ModelInvocationService` → Provider 的真实 Electron 路径，并覆盖成功、校验失败、并发冲突、取消、不可用、畸形响应脱敏、凭据存储隔离和未注册窗口拒绝。
+- 目标：验证 Renderer → Preload → Main IPC → `ModelInvocationService` → Provider 的真实 Electron 路径，并覆盖成功、校验失败、并发冲突、取消、不可用、畸形响应脱敏、凭据存储隔离和未注册窗口拒绝；另验证真实打包目录而不是仅覆盖 `app.isPackaged`。
 
 ## 2. 执行的验证
 
@@ -81,10 +81,58 @@ npm run test:electron-b2-e2e
 
 - `scripts/electron-b2-e2e-smoke.mjs`：外层 Electron 进程、临时 profile、Ollama 可用性检查、超时/清理、结果与落盘证据断言。
 - `scripts/electron-b2-e2e-probe.mjs`：真实 Main 入口、loopback mock、Models UI 驱动和固定标志输出。
+- `scripts/b2-e2e-evidence.mjs`：SQLite/凭据文件的有界落盘证据扫描。
+- `scripts/b2-e2e-ollama.mjs`：本机 Ollama 与模型可用性检查。
+
+### 2.3 可运行打包目录
+
+命令：
+
+```powershell
+npm run test:electron-b2-packaged
+```
+
+该命令把当前安装的 Electron 发行目录复制到临时根目录，并在 `resources/app` 中放入构建后的 `dist/`、`dist-electron/`、`zod` 和测试探针；随后直接启动复制出的 `electron.exe`（不传入 app 参数），由 Electron 自然加载 `resources/app`。探针确认 `app.isPackaged=true`，再导入真实生产 Main 入口并执行与 2.2 相同的 UI/边界矩阵。
+
+实测固定标志：
+
+```json
+{
+  "ok": true,
+  "packagedRuntime": true,
+  "packagedDirectory": true,
+  "installer": false,
+  "asar": false,
+  "signed": false,
+  "productionFileBranch": true,
+  "realOllama": true,
+  "uiResponseMatched": true,
+  "responseChars": 9,
+  "responseTruncated": false,
+  "validationRejected": true,
+  "conflictRejected": true,
+  "cancelSettledAsCancelled": true,
+  "providerUnavailableMapped": true,
+  "malformedBodyRedacted": true,
+  "credentialBound": true,
+  "credentialPlaintextNotProjected": true,
+  "unregisteredSenderForbidden": true,
+  "promptMarkerPersisted": false,
+  "responsePersisted": false,
+  "plaintextCredentialPersisted": false,
+  "temporaryProfile": true
+}
+```
+
+边界：
+
+- 这是**真实打包目录运行时**，不是用 `app.isPackaged` 覆盖模拟的普通开发进程；`packagedRuntime=true` 由包内探针确认。
+- 包内 `main` 是测试探针，探针再导入真实生产 Main 入口；它不是最终发布包入口。
+- 没有生成安装器、asar 归档、签名、更新器或发布产物；`installer=false`、`asar=false`、`signed=false`。
 
 ## 3. 未覆盖与限制
 
-- **真正安装包/打包产物未验证**：项目没有 electron-builder/electron-packager 依赖或打包脚本；本轮验证的是生产 `file:` 加载分支（测试中覆盖 `app.isPackaged`），不是安装器、asar 或签名产物。
+- **安装器/asar/签名产物未验证**：项目没有 electron-builder/electron-packager 依赖或发布脚本；已增加可运行打包目录验证，但不是安装器、asar 或签名产物。
 - **真实云端未验证**：没有云凭据或云请求授权；OpenAI-compatible 仅由现有本地 mock 单测覆盖。
 - **真实用户凭据/profile 未验证**：使用临时 profile 和一次性测试密钥，不读取或写入真实用户凭据。
 - **120 秒真实 UI 超时未等待**：超时映射由确定性服务测试覆盖；E2E 的取消使用真实挂起 socket。
@@ -93,6 +141,6 @@ npm run test:electron-b2-e2e
 
 ## 4. 验收建议
 
-1. 复核本文件、[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)、`npm test` 和 `npm run test:electron-b2-e2e` 输出。
-2. 确认“生产文件分支”不等同于安装包验收。
+1. 复核本文件、[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)、`npm test`、`npm run test:electron-b2-e2e` 和 `npm run test:electron-b2-packaged` 输出。
+2. 确认“可运行打包目录”不等于安装器/asar/签名发布验收。
 3. 若要完成真正 B2 发布级收口，需另行授权打包工具、真实云端/用户凭据和安装包端到端验证；不得把本轮结果扩展解释为上述验证。

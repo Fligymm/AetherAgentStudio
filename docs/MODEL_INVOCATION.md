@@ -69,7 +69,8 @@ IPC 通道：
 - `npm run lint` 通过；`npm run build` 通过。
 - 真实本机 Ollama：`npm run test:model-invocation:local`，模型 `qwen2.5:3b`，固定提示要求只返回 `AETHER_OK`。真实服务/适配器/固定地址传输链路返回 `responseMatched=true`、`truncated=false`、`responseChars=9`、`latencyMs=2193`，命令退出 0。该 Smoke 使用临时模型配置和空凭据存储，不写数据库、不读取真实用户凭据、不调用云端。
 - B2 收口 `npm run test:electron-b2-e2e` 退出 0：真实 Electron Main、构建后的 Renderer/Preload、临时 profile、实际 Models UI 和本机 `qwen2.5:3b`，返回 `AETHER_OK`（9 字符、未截断）；并覆盖严格校验、同模型冲突/取消、关闭端口不可用、畸形响应脱敏、真实 `safeStorage` 测试凭据、未注册窗口拒绝及提示词/响应/明文测试密钥未落盘。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。
-- 未执行：真实云端模型、真实用户凭据/profile、真正安装包/asar/签名产物、流式输出、工具调用、B3/B4。120 秒 UI 超时未真实等待，由 50 ms 服务测试覆盖。
+- B2 收口 `npm run test:electron-b2-packaged` 退出 0：复制真实 Electron 发行目录，在 `resources/app` 中加载构建产物，不覆盖 `app.isPackaged`；`packagedRuntime=true`，同一矩阵通过。该验证是可运行打包目录，不是安装器/asar/签名产物。
+- 未执行：真实云端模型、真实用户凭据/profile、安装器/asar/签名产物、流式输出、工具调用、B3/B4。120 秒 UI 超时未真实等待，由 50 ms 服务测试覆盖。
 
 真实 Smoke 命令：
 
@@ -77,6 +78,8 @@ IPC 通道：
 npm run test:model-invocation:local
 # 收口 E2E（真实 Electron + Models UI + 本机 Ollama）：
 npm run test:electron-b2-e2e
+# 打包目录验证（真实 Electron resources/app，不是安装器）：
+npm run test:electron-b2-packaged
 # 可选：
 # $env:AETHER_TEST_MODEL = 'qwen2.5:3b'
 # $env:AETHER_OLLAMA_URL = 'http://127.0.0.1:11434'
@@ -86,8 +89,8 @@ npm run test:electron-b2-e2e
 
 - 生成超时为固定 120 秒；模型冷加载可能接近该值，超出时返回固定 `PROVIDER_TIMEOUT`，当前不提供 Renderer 级超时配置。
 - 输出上限按 UTF-16 字符截断，不保证按 Unicode 字素/Token 边界；截断是显式布尔值，不返回 token 使用量。
-- 真实 Ollama Smoke 只证明当前 Windows 用户、当前版本、`qwen2.5:3b` 的本地路径；不证明其他模型、打包应用、代理/防火墙或云端兼容性。
-- Renderer UI 单测使用 mock bridge；B2 收口已有真实 Electron 生产 `file:` 分支 E2E，但尚不是安装包/asar/签名产物验证。
+- 真实 Ollama Smoke 只证明当前 Windows 用户、当前版本、`qwen2.5:3b` 的本地路径；不证明其他模型、代理/防火墙或云端兼容性。
+- Renderer UI 单测使用 mock bridge；B2 收口已有真实 Electron 生产 `file:` 分支 E2E 和可运行打包目录验证，但仍不是安装器/asar/签名产物验证。
 - 不持久化提示词/响应，因此没有历史、审计内容或重放能力；后续若持久化需重新做数据范围、脱敏和审计设计。
 - 不实现流式、系统提示词、多轮、工具调用或自动重试；这些属于后续阶段，需单独授权。
 
@@ -99,4 +102,4 @@ npm run test:electron-b2-e2e
 2. 取消一个进行中的本地调用，确认 UI 显示取消且不显示成功响应。
 3. 使用错误模型名/停止 Ollama，确认只显示固定错误，不泄露 URL、原始响应或堆栈。
 4. 检查关闭面板后提示词/响应不再显示，检查数据库/日志无提示词、响应、密钥或凭据引用。
-5. 明确 B2-8 通过不代表真实云端、打包应用或 B2 整体完成。
+5. 明确 B2-8 通过不代表真实云端、安装器/asar/签名发布或 B2 整体完成。

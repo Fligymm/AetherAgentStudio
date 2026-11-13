@@ -1,12 +1,12 @@
 # 后续开发规划
 
-核对日期：2026-11-13（Asia/Shanghai）。依据原始[任务书](开发任务书.md)、[开发台账](实时任务开发记录.md)及现有代码。用户已确认 B2-6、B2-7 验收通过，并授权 B2-8 在本机 Ollama 上验证一次性模型调用；B2-8 已合并到 `main` 并通过自动验证、本机 `qwen2.5:3b` Smoke 和 B2 收口 Electron E2E，待人工验收。该确认不替代云端凭据、真实用户凭据、真正安装包或发布授权。
+核对日期：2026-11-13（Asia/Shanghai）。依据原始[任务书](开发任务书.md)、[开发台账](实时任务开发记录.md)及现有代码。用户已确认 B2-6、B2-7 验收通过，并授权 B2-8 在本机 Ollama 上验证一次性模型调用；B2-8 已合并到 `main` 并通过自动验证、本机 `qwen2.5:3b` Smoke 和 B2 收口 Electron E2E，待人工验收。该确认不替代云端凭据、真实用户凭据、安装器/asar/签名发布授权。
 
 ## 当前状态（2026-11-13）
 
 - **B1 已人工验收通过并冻结。**
 - B1 收口修复（Agent 删除测试、UI 文案、状态文档）已实施并通过自动验证：25 文件 / 631 项单元测试、两套类型检查和 Lint 通过。
-- **B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**；**B2-8 一次性模型调用已合并到 `main`（PR #5，`5544dc7`），自动验证、本机 Ollama Smoke 和 B2 收口 Electron E2E 通过，待人工验收**。B2 尚未整体完成，真正安装包/asar/签名产物、真实云端、真实用户凭据和发布级端到端待后续，不得进入 B3/B4。
+- **B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**；**B2-8 一次性模型调用已合并到 `main`（PR #5，`5544dc7`），自动验证、本机 Ollama Smoke 和 B2 收口 Electron E2E 通过，待人工验收**。B2 尚未整体完成，安装器/asar/签名产物、真实云端、真实用户凭据和发布级端到端待后续，不得进入 B3/B4。
 
 ## 当前结论
 
@@ -107,7 +107,7 @@ B2-7 更新：新增真实 Electron `safeStorage` 隔离 Smoke。父进程创建
 
 B2-8 更新：新增一次性非流式模型调用。Renderer 只提交已保存 `modelConfigId` 和最大 4096 字符提示；Main-only `ModelInvocationService` 负责端点准入、按需凭据、120 秒超时和取消，协调器限制同一模型最多一个在途调用。`NodeHttpTransport` 增加最大 64 KiB 的有界 POST；OpenAI-compatible 调用 `/chat/completions`，Ollama 调用 `/api/chat`，响应上限 256 KiB，公开文本上限 16384 字符并带 `truncated`。Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词/响应不持久化。新增 34 项测试，定向 6 文件 / 139 项、完整 `npm test` 通过（Vitest 36 文件 / 860 项、Node 隔离套件 150 项）、两套类型检查、`npm run lint` 和 `npm run build` 通过。`npm run test:model-invocation:local` 使用本机 `qwen2.5:3b` 返回 `AETHER_OK`，退出 0；未调用云端、未使用真实用户凭据。B2-8 的 PR #5 已合并到 `main`（`5544dc7`），仍待人工验收，细节见 [一次性模型调用](MODEL_INVOCATION.md)。
 
-B2 收口更新：新增 `npm run test:electron-b2-e2e`，以真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile 和实际 Models UI 连接本机 Ollama。覆盖成功提示、4097 字符/额外字段/非法 id 拒绝、同模型冲突、取消、关闭端口不可用、畸形响应脱敏、真实 `safeStorage` 测试凭据、未注册窗口拒绝，并扫描 SQLite/凭据文件确认提示词、响应和明文测试密钥未落盘。E2E 退出 0；完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过。尚无真正安装包/asar/签名产物，真实云端/真实用户凭据未验证；120 秒 UI 超时由 50 ms 服务测试覆盖。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md) 与 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)；PR #6 未合并，B2 收口待人工验收。
+B2 收口更新：新增 `npm run test:electron-b2-e2e`，以真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile 和实际 Models UI 连接本机 Ollama。覆盖成功提示、4097 字符/额外字段/非法 id 拒绝、同模型冲突、取消、关闭端口不可用、畸形响应脱敏、真实 `safeStorage` 测试凭据、未注册窗口拒绝，并扫描 SQLite/凭据文件确认提示词、响应和明文测试密钥未落盘。另新增 `npm run test:electron-b2-packaged`，复制真实 Electron 发行目录并在 `resources/app` 中加载构建产物，不覆盖 `app.isPackaged`；`packagedRuntime=true`，同一矩阵退出 0，是可运行打包目录而不是安装器/asar/签名产物。E2E 与打包目录验证均退出 0；完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过。真实云端/真实用户凭据未验证；120 秒 UI 超时由 50 ms 服务测试覆盖。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md) 与 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)；PR #6 未合并，B2 收口待人工验收。
 
 2026-11-13 Lint 范围修正：`eslint .` 只把未跟踪的 DSH 浏览器插件 `tools/dsh-status-badge/**` 排除出应用 lint 范围，不修改或删除该插件；应用源码、测试和脚本仍按原规则检查。`npm run lint` 与 `npx eslint src tests` 均通过，范围说明见 [ESLint 扫描范围](LINT_SCOPE.md)。
 
