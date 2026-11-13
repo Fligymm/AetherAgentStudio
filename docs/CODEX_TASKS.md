@@ -4,7 +4,7 @@
 
 ## 当前执行顺序
 
-最新任务 B2-8：一次性模型调用。新增严格 `model:invoke`/`model:cancel-invocation`、Main-only `ModelInvocationService` 与协调器、有界 POST 传输、OpenAI-compatible/Ollama 生成适配器、Preload 白名单和 Models Prompt 面板。Renderer 只能提交已保存模型 id 与最大 4096 字符提示；结果为最大 16384 字符文本、`truncated`、Provider/模型、耗时和完成时间，不含原始响应、URL、引用或密钥。默认 120 秒超时，同一模型最多一个在途调用，可取消。完整 Vitest 36 文件 / 860 项、两套类型检查、`npm run lint`、`npm run build` 通过；`npm run test:model-invocation:local` 使用真实本机 `qwen2.5:3b` 返回 `AETHER_OK` 并退出 0。已提交 `c27333d` 并创建 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5)，**待人工评审与验收**，见 [一次性模型调用](MODEL_INVOCATION.md)。B2-7 的 PR #4 已合并到 `main`（`bf7a089`），不自动进入 B3/B4。
+最新任务 B2 收口验证：PR #5 已合并到 `main`（`5544dc7`），B2-8 已人工验收通过；用户已批准合并 PR #6，并确认 B2 收口人工验收通过。新增 `npm run test:electron-b2-e2e`，以真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile 和实际 Models UI 连接本机 Ollama `qwen2.5:3b`；覆盖成功、4097 字符/额外字段/非法 id 拒绝、同模型 `CONFLICT`、取消、关闭端口不可用、畸形响应脱敏、真实 Windows `safeStorage` 测试凭据、未注册窗口 `FORBIDDEN`，并确认提示词/响应/明文测试密钥未落盘。另新增 `npm run test:electron-b2-packaged`，在真实 Electron 发行目录的 `resources/app` 中加载构建产物，不覆盖 `app.isPackaged`，`packagedRuntime=true`，同一矩阵退出 0；它是可运行打包目录，不是安装器/asar/签名产物。E2E/打包目录验证均退出 0；完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过。安装器/asar/签名产物，真实云端与真实用户凭据未验证；[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6) 已获批准合并，B2 收口已人工验收通过，见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。不自动进入 B3/B4。
 
 B2-7：新增真实 Electron `safeStorage` 隔离 Smoke。临时工作区 profile + 一次性随机测试密钥；第一个进程通过生产凭据存储和 `CredentialService.save` 验证密文写入，第二个进程重开同一 SQLite/profile 读取并解绑，验证 `credentialBound=false`、数据库引用/密文消失和幂等解绑。`npm run test:electron-safe-storage` 退出 0；不读取用户 profile、不发网络请求、不写真实凭据。已人工验收，见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
 
@@ -54,13 +54,13 @@ B1-14 更新：模型只读列表及设置初始化/版本化更新 UI 已通过
 
 最新任务 B1-3：模型/设置 Main-only 持久化及 v4 迁移已实现，待人工审查；见 [实现与边界](CONFIGURATION_PERSISTENCE.md)。下一步明确 Agent 策略引用/历史事务和数据层剩余接口，尚不接真实模型或生产工具 IPC。
 
-当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过；B2-8 已实现并通过自动验证与本机 Ollama Smoke，待人工验收**（36 文件 / 860 项、两套类型检查、构建、`npm run lint` 通过；B2-7 `npm run test:electron-safe-storage` 与 B2-8 `npm run test:model-invocation:local` 退出 0）。PR #4 已合并到 `main`（`bf7a089`）；B2-8 已创建 PR #5，待评审。B2 尚未整体完成，真实云端/真实用户凭据验证、打包应用和完整端到端仍待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
+当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7、B2-8 已人工验收通过；B2 收口本地 Electron/可运行打包目录/本机 Ollama E2E 已通过并已人工验收**（完整 `npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、构建、Lint 通过；B2-7 `npm run test:electron-safe-storage`、B2-8 `npm run test:model-invocation:local`、`npm run test:electron-b2-e2e` 与 `npm run test:electron-b2-packaged` 退出 0）。B2 已按已定义范围完成；安装器/asar/签名产物、真实云端/真实用户凭据仍属后续独立范围，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
 
 历史切片：B1-1 的 Agent 业务契约与有界 JSON 草稿校验见 [契约说明](AGENT_CONTRACTS.md)；B1-2 的 [模型配置与设置契约](MODEL_SETTINGS_CONTRACTS.md)及其后的增量迁移、Main-only Repository/Service 已按专项文档实施。C1/B3 状态不变。
 
 1. P0：复核隔离准备接口的授权语义和根进程身份校验；保持 C1 FAIL、B3 关闭。
 2. P0：为未提交成果建立可追溯基线，按最小任务明确隔离验证授权与人工验收。
-3. P1：B1/B2-1..B2-7 已人工验收通过；B2-8 一次性模型调用已实现并完成本机 Ollama Smoke，待人工验收。真实云端、真实用户凭据、打包应用和完整端到端仍需单独授权，不自动进入 B3。
+3. P1：B1/B2-1..B2-8 已人工验收通过；B2 收口已完成本机 Electron/Ollama 与可运行打包目录 E2E，并已人工验收。安装器/asar/签名产物、真实云端、真实用户凭据和完整发布级端到端仍需单独授权，不自动进入 B3。
 4. P1：产品 Phase 3 双模型与安全凭据，再推进 Phase 4 Agent 创建；均以单独任务授权为准。
 5. P0 接入门槛：身份、超时取消、停止证明、审计/副作用一致性满足验收后，才接入 Phase 5/6 Runtime 与工具审批。
 6. P2：核心闭环及安全验收后安排 Windows 安装包和归档。

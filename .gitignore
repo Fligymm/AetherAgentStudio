@@ -1,4 +1,4 @@
-﻿node_modules/
+node_modules/
 dist/
 dist-electron/
 out/
@@ -31,6 +31,10 @@ secrets/
 .vite/
 *.tsbuildinfo
 *.asar
+
+# B2 Electron E2E temporary profiles/packages
+.b2-e2e-*/
+.b2-packaged-*/
 
 # Local application data and exports
 data/

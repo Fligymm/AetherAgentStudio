@@ -19,7 +19,7 @@
 - B2-5b 使用临时 SQLite + `FileCredentialStore` 验证保存、重启、替换和解绑；目标字段变化仍只清除绑定，不自动删除旧密文。该测试使用测试用可逆变换，不代表真实 `safeStorage` 已验证。
 - B2-6 在公开模型投影中增加只读布尔 `credentialBound`：Main 根据内部引用计算，绑定/替换为 true，解绑或目标变化为 false；Models UI 只展示布尔状态，不接收引用或密钥。
 - B2-7 增加独立 Electron `safeStorage` Smoke：父脚本创建临时工作区 profile 和一次性随机测试密钥，两个探针进程分别执行 `CredentialService.save` 与跨进程 `CredentialService.delete`，验证真实 OS 加密、密文不含明文、绑定/解绑状态和幂等解绑。该链路不启动 Renderer/窗口，不读取用户 profile，不发网络请求。
-- B2-8 建立一次性模型调用链路：Models UI → Preload → `model:invoke`/`model:cancel-invocation` → Main `ModelInvocationCoordinator` → `ModelInvocationService` → Provider 适配器 → 有界 POST。请求只含保存的 `modelConfigId` 和最大 4096 字符提示；结果只含最大 16384 字符文本、`truncated`、Provider/模型、耗时和完成时间。Main 负责端点准入、按需凭据、120 秒超时和取消；不流式、不调用工具、不持久化提示词/响应。该链路不包含 B3/B4。
+- B2-8 建立一次性模型调用链路：Models UI → Preload → `model:invoke`/`model:cancel-invocation` → Main `ModelInvocationCoordinator` → `ModelInvocationService` → Provider 适配器 → 有界 POST。请求只含保存的 `modelConfigId` 和最大 4096 字符提示；结果只含最大 16384 字符文本、`truncated`、Provider/模型、耗时和完成时间。Main 负责端点准入、按需凭据、120 秒超时和取消；不流式、不调用工具、不持久化提示词/响应。该链路不包含 B3/B4。B2 收口另以真实 Electron 生产 `file:` 分支、可运行打包目录（`resources/app`，`app.isPackaged=true`）、实际 Models UI 和本机 Ollama 验证该链路；不是安装器/asar/签名产物。
 
 ## 目录规划
 

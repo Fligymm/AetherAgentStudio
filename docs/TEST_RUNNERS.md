@@ -19,6 +19,24 @@
   flags/latency/character counts. It does not write SQLite, read a real user
   credential, or call a cloud provider. See
   [MODEL_INVOCATION.md](MODEL_INVOCATION.md).
+- `npm run test:electron-b2-e2e`: builds Renderer/Main/Preload, launches the real
+  Electron Main entry in production `file:` mode with a temporary profile, drives
+  the actual Models UI, and calls local Ollama (`qwen2.5:3b` by default). It
+  covers success, strict validation, same-model conflict/cancel, unavailable
+  provider, malformed-body redaction, real `safeStorage` test credential and
+  unregistered sender rejection; it prints fixed flags only and scans SQLite /
+  credential files for prompt, response and plaintext test secret persistence.
+  It is not an installer/asar/signed-package test. See
+  [B2_CLOSURE_VALIDATION.md](B2_CLOSURE_VALIDATION.md).
+- `npm run test:electron-b2-packaged`: builds the app, copies the installed
+  Electron distribution to a temporary directory, assembles `resources/app`
+  with the built renderer, compiled Main/Preload, `zod` and the test probe, then
+  launches the copied `electron.exe` without an app argument. The probe observes
+  `app.isPackaged=true` and runs the same Models UI/Ollama matrix. It uses only
+  a temporary profile and prints fixed flags; it is a portable packaged
+  directory, not an installer, asar archive or signed release. It temporarily
+  copies several hundred MB and cleans up afterward. See
+  [B2_CLOSURE_VALIDATION.md](B2_CLOSURE_VALIDATION.md).
 
 Do not import `node:test` suites into Vitest. Such files can execute fixture
 code while Vitest reports zero collected tests.
@@ -28,9 +46,10 @@ through bounded PowerShell subprocesses. Node may buffer results by file;
 quiet output alone is not a hung-process diagnosis. Retain fixture directories
 printed by the runner. Do not delete scenes or weaken path checks to speed up
 tests. `npm test` and the isolation runner do not authorize real Electron
-launches or builds. The separate B2-7 safeStorage smoke explicitly launches
-Electron for its isolated, test-only profile under the user's B2-7
-authorization; it is not a general launch/build authorization.
+launches or builds. The separate B2-7 safeStorage smoke, B2 closure Electron
+E2E and packaged-directory E2E explicitly launch Electron for isolated,
+test-only profiles under the user's B2-7/B2 closure authorization; they are not
+a general launch/build authorization.
 
 ## Workspace Metadata
 

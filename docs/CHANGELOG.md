@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-### 2026-11-13 / B2-8 一次性模型调用（待人工验收）
+### 2026-11-13 / B2 收口验证（已人工验收）
+
+- 新增 `npm run test:electron-b2-e2e`：真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile、实际 Models UI 和本机 Ollama `qwen2.5:3b` 的端到端验证。
+- 覆盖真实成功提示（`AETHER_OK`，9 字符、未截断）、4097 字符/额外字段/非法 id 拒绝、同模型并发 `CONFLICT`、取消 `PROVIDER_CANCELLED`、关闭端口 `PROVIDER_UNAVAILABLE`、畸形响应固定错误与原文不泄露、真实 Windows `safeStorage` 测试凭据绑定/删除、未注册窗口 `FORBIDDEN`。
+- 新增 `npm run test:electron-b2-packaged`：复制真实 Electron 发行目录并在 `resources/app` 加载构建产物，不覆盖 `app.isPackaged`；`packagedRuntime=true`，同一矩阵退出 0。它是可运行打包目录，不是安装器/asar/签名产物。
+- 退出后扫描临时 SQLite 与凭据文件，确认提示词、响应和明文测试密钥未落盘；E2E 与打包目录验证均退出 0。
+- 回归：`npm test` 36 文件 / 860 项 + 隔离 150 项、两套类型检查、Lint、构建通过；`main` 的 `Verify` 运行 `43359175830` 成功。PR #6 首轮 CI 暴露既有 1001 条审计记录测试的 5 秒默认超时问题，已将该测试显式设为 15 秒，不改变断言；打包目录验证提交 `6cf17c6` 的最终 `Verify` 运行 `43364052622` 成功。
+- 用户于 2026-11-13 批准合并 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)，并确认 B2-8 与 B2 收口人工验收通过；B2 按已定义范围完成。仍未验证安装器/asar/签名产物、真实云端、真实用户凭据/profile；120 秒 UI 超时由 50 ms 服务测试覆盖，未真实等待。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。C1 FAIL、B3 关闭。
+
+### 2026-11-13 / B2-8 一次性模型调用（已合并，已人工验收）
 
 - 新增严格 `model:invoke`/`model:cancel-invocation` 契约：Renderer 只能提交已保存 `modelConfigId` 与最大 4096 字符提示，不能提交 URL、认证头、模型名或额外字段。
 - Main-only `ModelInvocationService` 与协调器：同一模型最多一个在途调用，支持 120 秒超时、取消、固定错误映射、端点准入和按需凭据读取；不返回原始 Provider 数据、URL、引用或密钥。
@@ -10,7 +19,7 @@
 - 公开结果只含 `providerType`、`modelName`、最大 16384 字符文本、`truncated`、`latencyMs` 和完成时间。
 - Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词/响应不持久化，响应按文本渲染。
 - 新增 34 项定向测试（6 文件 / 139 项）；完整 Vitest 36 文件 / 860 项、两套类型检查、`npm run lint`、`npm run build` 通过。新增 `npm run test:model-invocation:local`，真实 `qwen2.5:3b` 返回 `AETHER_OK`，退出 0。
-- B2-7 的 PR #4 已合并到 `main`（`bf7a089`）；B2-8 已提交 `c27333d` 并创建 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5)，待人工评审与验收，B2 仍未整体完成，未进入 B3/B4。详见 [一次性模型调用](MODEL_INVOCATION.md)。
+- B2-7 的 PR #4 已合并到 `main`（`bf7a089`）；B2-8 的 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5) 已合并到 `main`（`5544dc7`）并已人工验收通过；B2 收口验证已执行并已人工验收，未进入 B3/B4。详见 [一次性模型调用](MODEL_INVOCATION.md) 与 [B2 收口验证](B2_CLOSURE_VALIDATION.md)。
 
 ### 2026-11-13 / B2-7 真实 safeStorage 隔离 Smoke（已人工验收）
 

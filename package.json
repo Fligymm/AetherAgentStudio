@@ -15,6 +15,8 @@
     "test:electron-database": "npm run build:electron && node scripts/electron-database-smoke.mjs",
     "test:electron-safe-storage": "npm run build:electron && node scripts/electron-safe-storage-smoke.mjs",
     "test:model-invocation:local": "npm run build:electron && node scripts/model-invocation-smoke.mjs",
+    "test:electron-b2-e2e": "npm run build && node scripts/electron-b2-e2e-smoke.mjs",
+    "test:electron-b2-packaged": "npm run build && node scripts/electron-b2-packaged-smoke.mjs",
     "build:electron": "tsc -p tsconfig.electron.json && vite build --config vite.preload.config.ts",
     "build:isolation": "node scripts/isolation/build-entry.mjs",
     "build": "vite build && npm run build:electron",

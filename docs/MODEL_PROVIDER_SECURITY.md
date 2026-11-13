@@ -1,6 +1,6 @@
 # Model Provider 与凭据安全（B2-1..B2-8）
 
-状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-8 一次性模型调用已实现、提交 `c27333d`、创建 PR #5，并通过自动验证与本机 Ollama Smoke，**待人工评审与验收**。B2-7 真实 `safeStorage` 隔离 Smoke 已通过并已人工验收；PR #4 已合并到 `main`（`bf7a089`）。B2-8 使用真实本机 `qwen2.5:3b` 做过一次固定提示调用，但**不写真实用户凭据、不调用云端、不持久化提示词或响应**；测试与 Smoke 不读取真实用户 profile。公开模型仍只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实云端、真实用户凭据、打包应用和完整端到端仍需单独授权。
+状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7、B2-8 已人工验收；B2-8 一次性模型调用已合并到 `main`（PR #5，`5544dc7`），并通过自动验证、本机 Ollama Smoke 与 B2 收口 Electron E2E；**B2-8 与 B2 收口已人工验收通过，B2 按已定义范围完成**。B2-7 真实 `safeStorage` 隔离 Smoke 已通过并已人工验收；PR #4 已合并到 `main`（`bf7a089`）。B2-8 使用真实本机 `qwen2.5:3b` 做过一次固定提示调用，但**不写真实用户凭据、不调用云端、不持久化提示词或响应**；测试与 Smoke 不读取真实用户 profile。公开模型仍只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。安装器/asar/签名产物、真实云端、真实用户凭据和发布级端到端仍属后续独立范围，需单独授权。
 
 ## 1. 范围
 
@@ -186,7 +186,17 @@ B2-8 增加一次性非流式模型调用：
 - 端点准入与连接测试一致：Ollama 仅回环，OpenAI-compatible 仅 HTTPS 公网；DNS 解析一次并固定首个地址。
 - Provider 解析只接受有界字符串内容；空、畸形、超长和非 2xx 响应失败关闭。Ollama 不发送凭据，OpenAI-compatible 仅在已有绑定时发送 Bearer 头。
 - 真实 Smoke 只使用临时模型配置和空凭据存储，调用本机 `qwen2.5:3b` 的固定提示；不写 SQLite、不读取真实用户凭据、不调用云端。输出只含布尔匹配、Provider/模型、耗时和字符数。
-- 限制：未验证真实云端、真实用户凭据、打包应用、完整 Electron Renderer → Preload → Main 端到端、流式输出、工具调用或 Agent 运行；输出按 UTF-16 字符截断，不保证字素/Token 边界。详见 [一次性模型调用](MODEL_INVOCATION.md)。
+- 限制：未验证真实云端、真实用户凭据、安装器/asar/签名产物、流式输出、工具调用或 Agent 运行；输出按 UTF-16 字符截断，不保证字素/Token 边界。详见 [一次性模型调用](MODEL_INVOCATION.md)。
+
+### B2 收口验证
+
+- 新增 `npm run test:electron-b2-e2e`：真实 Electron Main、生产 `file:` 分支、构建后的 Renderer/Preload、临时 profile、实际 Models UI 与本机 Ollama `qwen2.5:3b`。
+- 覆盖成功响应、4097 字符/额外字段/非法 id 拒绝、同模型 `CONFLICT`、取消后 socket 关闭并返回 `PROVIDER_CANCELLED`、关闭端口 `PROVIDER_UNAVAILABLE`、畸形响应固定错误且原始正文不进入页面。
+- 真实 Windows `safeStorage` 写入一次性测试凭据后，公开结果仅含 `credentialBound=true`，不含引用或明文；删除后解绑。
+- 未注册 `BrowserWindow` 的 `invokeModel` 返回 `FORBIDDEN`。
+- 退出后扫描临时 SQLite 与凭据文件，提示词标记、响应 `AETHER_OK` 和明文测试密钥均未落盘。
+- `npm run test:electron-b2-packaged` 另行复制真实 Electron 发行目录并加载 `resources/app`，不覆盖 `app.isPackaged`；`packagedRuntime=true`，同一矩阵退出 0。它是可运行打包目录，不是安装器/asar/签名产物。
+- 两条 E2E 均已退出 0；完整 `npm test`、两套类型检查、Lint、构建通过。120 秒 UI 超时未真实等待，由 50 ms 服务测试覆盖。详见 [B2 收口验证](B2_CLOSURE_VALIDATION.md) 与 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)（未合并）。
 
 ## 6. 凭据存储
 
@@ -241,12 +251,12 @@ B2-8 新增 34 项测试：契约/协调器 13、服务 9、传输 2、Provider 
 
 `npm run lint` 全量通过：`eslint.config.js` 只将未跟踪的 DSH 浏览器插件目录 `tools/dsh-status-badge/**` 排除出应用范围，不修改该文件或关闭应用规则；`npx eslint src tests` 同样通过。范围理由见 [ESLint 扫描范围](LINT_SCOPE.md)。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2/B2-3/B2-8 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据。B2-3/B2-4/B2-5a/B2-5b/B2-6/B2-8 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储、mock 服务和 fake bridge，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥；B2-8 的 UI 测试断言只提交模型 id 与提示、固定错误/取消和响应投影。B2-7 启动两个真实 Electron 探针，但只使用临时工作区 profile、一次性随机密钥和临时 SQLite；它验证真实 `safeStorage` 写入、跨进程重开和解绑，不等于真实用户 profile、打包应用或完整端到端流程。B2-8 的真实 Ollama Smoke 直接调用构建后的 Main 服务/适配器/传输，使用临时模型配置和空凭据存储，不写数据库、不读取用户凭据、不调用云端；它不等于完整 Electron 端到端。`FileCredentialStore` 的 Vitest 测试仍使用测试用可逆变换。
+B2-2/B2-3/B2-8 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据。B2-3/B2-4/B2-5a/B2-5b/B2-6/B2-8 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储、mock 服务和 fake bridge，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥；B2-8 的 UI 测试断言只提交模型 id 与提示、固定错误/取消和响应投影。B2-7 启动两个真实 Electron 探针，但只使用临时工作区 profile、一次性随机密钥和临时 SQLite；它验证真实 `safeStorage` 写入、跨进程重开和解绑，不等于真实用户 profile、打包应用或完整端到端流程。B2-8 的真实 Ollama Smoke 直接调用构建后的 Main 服务/适配器/传输，使用临时模型配置和空凭据存储，不写数据库、不读取用户凭据、不调用云端。B2 收口 E2E 另启动真实 Electron、实际 Models UI 和临时 profile，使用一次性测试凭据与本机 Ollama；打包目录验证还复制真实 Electron 发行目录并加载 `resources/app`（`packagedRuntime=true`），但它不是安装器/asar/签名产物，也不读取真实用户凭据。`FileCredentialStore` 的 Vitest 测试仍使用测试用可逆变换。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收；B2-7 的真实 `safeStorage` 隔离 Smoke 已通过并已验收；B2-8 已实现并通过自动验证与本机 Ollama Smoke，**待人工验收**。
+1. B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收；B2-7 的真实 `safeStorage` 隔离 Smoke 已通过并已验收；B2-8 已合并到 `main` 并通过自动验证、本机 Ollama Smoke 与 B2 收口 Electron E2E，**已人工验收通过**。
 2. B2-7 只在隔离 profile 中验证真实 OS 加密路径；真实用户 profile/生产凭据写入、恢复/轮换策略、OS 凭据库条目隔离仍需单独授权。`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不应被解释为生产凭据安全。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
-3. B2-8 只验证本机 Ollama `qwen2.5:3b` 的固定提示路径；真实云端、真实用户凭据、其他本地模型和打包应用需在用户明确授权后验证。`/models` 探测和 `/chat/completions` 兼容性仍需针对具体服务复核。
+3. B2-8/B2 收口只验证本机 Ollama `qwen2.5:3b` 的固定提示路径；真实云端、真实用户凭据、其他本地模型和安装器/asar/签名产物需在用户明确授权后验证。`/models` 探测和 `/chat/completions` 兼容性仍需针对具体服务复核。
 4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查；B2-8 不实现流式或重试。
-5. B2-8 待人工验收；在人工验收前，不得宣称 B2 完成，不得进入 B3/B4。
+5. B2-8 与 B2 收口验证均已人工验收通过；B2 按已定义范围完成，未获明确授权不得进入 B3/B4。

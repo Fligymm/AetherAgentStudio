@@ -496,5 +496,5 @@ describe('approval lifecycle atomicity', () => {
     expect(repository.findPageByRequestId(requestId)).toMatchObject({ hasMore: true, events: expect.any(Array) });
     expect(repository.findPageByRequestId(requestId).events).toHaveLength(1000);
     expect(() => repository.findByRequestId(requestId)).toThrow('AUDIT_UNAVAILABLE');
-  });
+  }, 15_000);
 });
