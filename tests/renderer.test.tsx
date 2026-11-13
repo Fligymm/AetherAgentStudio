@@ -374,6 +374,118 @@ describe('workspace prototype', () => {
     expect(screen.queryByRole('region', { name: 'Create agent' })).not.toBeInTheDocument();
   });
 
+  it('generates a draft through one bounded call and saves only after confirmation', async () => {
+    const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [createModelFixture] } });
+    const generated = {
+      name: 'Security Reviewer',
+      description: 'Reviews pull requests for security risks.',
+      systemPrompt: 'Review the supplied diff and summarize security risks.',
+      executionConfig: { maxIterations: 4, timeoutMs: 60000, maxToolCalls: 0 },
+      memoryConfig: { mode: 'none' },
+    };
+    const invokeModel = vi.fn().mockResolvedValue({ ok: true, data: {
+      providerType: 'ollama', modelName: 'qwen2.5:3b', text: JSON.stringify(generated),
+      truncated: false, latencyMs: 20, completedAt: '2026-11-14T02:00:00.000Z',
+    } });
+    const createAgent = vi.fn().mockResolvedValue({ ok: true, data: {
+      ...agentCreationFixture, id: '00000000-0000-4000-8000-000000000040',
+      createdAt: '2026-11-14T02:00:00.000Z', updatedAt: '2026-11-14T02:00:00.000Z',
+    } });
+    bridge(undefined, { listModels, invokeModel, createAgent });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    await user.selectOptions(screen.getByLabelText('Model'), createModelFixture.id);
+    const description = screen.getByLabelText('Describe the agent for generation');
+    expect(description).toHaveAttribute('maxlength', '2000');
+    await user.type(description, 'Review pull requests for security risks.');
+    await user.click(screen.getByRole('button', { name: 'Generate draft' }));
+    expect(await screen.findByText(
+      'Generated draft applied. Review the fields and save to create it.',
+    )).toBeVisible();
+    expect(screen.getByLabelText('Name')).toHaveValue('Security Reviewer');
+    expect(createAgent).not.toHaveBeenCalled();
+    const request = invokeModel.mock.calls[0]?.[0] as unknown as {
+      modelConfigId: string; prompt: string;
+    };
+    expect(request.modelConfigId).toBe(createModelFixture.id);
+    expect(request.prompt).toContain('Review pull requests for security risks.');
+    expect(request.prompt.length).toBeLessThanOrEqual(4096);
+    await user.click(screen.getByRole('button', { name: 'Create agent' }));
+    await waitFor(() => expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Security Reviewer',
+      systemPrompt: 'Review the supplied diff and summarize security risks.',
+      modelConfigId: createModelFixture.id,
+      policyId: DEFAULT_AGENT_POLICY_ID,
+      toolIds: [],
+    })));
+  });
+
+  it('rejects invalid, truncated and failed generation without keeping a draft', async () => {
+    const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [createModelFixture] } });
+    const invokeModel = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: {
+        providerType: 'ollama', modelName: 'qwen2.5:3b', text: 'not json', truncated: false,
+        latencyMs: 10, completedAt: '2026-11-14T02:00:00.000Z',
+      } })
+      .mockResolvedValueOnce({ ok: true, data: {
+        providerType: 'ollama', modelName: 'qwen2.5:3b', text: '{"name":"x"}', truncated: true,
+        latencyMs: 10, completedAt: '2026-11-14T02:00:00.000Z',
+      } })
+      .mockResolvedValueOnce(failure('PROVIDER_RESPONSE_INVALID'));
+    bridge(undefined, { listModels, invokeModel });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    await user.selectOptions(screen.getByLabelText('Model'), createModelFixture.id);
+    await user.type(screen.getByLabelText('Describe the agent for generation'), 'Review code.');
+    const generate = screen.getByRole('button', { name: 'Generate draft' });
+    await user.click(generate);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
+      'The model did not return a valid agent draft.',
+    ));
+    await user.click(generate);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(
+      'The model response was truncated.',
+    ));
+    await user.click(generate);
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Draft generation failed.'));
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+    expect(screen.getByLabelText('Describe the agent for generation')).toHaveValue('Review code.');
+  });
+
+  it('cancels an in-flight generation and ignores its late response', async () => {
+    const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [createModelFixture] } });
+    let settle!: (value: unknown) => void;
+    const invokeModel = vi.fn(() => new Promise((resolve) => { settle = resolve; }));
+    const cancelModelInvocation = vi.fn().mockResolvedValue({ ok: true, data: null });
+    bridge(undefined, { listModels, invokeModel, cancelModelInvocation });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    await user.selectOptions(screen.getByLabelText('Model'), createModelFixture.id);
+    await user.type(screen.getByLabelText('Describe the agent for generation'), 'Review code.');
+    await user.click(screen.getByRole('button', { name: 'Generate draft' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel generation' }));
+    expect(cancelModelInvocation).toHaveBeenCalledWith({ modelConfigId: createModelFixture.id });
+    expect(screen.getByText(/Generation cancelled\./u)).toBeVisible();
+    settle({ ok: true, data: {
+      providerType: 'ollama', modelName: 'qwen2.5:3b',
+      text: JSON.stringify({
+        name: 'Late Draft', description: '', systemPrompt: 'Late.',
+        executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
+        memoryConfig: { mode: 'none' },
+      }),
+      truncated: false, latencyMs: 10, completedAt: '2026-11-14T02:00:00.000Z',
+    } });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cancel generation' }))
+      .not.toBeInTheDocument());
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
+
   it('sends bounded search text and resets the cursor when the query changes', async () => {
     const listAgents = vi.fn().mockResolvedValue({
       ok: true, data: { items: [], nextAfterId: '00000000-0000-4000-8000-000000000001' },
