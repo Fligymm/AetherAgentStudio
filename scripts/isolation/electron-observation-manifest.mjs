@@ -16,20 +16,23 @@ const binding = (value) => {
     || ![value.outputBindingDigest, value.executableBindingDigest, value.launchDescriptionDigest]
       .every((item) => typeof item === 'string' && /^[a-f0-9]{64}$/u.test(item))) fail();
 };
+const assertBuildManifest = (value) => {
+  keys(value, ['payload', 'integrity']);
+  keys(value.integrity, ['algorithm', 'digest']);
+  if (value.integrity.algorithm !== 'sha256'
+    || !/^[a-f0-9]{64}$/u.test(value.integrity.digest)
+    || value.integrity.digest !== sha256(value.payload)) fail();
+  keys(value.payload, ['schema', 'version', 'runId', 'createdAt', 'mode', 'layout',
+    'inputs', 'entry', 'expectedOutputs', 'processes', 'limitations']);
+  if (value.payload.schema !== 'aas-isolation-manifest'
+    || value.payload.version !== 2
+    || !runId(value.payload.runId)) fail();
+};
 
 // Compose already validated evidence without adding execution, archive, or cleanup authority.
 export function createElectronObservationManifest(buildManifest, expectedBinding, envelope) {
   try {
-    keys(buildManifest, ['payload', 'integrity']);
-    keys(buildManifest.integrity, ['algorithm', 'digest']);
-    if (buildManifest.integrity.algorithm !== 'sha256'
-      || !/^[a-f0-9]{64}$/u.test(buildManifest.integrity.digest)
-      || buildManifest.integrity.digest !== sha256(buildManifest.payload)) fail();
-    keys(buildManifest.payload, ['schema', 'version', 'runId', 'createdAt', 'mode', 'layout',
-      'inputs', 'entry', 'expectedOutputs', 'processes', 'limitations']);
-    if (buildManifest.payload.schema !== 'aas-isolation-manifest'
-      || buildManifest.payload.version !== 2
-      || !runId(buildManifest.payload.runId)) fail();
+    assertBuildManifest(buildManifest);
     binding(expectedBinding);
     if (buildManifest.payload.runId !== expectedBinding.runId) fail();
 
@@ -74,11 +77,13 @@ export function createElectronObservationManifest(buildManifest, expectedBinding
 
 export function verifyElectronObservationManifest(manifest, buildManifest, expectedBinding) {
   try {
+    assertBuildManifest(buildManifest);
     keys(manifest, ['payload', 'integrity']);
     keys(manifest.integrity, ['algorithm', 'digest']);
     if (manifest.integrity.algorithm !== 'sha256'
       || manifest.integrity.digest !== digest(manifest.payload)) fail();
     binding(expectedBinding);
+    if (buildManifest.payload.runId !== expectedBinding.runId) fail();
     keys(manifest.payload, ['schema', 'runId', 'buildManifestDigest', 'binding',
       'evidence', 'authorization', 'limitations']);
     keys(manifest.payload.evidence, ['integrityDigest', 'status', 'classification',
