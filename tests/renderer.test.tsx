@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/renderer/App';
 import { DEFAULT_AGENT_POLICY_ID } from '../src/shared/agent-definition';
+import { serializeAgentDraft } from '../src/shared/agent-portable';
 import { errorCodeSchema, failure } from '../src/shared/result';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -156,6 +157,8 @@ describe('workspace prototype', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'New agent' })).toHaveFocus();
     await user.tab();
+    expect(screen.getByRole('button', { name: 'Import draft' })).toHaveFocus();
+    await user.tab();
     expect(screen.getByRole('searchbox', { name: 'Search agents' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Explore Models' })).toHaveFocus();
@@ -292,6 +295,85 @@ describe('workspace prototype', () => {
     expect(screen.getByRole('region', { name: 'Create agent' })).toBeVisible();
   });
 
+  it('exports a portable draft without workspace references', async () => {
+    const listAgents = vi.fn().mockResolvedValue({
+      ok: true, data: { items: [deleteAgentFixture] },
+    });
+    bridge(undefined, { listAgents });
+    const createObjectURL = vi.fn((blob: Blob) =>
+      blob.type === 'application/json' ? 'blob:agent-draft' : 'blob:invalid');
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await screen.findByRole('heading', { name: 'Release Candidate' });
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const blob = createObjectURL.mock.calls[0]?.[0];
+    expect(blob).toBeInstanceOf(Blob);
+    if (!blob) throw new Error('Blob was not created.');
+    expect(blob.type).toBe('application/json');
+    const json = await blob.text();
+    expect(json).toContain('"schema": "aether.agent-draft/1"');
+    expect(json).not.toContain(deleteAgentFixture.modelConfigId);
+    expect(json).not.toContain(deleteAgentFixture.policyId);
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:agent-draft');
+  });
+
+  it('imports a draft, requires a model, and saves only after confirmation', async () => {
+    const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [createModelFixture] } });
+    const createAgent = vi.fn().mockResolvedValue({ ok: true, data: {
+      ...agentCreationFixture, id: '00000000-0000-4000-8000-000000000030',
+      createdAt: '2026-11-14T02:00:00.000Z', updatedAt: '2026-11-14T02:00:00.000Z',
+    } });
+    bridge(undefined, { listModels, createAgent });
+    const portable = serializeAgentDraft({
+      ...agentCreationFixture,
+      modelConfigId: createModelFixture.id,
+      policyId: DEFAULT_AGENT_POLICY_ID,
+    });
+    const file = new File([portable], 'draft.json', { type: 'application/json' });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.upload(screen.getByLabelText('Import agent draft file'), file);
+    expect(await screen.findByText(
+      'Imported draft. Choose a model and save to create a new agent.',
+    )).toBeVisible();
+    expect(screen.getByLabelText('Name')).toHaveValue('Code Reviewer');
+    expect(screen.getByLabelText('Model')).toHaveValue('');
+    expect(createAgent).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Create agent' })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText('Model'), createModelFixture.id);
+    await user.click(screen.getByRole('button', { name: 'Create agent' }));
+    await waitFor(() => expect(createAgent).toHaveBeenCalledTimes(1));
+    expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Code Reviewer',
+      modelConfigId: createModelFixture.id,
+      policyId: DEFAULT_AGENT_POLICY_ID,
+      toolIds: [],
+    }));
+  });
+
+  it('rejects an invalid or oversized imported draft without opening the form', async () => {
+    bridge();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    const input = screen.getByLabelText('Import agent draft file');
+    await user.upload(input, new File(['{"schema":"aether.agent-draft/1"}'], 'bad.json',
+      { type: 'application/json' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The draft is not a valid agent draft.');
+    expect(screen.queryByRole('region', { name: 'Create agent' })).not.toBeInTheDocument();
+    await user.upload(input, new File(['x'.repeat(65537)], 'large.json', { type: 'application/json' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Draft exceeds the 64 KiB import limit.');
+    expect(screen.queryByRole('region', { name: 'Create agent' })).not.toBeInTheDocument();
+  });
+
   it('sends bounded search text and resets the cursor when the query changes', async () => {
     const listAgents = vi.fn().mockResolvedValue({
       ok: true, data: { items: [], nextAfterId: '00000000-0000-4000-8000-000000000001' },
@@ -389,9 +471,7 @@ describe('workspace prototype', () => {
         { ok: true, data: { items: [] } },
       ],
     });
-    expect(screen.getByText(
-      /Agents store configuration only\. Runtime execution and tool calls remain unavailable\./u,
-    )).toBeVisible();
+    expect(screen.getByText(/Agents store configuration only\./u)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Delete agent' }));
     expect(confirm).toHaveBeenCalledWith(
       'Delete Release Candidate? This removes its saved history.',

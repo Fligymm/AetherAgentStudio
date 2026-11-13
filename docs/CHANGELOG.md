@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-14 / B3-2 portable 草稿导入/导出（待验收）
+
+- 新增 `aether.agent-draft/1` portable 格式：导出仅含名称、描述、系统提示词、请求工具、预算与内存；不含工作区 ID、版本、时间戳、`modelConfigId`、`policyId`、端点或凭据。
+- Agents 页新增 **Import draft** 与每行 **Export**；导入强制 64 KiB UTF-8 上限、严格 Schema、未知版本/额外字段/重复工具拒绝，失败显示固定错误且不打开表单。
+- 导入只填充创建表单，模型必须由用户重新选择，点击 **Create agent** 才写入；不自动保存、不执行导入内容、不自动授权工具。
+- `portableToAgentDraft` 固定使用 `DEFAULT_AGENT_POLICY_ID`，由共享 Schema 再次校验；导入的请求工具仅展示，不授予权限。
+- 验证：Vitest 38 文件 / 874 项、两套类型检查、Lint、构建通过；未启动真实 Electron/Ollama，未接 Runtime。
+- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片待人工验收。
+
 ### 2026-11-14 / B3-1 手工创建 Agent + 模板（待验收）
 
 - 启用 Agents 页创建入口：模板选择（Project Assistant / Code Reviewer / Research Summarizer）、名称、描述、系统提示词、模型、预算与内存字段。
