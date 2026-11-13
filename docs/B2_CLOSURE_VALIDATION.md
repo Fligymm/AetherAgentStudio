@@ -27,6 +27,8 @@ npm run lint
 
 B2-8 定向测试仍为 6 文件 / 139 项；完整单元测试数量与合并前一致。GitHub `main` 的 `Verify` 运行 `43359175830` 为 `success`。
 
+PR #6 首轮 CI 及重跑均在既有 `tests/trust-boundary.test.ts:489` 的 1001 条审计记录测试上触发 Vitest 默认 5 秒超时；该测试本地约 0.5–1.4 秒，属于慢环境时序问题。已将该测试显式超时设为 15 秒，不改变断言或产品代码；最终以 PR #6 CI 页面结果为准。
+
 ### 2.2 真实 Electron + 本机 Ollama
 
 命令：
