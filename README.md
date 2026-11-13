@@ -6,7 +6,7 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 
 截至 **2026-11-14**，项目已具备可运行桌面骨架、受控 IPC、SQLite 持久化（Agent、模型配置、设置）、Provider 连接测试、凭据安全存储和一次性模型调用；B1、B2 已按已定义范围人工验收。
 
-尚未形成产品闭环：Agent 手工创建（含模板）、portable 草稿导入/导出与受控自然语言生成配置已可用（仅写入本地配置），但 Agent Runtime、运行记录、工具生产装配和 Windows 安装器仍未实现。隔离专项仍为 **C1 = FAIL、B3 关闭**；PR #9 已合并到 `main`（`0dda8ed`）。
+尚未形成产品闭环：Phase 4 的 Agent 配置闭环（手工创建+模板、portable 导入/导出、受控自然语言生成）已验收并合并到 `main`，但 Agent Runtime、运行记录、工具生产装配和 Windows 安装器仍未实现。隔离专项仍为 **C1 = FAIL、B3 关闭**；PR #9 已合并（`0dda8ed`），B3 合并至 `153c288`。
 
 - 当前进度、审查发现与 W0–W3 任务队列：[任务推进书](docs/任务推进书.md)
 - 阶段状态与验证记录：[开发状态台账](docs/实时任务开发记录.md)
