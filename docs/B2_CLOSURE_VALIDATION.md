@@ -130,6 +130,27 @@ npm run test:electron-b2-packaged
 - 包内 `main` 是测试探针，探针再导入真实生产 Main 入口；它不是最终发布包入口。
 - 没有生成安装器、asar 归档、签名、更新器或发布产物；`installer=false`、`asar=false`、`signed=false`。
 
+### 2.4 当前 head 最终复核
+
+在收口分支 head `49038af` 上重新执行（该提交相对 `main` 只增加验证脚本、文档和既有测试超时，不改变生产调用路径）：
+
+```powershell
+npm test
+# Vitest: 36 files / 860 tests passed
+# Node isolation: 150 tests passed
+
+npm run test:electron-b2-e2e
+# exit 0；productionFileBranch=true、realOllama=true、responseChars=9
+
+npm run test:electron-b2-packaged
+# exit 0；packagedRuntime=true、packagedDirectory=true、responseChars=9
+
+npm run test:model-invocation:local
+# exit 0；responseMatched=true、truncated=false、responseChars=9、latencyMs=2179
+```
+
+`git diff --check main...HEAD` 通过；`git diff --name-status main...HEAD` 显示生产源码未变，改动仅为验证脚本、测试超时和文档。类型检查、Lint、构建此前已在同一代码上通过，本轮 E2E 命令也重新执行了构建。
+
 ## 3. 未覆盖与限制
 
 - **安装器/asar/签名产物未验证**：项目没有 electron-builder/electron-packager 依赖或发布脚本；已增加可运行打包目录验证，但不是安装器、asar 或签名产物。
