@@ -1,6 +1,6 @@
 # Electron Observation Manifest 与 Evidence Binding 审查参考
 
-**状态：** 准备层审查参考；PR #9 待合并，不代表真实 Electron 生命周期验收。\
+**状态：** 准备层审查参考；PR #9 review-fix CI 已通过，待人工审查/合并；不代表真实 Electron 生命周期验收。\
 **最后更新：** 2026-11-13（Asia/Shanghai）\
 **代码位置：**
 

@@ -768,5 +768,5 @@ Electron lifecycle was run, and the results do not change `C1 = FAIL` or B3.
 
 Review reference and the current invariants are in
 [Electron Observation Manifest 与 Evidence Binding 审查参考](ELECTRON_OBSERVATION_MANIFEST.md).
-Initial PR #9 CI passed; the follow-up review fix must be rechecked by CI
-before merge.
+PR #9 review-fix CI run 43385621288 passed (2m17s); the PR remains open for
+human review and merge authorization.
