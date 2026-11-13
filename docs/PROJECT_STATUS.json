@@ -1,7 +1,7 @@
 {
   "updated": "2026-11-13",
-  "phase": "B2 closure",
-  "phaseState": "B2-8 已合并；B2 收口本地 Electron + 可运行打包目录/本机 Ollama E2E 通过，待人工验收",
-  "summary": "B1/B2-1..B2-7 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；安装器/asar/签名产物、真实云端与真实用户凭据仍未验证；B2 整体验收未完成；C1 FAIL、B3 关闭。",
-  "next": "评审/人工验收 B2 收口 PR #6（未合并）；如要求发布级收口，需另行授权安装器/asar/签名打包、真实云端/用户凭据与安装包端到端。A1/A2 独立审查仍待办，不自动进入 B3/B4。"
+  "phase": "B2 accepted",
+  "phaseState": "B2-8 与 B2 收口已人工验收通过；B2 按已定义范围完成",
+  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；用户已批准合并 PR #6 并确认 B2-8/B2 收口验收通过。安装器/asar/签名产物、真实云端与真实用户凭据仍属后续独立范围；C1 FAIL、B3 关闭。",
+  "next": "B2 已按已定义范围验收；后续发布级工作（安装器/asar/签名、真实云端/用户凭据、发布级端到端）需另行授权。A1/A2 独立审查仍待办；未获明确授权不进入 B3/B4。"
 }

@@ -1,6 +1,6 @@
 # B2-8 一次性模型调用
 
-状态（2026-11-13）：已实现并通过 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5) 合并到 `main`（`5544dc7`），自动验证、本机 Ollama Smoke 与 B2 收口 Electron E2E 通过，**待人工验收**。B2 尚未整体完成，未进入 B3/B4。B2-7 的 PR #4 已合并到 `main`（合并提交 `bf7a089`）；本文记录其后的 B2-8 变更。
+状态（2026-11-13）：已实现并通过 [PR #5](https://github.com/Fligymm/AetherAgentStudio/pull/5) 合并到 `main`（`5544dc7`），自动验证、本机 Ollama Smoke 与 B2 收口 Electron E2E 通过；**B2-8 与 B2 收口已人工验收通过**。B2 已按已定义范围完成，未进入 B3/B4。B2-7 的 PR #4 已合并到 `main`（合并提交 `bf7a089`）；本文记录其后的 B2-8 变更。
 
 ## 1. 范围与边界
 

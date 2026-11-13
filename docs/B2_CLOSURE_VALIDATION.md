@@ -1,12 +1,12 @@
 # B2 收口验证
 
-状态（2026-11-13）：**本地 Electron 生产文件分支 + 可运行打包目录 + 真实本机 Ollama 的收口验证通过，PR #6 待评审与人工验收**。本文件只记录已执行证据；安装器/asar/签名产物、真实云端和真实用户凭据仍未验证。
+状态（2026-11-13）：**本地 Electron 生产文件分支 + 可运行打包目录 + 真实本机 Ollama 的收口验证通过；用户已批准合并 PR #6，并确认 B2-8 与 B2 收口人工验收通过**。本文件只记录已执行证据；安装器/asar/签名产物、真实云端和真实用户凭据仍未验证，属于后续独立范围。
 
 ## 1. 基线与范围
 
 - `main` 基线：`5544dc7`（PR #5 合并提交，合并时间 2026-11-13T03:28:15Z）。
 - PR #5：`MERGED`，合并提交 `5544dc7`；B2-8 代码已进入 `main`。
-- 收口分支：`codex/b2-closure-validation`；[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6) 已创建，未合并；最新提交见 PR 页面。
+- 收口分支：`codex/b2-closure-validation`；[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6) 已创建并获用户批准合并；最新提交/合并状态见 PR 页面。
 - 本轮只增加验证脚本和文档，不改变生产调用路径，不进入 B3/B4。
 - 目标：验证 Renderer → Preload → Main IPC → `ModelInvocationService` → Provider 的真实 Electron 路径，并覆盖成功、校验失败、并发冲突、取消、不可用、畸形响应脱敏、凭据存储隔离和未注册窗口拒绝；另验证真实打包目录而不是仅覆盖 `app.isPackaged`。
 
@@ -160,8 +160,8 @@ npm run test:model-invocation:local
 - 未验证流式、工具调用、多轮、Agent Runtime、安装/更新、真实网络故障注入或并发 UI 多窗口。
 - B2 整体仍需人工验收；C1 仍为 FAIL，B3 关闭。
 
-## 4. 验收建议
+## 4. 验收结论
 
-1. 复核本文件、[PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)、`npm test`、`npm run test:electron-b2-e2e` 和 `npm run test:electron-b2-packaged` 输出。
-2. 确认“可运行打包目录”不等于安装器/asar/签名发布验收。
-3. 若要完成真正 B2 发布级收口，需另行授权打包工具、真实云端/用户凭据和安装包端到端验证；不得把本轮结果扩展解释为上述验证。
+1. 用户于 2026-11-13 批准合并 [PR #6](https://github.com/Fligymm/AetherAgentStudio/pull/6)，并确认 **B2-8 与 B2 收口人工验收通过**。
+2. 本文件、`npm test`、`npm run test:electron-b2-e2e` 和 `npm run test:electron-b2-packaged` 构成该验收的执行证据。
+3. “可运行打包目录”不等于安装器/asar/签名发布验收；安装器/asar/签名、真实云端/用户凭据和安装包端到端属于后续独立范围，不得把本轮结果扩展解释为上述验证。
