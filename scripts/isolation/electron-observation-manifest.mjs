@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { canonical } from './infrastructure.mjs';
 import { validateElectronObservationEvidence } from './electron-evidence-validation.mjs';
@@ -16,17 +17,47 @@ const binding = (value) => {
     || ![value.outputBindingDigest, value.executableBindingDigest, value.launchDescriptionDigest]
       .every((item) => typeof item === 'string' && /^[a-f0-9]{64}$/u.test(item))) fail();
 };
+const buildPayloadKeys = ['schema', 'version', 'runId', 'createdAt', 'mode', 'layout',
+  'inputs', 'entry', 'expectedOutputs', 'processes', 'limitations'];
+const buildModes = ['infrastructure-only', 'isolated-build'];
+// buildConfiguration is opaque build evidence produced by build-evidence.mjs. It is
+// accepted only as bounded canonical data so the build manifest digest covers every
+// byte of it without adding a second, separately trusted representation.
+const MAX_BUILD_CONFIGURATION_BYTES = 1024 * 1024;
+const assertBuildConfiguration = (value) => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || Object.getPrototypeOf(value) !== Object.prototype
+    || Object.getOwnPropertySymbols(value).length) fail();
+  let encoded;
+  try { encoded = canonical(value); } catch { fail(); }
+  if (Buffer.byteLength(encoded, 'utf8') > MAX_BUILD_CONFIGURATION_BYTES) fail();
+};
 const assertBuildManifest = (value) => {
   keys(value, ['payload', 'integrity']);
   keys(value.integrity, ['algorithm', 'digest']);
   if (value.integrity.algorithm !== 'sha256'
-    || !/^[a-f0-9]{64}$/u.test(value.integrity.digest)
-    || value.integrity.digest !== sha256(value.payload)) fail();
-  keys(value.payload, ['schema', 'version', 'runId', 'createdAt', 'mode', 'layout',
-    'inputs', 'entry', 'expectedOutputs', 'processes', 'limitations']);
-  if (value.payload.schema !== 'aas-isolation-manifest'
-    || value.payload.version !== 2
-    || !runId(value.payload.runId)) fail();
+    || !/^[a-f0-9]{64}$/u.test(value.integrity.digest)) fail();
+  const payload = value.payload;
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) fail();
+  const descriptor = Object.getOwnPropertyDescriptor(payload, 'buildConfiguration');
+  const hasBuildConfiguration = descriptor !== undefined;
+  // Only buildConfiguration may extend the base payload; any other extra key fails.
+  keys(payload, hasBuildConfiguration
+    ? [...buildPayloadKeys, 'buildConfiguration'] : buildPayloadKeys);
+  if (hasBuildConfiguration) {
+    if (!Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) fail();
+    // Validate the configuration before hashing the whole payload so the
+    // 1 MiB bound is applied before the expensive canonical digest.
+    assertBuildConfiguration(descriptor.value);
+  }
+  if (value.integrity.digest !== sha256(payload)) fail();
+  // Read payload fields only after the digest's canonical pass. This preserves
+  // the accessor rejection and avoids invoking getters during composition.
+  if (!buildModes.includes(payload.mode)
+    || (payload.mode === 'isolated-build') !== hasBuildConfiguration) fail();
+  if (payload.schema !== 'aas-isolation-manifest'
+    || payload.version !== 2
+    || !runId(payload.runId)) fail();
 };
 
 // Compose already validated evidence without adding execution, archive, or cleanup authority.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-13 / Observation Manifest buildConfiguration 兼容性（PR #9，待合并）
+
+- `electron-observation-manifest.mjs` 接受 `manifestFor()` 产生的两种 build manifest 形状：`infrastructure-only` 与 `isolated-build`。
+- `buildConfiguration` 必须是可 `canonical()` 规范化、无 accessor/函数/Symbol/非普通原型且不超过 1 MiB 的普通对象；它继续由 build manifest 的 SHA-256 payload 摘要绑定，不复制到 observation manifest。
+- 强制 `mode` 与 `buildConfiguration` 严格对应；未知 mode、额外 payload 键和不一致组合拒绝。
+- configuration 边界校验提前到完整 payload 摘要之前；mode/schema/runId 在 canonical 摘要之后读取，避免 accessor 被提前调用。
+- 新增 isolated-build create → verify 闭环、篡改、mode 不一致、未知键和非法/超大配置测试；Observation Manifest 共 11 项，Evidence Binding 17 项，完整 isolation 套件 161 项通过。
+- PR #9 初始 CI 与审查修正 CI 运行 `43385621288` 均通过（2m17s）；PR 待人工审查合并。未验证真实 Electron 生命周期；`C1 = FAIL`、B3 关闭不变。审查参考见 [Observation Manifest 审查参考](ELECTRON_OBSERVATION_MANIFEST.md)。
+
 ### 2026-11-13 / B2 收口验证（已人工验收）
 
 - 新增 `npm run test:electron-b2-e2e`：真实 Electron Main 入口、构建后的 Renderer/Preload、临时 profile、实际 Models UI 和本机 Ollama `qwen2.5:3b` 的端到端验证。
