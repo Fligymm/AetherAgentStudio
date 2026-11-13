@@ -3,8 +3,36 @@ import type { Navigate } from '../../app/routes';
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui';
 import { useAgents } from './useAgents';
 import { useAgentHistory } from './useAgentHistory';
+import { useModels } from '../models/useModels';
 import { useState } from 'react';
-import type { AgentDefinition } from '../../../shared/agent-definition';
+import {
+  AGENT_LIMITS, DEFAULT_AGENT_POLICY_ID, agentDraftSchema, type AgentDefinition,
+} from '../../../shared/agent-definition';
+import {
+  AGENT_TEMPLATES, DEFAULT_EXECUTION_CONFIG, findAgentTemplate,
+} from './agent-templates';
+
+type CreateDraft = {
+  name: string;
+  description: string;
+  systemPrompt: string;
+  modelConfigId: string;
+  maxIterations: number;
+  timeoutSeconds: number;
+  maxToolCalls: number;
+  memoryMode: 'none' | 'session';
+};
+
+function blankDraft(): CreateDraft {
+  return {
+    name: '', description: '', systemPrompt: '', modelConfigId: '',
+    maxIterations: DEFAULT_EXECUTION_CONFIG.maxIterations,
+    timeoutSeconds: DEFAULT_EXECUTION_CONFIG.timeoutMs / 1000,
+    maxToolCalls: DEFAULT_EXECUTION_CONFIG.maxToolCalls,
+    memoryMode: 'none',
+  };
+}
+
 export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const [query, setQuery] = useState('');
   const [afterId, setAfterId] = useState<string | undefined>();
@@ -13,6 +41,82 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const [editing, setEditing] = useState<AgentDefinition | undefined>();
   const [saving, setSaving] = useState(false);
   const [writeError, setWriteError] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [templateId, setTemplateId] = useState('');
+  const [draft, setDraft] = useState<CreateDraft>(blankDraft);
+  const [createError, setCreateError] = useState<string | undefined>();
+  const agents = useAgents({ limit: 20, ...(query ? { query } : {}), ...(afterId ? { afterId } : {}) });
+  const history = useAgentHistory(historyId, historyAfterVersion);
+  const models = useModels({ limit: 100 });
+  const modelItems = models.status === 'ready' ? models.page.items : [];
+  const canCreate = !saving && draft.name.trim().length > 0
+    && draft.systemPrompt.trim().length > 0 && draft.modelConfigId.length > 0;
+
+  const applyTemplate = (id: string) => {
+    setTemplateId(id);
+    const template = findAgentTemplate(id);
+    setDraft((current) => template ? {
+      ...current,
+      name: template.label,
+      description: template.description,
+      systemPrompt: template.systemPrompt,
+      maxIterations: template.executionConfig.maxIterations,
+      timeoutSeconds: template.executionConfig.timeoutMs / 1000,
+      maxToolCalls: template.executionConfig.maxToolCalls,
+      memoryMode: 'none',
+    } : {
+      ...current, name: '', description: '', systemPrompt: '',
+      maxIterations: DEFAULT_EXECUTION_CONFIG.maxIterations,
+      timeoutSeconds: DEFAULT_EXECUTION_CONFIG.timeoutMs / 1000,
+      maxToolCalls: DEFAULT_EXECUTION_CONFIG.maxToolCalls,
+      memoryMode: 'none',
+    });
+  };
+
+  const toggleCreate = () => {
+    setCreating((current) => !current);
+    setCreateError(undefined);
+  };
+
+  const create = async () => {
+    if (!window.aether) return;
+    const parsed = agentDraftSchema.safeParse({
+      name: draft.name,
+      description: draft.description,
+      systemPrompt: draft.systemPrompt,
+      modelConfigId: draft.modelConfigId,
+      toolIds: [],
+      policyId: DEFAULT_AGENT_POLICY_ID,
+      executionConfig: {
+        maxIterations: draft.maxIterations,
+        timeoutMs: Math.round(draft.timeoutSeconds * 1000),
+        maxToolCalls: draft.maxToolCalls,
+      },
+      memoryConfig: { mode: draft.memoryMode },
+    });
+    if (!parsed.success) {
+      setCreateError('Check the required fields and limits.');
+      return;
+    }
+    setSaving(true);
+    setCreateError(undefined);
+    try {
+      const result = await window.aether.createAgent(parsed.data);
+      if (!result.ok) {
+        setCreateError('Agent could not be created. Check its name and model.');
+        return;
+      }
+      setCreating(false);
+      setTemplateId('');
+      setDraft(blankDraft());
+      agents.retry();
+    } catch {
+      setCreateError('Agent could not be created.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async () => {
     if (!editing || !window.aether) return;
     setSaving(true); setWriteError(false);
@@ -28,10 +132,98 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       agents.retry();
     } else setWriteError(true);
   };
-  const agents = useAgents({ limit: 20, ...(query ? { query } : {}), ...(afterId ? { afterId } : {}) });
-  const history = useAgentHistory(historyId, historyAfterVersion);
   return <><PageHeader title="Agents" description="Define a purpose. Choose a model. Set clear boundaries."
-    action={<Button icon={Plus} variant="primary" disabled aria-describedby="agent-note">Create agent</Button>} />
+    action={<Button icon={Plus} variant="primary" onClick={toggleCreate}
+      aria-expanded={creating} aria-describedby="agent-note">New agent</Button>} />
+    {creating && <section className="settings-section agent-editor" aria-label="Create agent">
+      <h2>Create an agent</h2>
+      <p className="model-editor-note">Templates fill the form. Creating an agent stores configuration
+        only; it does not start a runtime, attach tools or approve any operation.</p>
+      <div className="agent-form-grid">
+        <label htmlFor="agent-template">Template
+          <select id="agent-template" value={templateId} disabled={saving}
+            onChange={(event) => applyTemplate(event.target.value)}>
+            <option value="">Start from scratch</option>
+            {AGENT_TEMPLATES.map((template) =>
+              <option key={template.id} value={template.id}>{template.label}</option>)}
+          </select>
+        </label>
+        <label htmlFor="create-agent-model">Model
+          <select id="create-agent-model" value={draft.modelConfigId} disabled={saving}
+            onChange={(event) => setDraft((current) => ({ ...current, modelConfigId: event.target.value }))}>
+            <option value="">Choose a model</option>
+            {modelItems.map((model) =>
+              <option key={model.id} value={model.id}>{model.name} · {model.modelName}</option>)}
+          </select>
+        </label>
+        <label className="agent-form-wide" htmlFor="create-agent-name">Name
+          <input id="create-agent-name" value={draft.name} maxLength={AGENT_LIMITS.name}
+            disabled={saving}
+            onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} />
+        </label>
+        <label className="agent-form-wide" htmlFor="create-agent-description">Description
+          <textarea id="create-agent-description" value={draft.description} rows={2}
+            maxLength={AGENT_LIMITS.description} disabled={saving}
+            onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} />
+        </label>
+        <label className="agent-form-wide" htmlFor="create-agent-prompt">System prompt
+          <textarea id="create-agent-prompt" value={draft.systemPrompt} rows={6}
+            maxLength={AGENT_LIMITS.systemPrompt} disabled={saving}
+            onChange={(event) => setDraft((current) => ({ ...current, systemPrompt: event.target.value }))} />
+        </label>
+        <div className="agent-form-wide">
+          <details>
+            <summary>Limits and memory</summary>
+            <div className="agent-form-grid">
+              <label htmlFor="create-agent-iterations">Max iterations
+                <input id="create-agent-iterations" type="number" min={1} max={AGENT_LIMITS.maxIterations}
+                  value={draft.maxIterations} disabled={saving}
+                  onChange={(event) => setDraft((current) => ({ ...current,
+                    maxIterations: Number(event.target.value) }))} />
+              </label>
+              <label htmlFor="create-agent-timeout">Timeout (seconds)
+                <input id="create-agent-timeout" type="number" min={1} max={3600}
+                  value={draft.timeoutSeconds} disabled={saving}
+                  onChange={(event) => setDraft((current) => ({ ...current,
+                    timeoutSeconds: Number(event.target.value) }))} />
+              </label>
+              <label htmlFor="create-agent-tool-calls">Max tool calls
+                <input id="create-agent-tool-calls" type="number" min={0} max={AGENT_LIMITS.maxToolCalls}
+                  value={draft.maxToolCalls} disabled={saving}
+                  onChange={(event) => setDraft((current) => ({ ...current,
+                    maxToolCalls: Number(event.target.value) }))} />
+              </label>
+              <label htmlFor="create-agent-memory">Memory
+                <select id="create-agent-memory" value={draft.memoryMode} disabled={saving}
+                  onChange={(event) => setDraft((current) => ({ ...current,
+                    memoryMode: event.target.value as CreateDraft['memoryMode'] }))}>
+                  <option value="none">None</option>
+                  <option value="session">Session</option>
+                </select>
+              </label>
+            </div>
+          </details>
+        </div>
+      </div>
+      <p className="model-editor-note">Policy: Trusted tools v2 (default deny). No tools are attached;
+        tool calls remain unavailable.</p>
+      {models.status === 'loading' && <p role="status">Loading model configurations.</p>}
+      {models.status === 'error' && <p role="alert" className="model-test-error">
+        Model configurations could not be loaded.</p>}
+      {models.status === 'unavailable' && <p role="alert" className="model-test-error">
+        Desktop model data is unavailable.</p>}
+      {models.status === 'ready' && modelItems.length === 0 && <div className="agent-form-wide" role="status">
+        <p>Save a model configuration before creating an agent.</p>
+        <Button variant="ghost" onClick={() => navigate('models')}>Open Models</Button>
+      </div>}
+      <div className="model-actions">
+        <Button variant="primary" onClick={() => void create()} disabled={!canCreate}>
+          {saving ? 'Creating agent' : 'Create agent'}
+        </Button>
+        <Button variant="ghost" onClick={toggleCreate} disabled={saving}>Cancel</Button>
+      </div>
+      {createError && <p role="alert" className="model-test-error">{createError}</p>}
+    </section>}
     <div className="agent-toolbar">
       <label htmlFor="agent-search">Search agents</label>
       <input id="agent-search" type="search" value={query} maxLength={100}
@@ -107,5 +299,6 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
         {writeError && <p role="alert">Agent changes could not be saved.</p>}
       </>}
     </section>}
-    <p className="availability-note" id="agent-note">Creation, runtime execution, and other advanced capabilities remain unavailable.</p></>;
+    <p className="availability-note" id="agent-note">Agents store configuration only. Runtime execution
+      and tool calls remain unavailable.</p></>;
 }

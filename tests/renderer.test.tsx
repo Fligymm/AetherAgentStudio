@@ -4,11 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../src/renderer/App';
+import { DEFAULT_AGENT_POLICY_ID } from '../src/shared/agent-definition';
 import { errorCodeSchema, failure } from '../src/shared/result';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } })) {
+function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } }),
+  overrides: Record<string, unknown> = {}) {
   const listAgents = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
   const getAgent = vi.fn().mockResolvedValue({ ok: false, error: failure('NOT_FOUND').error });
   const listAgentHistory = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
@@ -22,9 +24,9 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   }));
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo, listAgents, getAgent, listAgentHistory, listModels, getSettings: initializeSettings,
-    initializeSettings, updateSettings,
+    initializeSettings, updateSettings, ...overrides,
   } });
-  return { getAppInfo, initializeSettings, updateSettings };
+  return { getAppInfo, initializeSettings, updateSettings, ...overrides };
 }
 function nav(name: string) {
   return within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name });
@@ -38,6 +40,21 @@ const deleteAgentFixture = {
   executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
   memoryConfig: { mode: 'none' as const }, createdAt: '2026-11-12T01:00:00.000Z',
   updatedAt: '2026-11-12T02:00:00.000Z',
+};
+
+const createModelFixture = {
+  id: '00000000-0000-4000-8000-000000000002', version: 1, name: 'Local Ollama',
+  providerType: 'ollama' as const, baseUrl: 'http://127.0.0.1:11434', modelName: 'qwen2.5:3b',
+  capabilities: { streaming: true, toolCalling: true }, credentialBound: false,
+  createdAt: '2026-11-12T01:00:00.000Z', updatedAt: '2026-11-12T01:00:00.000Z',
+};
+
+const agentCreationFixture = {
+  name: 'Code Reviewer', description: 'Reviews supplied code for correctness, security and maintainability.',
+  systemPrompt: 'template prompt', modelConfigId: createModelFixture.id, toolIds: [],
+  policyId: DEFAULT_AGENT_POLICY_ID,
+  executionConfig: { maxIterations: 6, timeoutMs: 300000, maxToolCalls: 0 },
+  memoryConfig: { mode: 'none' as const },
 };
 
 async function renderAgentForDeletion(options: {
@@ -107,7 +124,7 @@ describe('workspace prototype', () => {
     const { getAppInfo: ipc } = bridge();
     const user = userEvent.setup();
     render(<App />);
-    for (const [page, action] of [['Agents', 'Create agent'], ['Tools', 'Register tool'], ['Security', 'Review approvals']]) {
+    for (const [page, action] of [['Tools', 'Register tool'], ['Security', 'Review approvals']]) {
       await user.click(nav(page));
       const button = screen.getByRole('button', { name: action });
       expect(button).toBeDisabled();
@@ -115,6 +132,8 @@ describe('workspace prototype', () => {
       await user.click(button);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(page);
     }
+    await user.click(nav('Agents'));
+    expect(screen.getByRole('button', { name: 'New agent' })).toBeEnabled();
     await user.click(nav('Models'));
     const addModel = await screen.findByRole('button', { name: 'Add model' });
     await waitFor(() => expect(addModel).toBeEnabled());
@@ -134,6 +153,8 @@ describe('workspace prototype', () => {
     expect(nav('Agents')).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(screen.getByRole('heading', { level: 1, name: 'Agents' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'New agent' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('searchbox', { name: 'Search agents' })).toHaveFocus();
     await user.tab();
@@ -195,7 +216,7 @@ describe('workspace prototype', () => {
     expect(screen.getByRole('region', { name: 'Desktop details unavailable' })).toBeVisible();
   });
 
-  it('renders Agent data without prompts and keeps creation unavailable', async () => {
+  it('renders Agent data without prompts and explains the model prerequisite', async () => {
     const getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } });
     const listAgents = vi.fn().mockResolvedValue({
       ok: true, data: { items: [{
@@ -213,13 +234,62 @@ describe('workspace prototype', () => {
       listAgentHistory: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
       listModels: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
     } });
+    const user = userEvent.setup();
     render(<App />);
-    await userEvent.setup().click(nav('Agents'));
+    await user.click(nav('Agents'));
     expect(await screen.findByRole('heading', { name: 'Release Agent' })).toBeVisible();
     expect(screen.getByText('Reviews releases')).toBeVisible();
     expect(screen.queryByText('private prompt')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    expect(screen.getByText('Save a model configuration before creating an agent.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Create agent' })).toBeDisabled();
     expect(listAgents).toHaveBeenCalledWith({ limit: 20 });
+  });
+
+  it('creates an agent from a template with a saved model', async () => {
+    const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [createModelFixture] } });
+    const createAgent = vi.fn().mockResolvedValue({ ok: true, data: {
+      ...agentCreationFixture, id: '00000000-0000-4000-8000-000000000020',
+      createdAt: '2026-11-14T01:30:00.000Z', updatedAt: '2026-11-14T01:30:00.000Z',
+    } });
+    bridge(undefined, { listModels, createAgent });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    await user.selectOptions(screen.getByLabelText('Template'), 'code-reviewer');
+    expect(screen.getByLabelText('Name')).toHaveValue('Code Reviewer');
+    expect((screen.getByLabelText('System prompt') as HTMLTextAreaElement).value).toContain('strict code reviewer');
+    await user.selectOptions(screen.getByLabelText('Model'), createModelFixture.id);
+    await user.click(screen.getByRole('button', { name: 'Create agent' }));
+    await waitFor(() => expect(createAgent).toHaveBeenCalledTimes(1));
+    expect(createAgent).toHaveBeenCalledWith({
+      name: 'Code Reviewer',
+      description: 'Reviews supplied code for correctness, security and maintainability.',
+      systemPrompt: expect.stringContaining('strict code reviewer'),
+      modelConfigId: createModelFixture.id,
+      toolIds: [],
+      policyId: DEFAULT_AGENT_POLICY_ID,
+      executionConfig: { maxIterations: 6, timeoutMs: 300000, maxToolCalls: 0 },
+      memoryConfig: { mode: 'none' },
+    });
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Create agent' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the creation form and reports a sanitized failure', async () => {
+    const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [createModelFixture] } });
+    const createAgent = vi.fn().mockResolvedValue({ ok: false, error: failure('VALIDATION_ERROR').error });
+    bridge(undefined, { listModels, createAgent });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Agents'));
+    await user.click(screen.getByRole('button', { name: 'New agent' }));
+    await user.selectOptions(screen.getByLabelText('Template'), 'project-assistant');
+    await user.selectOptions(screen.getByLabelText('Model'), createModelFixture.id);
+    await user.click(screen.getByRole('button', { name: 'Create agent' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agent could not be created.');
+    expect(screen.getByLabelText('Name')).toHaveValue('Project Assistant');
+    expect(screen.getByRole('region', { name: 'Create agent' })).toBeVisible();
   });
 
   it('sends bounded search text and resets the cursor when the query changes', async () => {
@@ -320,7 +390,7 @@ describe('workspace prototype', () => {
       ],
     });
     expect(screen.getByText(
-      'Creation, runtime execution, and other advanced capabilities remain unavailable.',
+      /Agents store configuration only\. Runtime execution and tool calls remain unavailable\./u,
     )).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Delete agent' }));
     expect(confirm).toHaveBeenCalledWith(

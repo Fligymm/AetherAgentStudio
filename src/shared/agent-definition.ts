@@ -12,6 +12,9 @@ export const AGENT_LIMITS = Object.freeze({
   version: 2147483647, importBytes: 65536,
 });
 
+// Reference only: recognizing this ID and granting any authority stays in Main.
+export const DEFAULT_AGENT_POLICY_ID = 'f8c1379a-3b5e-4a64-91bc-6e7215d09a20';
+
 const toolIdSchema = z.string().max(100)
   .regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/);
 
