@@ -1,10 +1,14 @@
-import { Boxes, Cloud, KeyRound, Monitor, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Boxes, Cloud, KeyRound, MessageSquare, Monitor, Pencil, Plus, Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui';
 import { failure, type ErrorCode } from '../../../shared/result';
 import type { ModelConfigDraft, PublicModelConfig } from '../../../shared/model-config';
+import { MODEL_INVOCATION_LIMITS } from '../../../shared/model-invocation';
 import { useModels } from './useModels';
 import { idleModelConnectionTest, useModelConnectionTest } from './useModelConnectionTest';
+import { idleModelInvocation, useModelInvocation } from './useModelInvocation';
 
 function testMessage(code: ErrorCode) {
   return failure(code).error.message;
@@ -16,6 +20,10 @@ type Editor =
 
 type CredentialEditor = {
   id: string; version: number; name: string; secret: string;
+};
+
+type PromptEditor = {
+  id: string; name: string; prompt: string;
 };
 
 function blankDraft(): ModelConfigDraft {
@@ -41,6 +49,8 @@ function draftFor(model: PublicModelConfig): ModelConfigDraft {
 export function ModelsPage() {
   const models = useModels();
   const tests = useModelConnectionTest();
+  const prompts = useModelInvocation();
+  const [promptEditor, setPromptEditor] = useState<PromptEditor | undefined>();
   const [editor, setEditor] = useState<Editor | undefined>();
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | undefined>();
@@ -53,6 +63,7 @@ export function ModelsPage() {
     setWriteError(undefined);
     setCredentialEditor(undefined);
     setCredentialNotice(undefined);
+    setPromptEditor(undefined);
     setEditor({ mode: 'create', draft: blankDraft() });
   };
 
@@ -60,6 +71,7 @@ export function ModelsPage() {
     setWriteError(undefined);
     setCredentialEditor(undefined);
     setCredentialNotice(undefined);
+    setPromptEditor(undefined);
     setEditor({ mode: 'edit', id: model.id, version: model.version, draft: draftFor(model) });
   };
 
@@ -67,9 +79,24 @@ export function ModelsPage() {
     setWriteError(undefined);
     setEditor(undefined);
     setCredentialNotice(undefined);
+    setPromptEditor(undefined);
     setCredentialEditor({
       id: model.id, version: model.version, name: model.name, secret: '',
     });
+  };
+
+  const openPrompt = (model: PublicModelConfig) => {
+    setWriteError(undefined);
+    setEditor(undefined);
+    setCredentialEditor(undefined);
+    setCredentialNotice(undefined);
+    prompts.reset(model.id);
+    setPromptEditor({ id: model.id, name: model.name, prompt: '' });
+  };
+
+  const runPrompt = async () => {
+    if (!promptEditor || promptEditor.prompt.trim().length === 0) return;
+    await prompts.invoke(promptEditor.id, promptEditor.prompt);
   };
 
   const updateDraft = (patch: Partial<ModelConfigDraft>) => {
@@ -98,7 +125,10 @@ export function ModelsPage() {
         setWriteError(failure(result.error.code).error.message);
         return;
       }
-      if (editor.mode === 'edit') tests.reset(editor.id);
+      if (editor.mode === 'edit') {
+        tests.reset(editor.id);
+        prompts.reset(editor.id);
+      }
       setEditor(undefined);
       models.retry();
     } catch {
@@ -119,8 +149,10 @@ export function ModelsPage() {
         return;
       }
       tests.reset(model.id);
+      prompts.reset(model.id);
       setEditor(undefined);
       setCredentialEditor(undefined);
+      setPromptEditor((current) => current?.id === model.id ? undefined : current);
       setCredentialNotice(undefined);
       models.retry();
     } catch {
@@ -146,6 +178,7 @@ export function ModelsPage() {
         return;
       }
       tests.reset(credentialEditor.id);
+      prompts.reset(credentialEditor.id);
       setCredentialEditor(undefined);
       setCredentialNotice('Credential saved. It is not displayed after saving.');
       models.retry();
@@ -155,6 +188,13 @@ export function ModelsPage() {
       setCredentialBusy(false);
     }
   };
+
+  const promptState = promptEditor
+    ? prompts.states[promptEditor.id] ?? idleModelInvocation
+    : idleModelInvocation;
+  const promptRunning = promptState.status === 'running';
+  const anyPromptRunning = Object.values(prompts.states)
+    .some((state) => state.status === 'running');
 
   const removeCredential = async () => {
     if (!credentialEditor || !window.aether
@@ -172,6 +212,7 @@ export function ModelsPage() {
         return;
       }
       tests.reset(credentialEditor.id);
+      prompts.reset(credentialEditor.id);
       setCredentialEditor(undefined);
       setCredentialNotice('Credential removed.');
       models.retry();
@@ -184,7 +225,7 @@ export function ModelsPage() {
 
   return <><PageHeader title="Models" description="One workspace for local and cloud model configurations."
     action={<Button icon={Plus} variant="primary" onClick={openCreate}
-      disabled={models.status !== 'ready' || credentialBusy}
+      disabled={models.status !== 'ready' || credentialBusy || anyPromptRunning}
       aria-describedby="model-note">Add model</Button>} />
     {writeError && <p className="model-test-message model-test-error" role="alert">{writeError}</p>}
     {credentialNotice && <p className="model-test-message model-test-success" role="status">
@@ -200,6 +241,8 @@ export function ModelsPage() {
       {models.page.items.map((model) => {
         const testState = tests.states[model.id] ?? idleModelConnectionTest;
         const testing = testState.status === 'testing';
+        const invocationState = prompts.states[model.id] ?? idleModelInvocation;
+        const invoking = invocationState.status === 'running';
         const badge = testState.status === 'success' ? 'Connected'
           : testState.status === 'error' ? 'Failed'
             : testState.status === 'cancelled' ? 'Cancelled'
@@ -222,20 +265,31 @@ export function ModelsPage() {
             </small>
             <div className="model-actions">
               <Button variant="secondary" onClick={() => void tests.test(model.id)}
-                disabled={testing || credentialBusy || credentialEditor !== undefined}>
+                disabled={testing || invoking || anyPromptRunning || credentialBusy
+                  || credentialEditor !== undefined}>
                 {action}
               </Button>
               {testing && <Button variant="ghost" onClick={() => void tests.cancel(model.id)}
                 disabled={testState.cancelling}>Cancel</Button>}
+              <Button icon={MessageSquare} variant="ghost" onClick={() => openPrompt(model)}
+                aria-label={`Run prompt with ${model.name}`}
+                disabled={saving || testing || invoking || anyPromptRunning
+                  || deletingId === model.id || credentialBusy || credentialEditor !== undefined}>
+                {invoking ? 'Prompt running' : 'Prompt'}
+              </Button>
               <Button icon={KeyRound} variant="ghost" onClick={() => openCredential(model)}
-                disabled={saving || testing || deletingId === model.id || credentialBusy
-                  || credentialEditor !== undefined}>Credential</Button>
+                disabled={saving || testing || invoking || anyPromptRunning
+                  || deletingId === model.id || credentialBusy || credentialEditor !== undefined}>
+                Credential
+              </Button>
               <Button icon={Pencil} variant="ghost" onClick={() => openEdit(model)}
-                disabled={saving || testing || deletingId === model.id || credentialBusy
-                  || credentialEditor !== undefined}>Edit</Button>
+                disabled={saving || testing || invoking || anyPromptRunning
+                  || deletingId === model.id || credentialBusy || credentialEditor !== undefined}>
+                Edit
+              </Button>
               <Button icon={Trash2} variant="ghost" onClick={() => void remove(model)}
-                disabled={saving || testing || deletingId === model.id || credentialBusy
-                  || credentialEditor !== undefined}>
+                disabled={saving || testing || invoking || anyPromptRunning
+                  || deletingId === model.id || credentialBusy || credentialEditor !== undefined}>
                 {deletingId === model.id ? 'Deleting' : 'Delete'}
               </Button>
             </div>
@@ -276,6 +330,45 @@ export function ModelsPage() {
         <Button variant="ghost" onClick={() => setCredentialEditor(undefined)}
           disabled={credentialBusy}>Cancel</Button>
       </div>
+    </section>}
+    {promptEditor && <section className="settings-section model-editor"
+      aria-label={`Model prompt for ${promptEditor.name}`}>
+      <h2>Run prompt for {promptEditor.name}</h2>
+      <p className="model-editor-note">Send one bounded prompt to the selected provider. The prompt is
+        not saved and does not start an Agent, use tools or persist a conversation.</p>
+      <div className="model-form-grid">
+        <label className="model-credential-field" htmlFor="model-prompt">Test prompt
+          <textarea id="model-prompt" rows={4} maxLength={MODEL_INVOCATION_LIMITS.promptChars}
+            value={promptEditor.prompt}
+            onChange={(event) => setPromptEditor((current) => current
+              ? { ...current, prompt: event.target.value } : current)} />
+        </label>
+      </div>
+      <div className="model-actions">
+        <Button variant="primary" onClick={() => void runPrompt()}
+          disabled={promptRunning || promptEditor.prompt.trim().length === 0}>
+          {promptRunning ? 'Running prompt' : 'Run prompt'}
+        </Button>
+        {promptRunning && <Button variant="ghost" onClick={() => void prompts.cancel(promptEditor.id)}
+          disabled={promptState.status === 'running' && promptState.cancelling === true}>
+          Cancel
+        </Button>}
+        <Button variant="ghost" onClick={() => setPromptEditor(undefined)}
+          disabled={promptRunning}>Close</Button>
+      </div>
+      {promptState.status === 'success' && <div className="model-response-block">
+        <p className="model-test-message model-test-success" role="status">
+          Responded in {promptState.result.latencyMs} ms.
+          {promptState.result.truncated ? ' The response was truncated to the public limit.' : ''}
+        </p>
+        <pre className="model-response" aria-label="Model response">{promptState.result.text}</pre>
+      </div>}
+      {promptState.status === 'error' && <p className="model-test-message model-test-error" role="alert">
+        {testMessage(promptState.code)}
+      </p>}
+      {promptState.status === 'cancelled' && <p className="model-test-message" role="status">
+        Model invocation cancelled.
+      </p>}
     </section>}
     {editor && <section className="settings-section model-editor" aria-label={editor.mode === 'create' ? 'Add model' : 'Edit model'}>
       <h2>{editor.mode === 'create' ? 'Add a model' : 'Edit model'}</h2>

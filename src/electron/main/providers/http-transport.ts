@@ -25,14 +25,18 @@ export class HttpTransportError extends Error {
   }
 }
 
+export const MAX_HTTP_REQUEST_BYTES = 64 * 1024;
+
 export interface HttpRequest {
   readonly url: URL;
-  readonly method: 'GET';
+  readonly method: 'GET' | 'POST';
   readonly headers: Readonly<Record<string, string>>;
   /** Resolved addresses from endpoint-policy; the first address is pinned. */
   readonly addresses: readonly HostAddress[];
   readonly timeoutMs: number;
   readonly maxResponseBytes: number;
+  /** Main-only bounded JSON body; never supplied by the Renderer. */
+  readonly body?: Buffer;
   readonly signal?: AbortSignal;
 }
 
@@ -71,7 +75,18 @@ export class NodeHttpTransport implements HttpTransport {
         reject(new HttpTransportError('NETWORK'));
         return;
       }
-      if (input.method !== 'GET') {
+      const isPost = input.method === 'POST';
+      if (input.method !== 'GET' && !isPost) {
+        reject(new HttpTransportError('NETWORK'));
+        return;
+      }
+      if (isPost) {
+        if (!Buffer.isBuffer(input.body) || input.body.length < 1
+          || input.body.length > MAX_HTTP_REQUEST_BYTES) {
+          reject(new HttpTransportError('NETWORK'));
+          return;
+        }
+      } else if (input.body !== undefined) {
         reject(new HttpTransportError('NETWORK'));
         return;
       }
@@ -119,6 +134,7 @@ export class NodeHttpTransport implements HttpTransport {
           Host: input.url.host,
           'Accept-Encoding': 'identity',
           Connection: 'close',
+          ...(isPost ? { 'Content-Length': String(input.body?.length ?? 0) } : {}),
         },
         agent: false,
         ...(secure ? { servername: servername(input.url), rejectUnauthorized: true } : {}),
@@ -156,7 +172,7 @@ export class NodeHttpTransport implements HttpTransport {
           request.destroy();
         });
         request.on('error', () => finish(new HttpTransportError('NETWORK')));
-        request.end();
+        request.end(isPost ? input.body : undefined);
       } catch {
         finish(new HttpTransportError('NETWORK'));
         requestRef.current?.destroy();

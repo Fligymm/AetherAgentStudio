@@ -45,7 +45,7 @@ describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
     const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
-    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection']);
+    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection', 'invokeModel', 'cancelModelInvocation']);
     expect(await api.getAppInfo()).toEqual(payload);
     expect(expose).toHaveBeenCalledTimes(1);
     expect(require).toHaveBeenCalledWith('electron');
@@ -290,6 +290,48 @@ describe('sandbox preload bundle', () => {
     for (const input of [undefined, {}, { modelConfigId: 'bad' },
       { modelConfigId: id, baseUrl: 'https://api.example.test/v1' }]) {
       expect(await api.cancelProviderConnection(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends only a saved model id and prompt for one-shot invocation', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const payload = { ok: true, data: {
+      providerType: 'ollama', modelName: 'qwen2.5:3b', text: 'AETHER_OK',
+      truncated: false, latencyMs: 42, completedAt: '2026-11-13T01:00:00.000Z',
+    } };
+    const { api, invoke } = execute(payload);
+    const request = { modelConfigId: id, prompt: 'Reply with AETHER_OK.' };
+    expect(await api.invokeModel(request)).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('model:invoke', request);
+    for (const input of [undefined, {}, { modelConfigId: 'bad', prompt: 'hello' },
+      { modelConfigId: id, prompt: '' }, { modelConfigId: id, prompt: 'hello', maxTokens: 1 },
+      { modelConfigId: id, prompt: 'hello', baseUrl: 'http://127.0.0.1:11434' }]) {
+      expect(await api.invokeModel(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(invoke).toHaveBeenCalledTimes(1);
+    for (const malformed of [{ ok: true, data: { ...payload.data, text: '' } },
+      { ok: true, data: { ...payload.data, raw: 'provider body' } },
+      { ok: true, data: { ...payload.data, latencyMs: -1 } },
+      { ok: false, error: { code: 'INTERNAL_ERROR', message: 'raw provider body' } }]) {
+      expect(await execute(malformed).api.invokeModel(request))
+        .toEqual(failure('INVALID_RESPONSE'));
+    }
+    expect(await execute(new Error('C:\\private\\secret-key'), true)
+      .api.invokeModel(request)).toEqual(failure('IPC_UNAVAILABLE'));
+  });
+
+  it('validates model invocation cancel requests and null results', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const payload = { ok: true, data: null };
+    const { api, invoke } = execute(payload);
+    expect(await api.cancelModelInvocation({ modelConfigId: id })).toEqual(payload);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('model:cancel-invocation', {
+      modelConfigId: id,
+    });
+    for (const input of [undefined, {}, { modelConfigId: 'bad' },
+      { modelConfigId: id, prompt: 'not-allowed' }]) {
+      expect(await api.cancelModelInvocation(input)).toEqual(failure('VALIDATION_ERROR'));
     }
     expect(invoke).toHaveBeenCalledTimes(1);
   });

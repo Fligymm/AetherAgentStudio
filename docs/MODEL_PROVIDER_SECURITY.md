@@ -1,6 +1,6 @@
-# Model Provider 与凭据安全（B2-1 / B2-2 / B2-3 / B2-4 / B2-5a / B2-5b / B2-6 / B2-7）
+# Model Provider 与凭据安全（B2-1..B2-8）
 
-状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-7 真实 `safeStorage` 隔离 Smoke 已通过并已人工验收。B2-7 **不写入真实用户凭据、不发起真实云端或本地模型请求**；测试使用临时工作区 profile、一次性随机测试密钥、真实 Electron `safeStorage`、临时 SQLite 和 fake transport。公开模型只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实用户 profile、真实凭据与真实模型验证仍需单独授权。
+状态：B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-8 一次性模型调用已实现并通过自动验证与本机 Ollama Smoke，**待人工验收**。B2-7 真实 `safeStorage` 隔离 Smoke 已通过并已人工验收；PR #4 已合并到 `main`（`bf7a089`）。B2-8 使用真实本机 `qwen2.5:3b` 做过一次固定提示调用，但**不写真实用户凭据、不调用云端、不持久化提示词或响应**；测试与 Smoke 不读取真实用户 profile。公开模型仍只增加布尔 `credentialBound`，不公开引用、密钥或存储路径；目标变更仍只清除绑定，按用户确认**不自动删除旧密文**。B2 尚未整体完成，真实云端、真实用户凭据、打包应用和完整端到端仍需单独授权。
 
 ## 1. 范围
 
@@ -61,10 +61,19 @@ B2-7 扩展真实 `safeStorage` 隔离验证：
 - 第二个进程重开同一 profile/SQLite，读取密文并解绑，验证公开 `credentialBound=false`、数据库引用/密文条目消失和幂等解绑；
 - 不读取真实用户 profile，不发起网络请求，不写真实用户凭据；测试密钥仅在子进程环境中短暂存在，不进入日志、IPC、数据库或输出。
 
+B2-8 增加一次性非流式模型调用：
+
+- 共享严格契约只允许 `{ modelConfigId, prompt }` 或取消 `{ modelConfigId }`；提示最大 4096 字符，额外字段、空白和控制字符拒绝；
+- Main-only `ModelInvocationService` 读取保存配置、端点准入、按需凭据、固定 120 秒超时和 AbortSignal；协调器限制同一模型最多一个在途调用；
+- `NodeHttpTransport` 增加有界 POST（请求体最大 64 KiB、精确 `Content-Length`、不跟随重定向）；OpenAI-compatible 调用 `/chat/completions`，Ollama 调用 `/api/chat`；
+- 公开结果只含 Provider、模型名、最大 16384 字符文本、`truncated`、耗时和完成时间；不返回原始响应、URL、请求头、引用、密钥或提示词；
+- Provider 响应只接受字符串 `message.content`/`choices[0].message.content`，空、畸形、超长或非 2xx 失败关闭；Ollama 不发送凭据；
+- Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词与响应不持久化，响应按文本节点展示。
+
 不包含：
 
-- 真实模型生成、流式输出、工具调用、重试或对话历史；
-- 真实用户 profile/生产凭据写入、真实云端/本地模型验证（B2-7 只覆盖隔离的真实 OS 加密路径）；
+- 流式输出、工具调用、重试、多轮对话/系统提示词管理或对话历史；
+- 真实用户 profile/生产凭据写入、真实云端验证（B2-7 只覆盖隔离的真实 OS 加密路径；B2-8 只验证本机 Ollama）；
 - 凭据恢复、轮换策略、备份/迁移、OS 凭据库条目隔离；
 - 任意 Shell、文件工具、Agent Runtime 或审批 UI。
 
@@ -124,7 +133,7 @@ B2-7 扩展真实 `safeStorage` 隔离验证：
 - IPC 处理器复用可信 sender 校验、严格请求/响应 Schema 和固定错误映射；协调器未装配时失败关闭为 `DATABASE_ERROR`。
 - Preload 在调用前校验请求，在返回后校验包装结果；非法响应映射为 `INVALID_RESPONSE`，IPC 拒绝映射为 `IPC_UNAVAILABLE`。
 - Models UI 逐模型显示测试/取消按钮、`Testing`/`Connected`/`Failed`/`Cancelled` 状态和固定错误文案；不显示原始异常、响应正文或认证信息。
-- 当前仍不提供凭据输入、真实模型生成或 Runtime；模型配置 CRUD 由 B2-4 单独开放。
+- B2-3 当时仍不提供凭据输入、真实模型生成或 Runtime；模型配置 CRUD 由 B2-4、凭据生命周期由 B2-5a、一次性生成由 B2-8 分别开放。
 
 ### B2-4 模型配置管理 IPC 与 UI
 
@@ -168,6 +177,17 @@ B2-7 扩展真实 `safeStorage` 隔离验证：
 - 边界：不使用真实 `%APPDATA%`/用户 profile，不启动 Renderer/窗口，不发网络请求，不写真实凭据；`npm run test:electron-safe-storage` 是独立命令，不并入 `npm test`。
 - 限制：只验证当前 Windows 用户下的 DPAPI 路径；测试密钥仍在子进程环境中短暂存在；未验证打包应用、真实用户 profile、恢复/轮换、OS 凭据库条目隔离或完整端到端流程。详见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
 
+### B2-8 一次性模型调用
+
+- Renderer 不能提供 URL、认证头、Provider 类型、模型名、输出 token 数或额外字段；Main 通过 `modelConfigId` 读取保存配置，避免任意目标入口。
+- 提示最大 4096 字符，拒绝空/空白和除换行/制表符外的控制字符；提示不写数据库、不写日志、不进入公开错误。
+- 默认超时 120 秒；取消通过 Main 协调器的 `AbortSignal` 传递，取消后不报告成功。同一模型最多一个在途调用，重复请求返回 `CONFLICT`。
+- 有界 POST：请求体最大 64 KiB，精确设置 `Content-Length`；不跟随重定向。响应仍受 256 KiB 上限约束，输出投影最大 16384 字符并带 `truncated`。
+- 端点准入与连接测试一致：Ollama 仅回环，OpenAI-compatible 仅 HTTPS 公网；DNS 解析一次并固定首个地址。
+- Provider 解析只接受有界字符串内容；空、畸形、超长和非 2xx 响应失败关闭。Ollama 不发送凭据，OpenAI-compatible 仅在已有绑定时发送 Bearer 头。
+- 真实 Smoke 只使用临时模型配置和空凭据存储，调用本机 `qwen2.5:3b` 的固定提示；不写 SQLite、不读取真实用户凭据、不调用云端。输出只含布尔匹配、Provider/模型、耗时和字符数。
+- 限制：未验证真实云端、真实用户凭据、打包应用、完整 Electron Renderer → Preload → Main 端到端、流式输出、工具调用或 Agent 运行；输出按 UTF-16 字符截断，不保证字素/Token 边界。详见 [一次性模型调用](MODEL_INVOCATION.md)。
+
 ## 6. 凭据存储
 
 - 引用格式：`credential:<lowercase-uuid>`；语法合法不代表调用者拥有该引用。
@@ -197,38 +217,36 @@ Main 内部 `ProviderFailureCode` 到公开错误码的映射是固定的；原�
 
 ## 8. 自动验证
 
-实际执行（2026-11-12，Windows，Node 24.18.0）：
+实际执行（2026-11-13，Windows，Node 24.18.0）：
 
 ```text
-npx vitest run tests/model-config.test.ts tests/ipc.test.ts tests/preload.test.ts tests/database/configuration-service.test.ts tests/credential-service.test.ts tests/renderer.test.tsx
-# 6 files / 252 tests passed
-
-npm run test:unit
-# 34 files / 826 tests passed
+npx vitest run tests/model-invocation.test.ts tests/model-invocation-service.test.ts tests/http-transport.test.ts tests/provider-adapters.test.ts tests/preload.test.ts tests/renderer.test.tsx
+# 6 files / 139 tests passed
 
 npm test
-# unit: 34 files / 826 tests passed
+# unit: 36 files / 860 tests passed
 # isolation: 150 tests passed
 
 npx tsc -p tsconfig.electron.json --noEmit   # exit 0
 npm run typecheck                            # exit 0
-npx eslint src tests                         # exit 0
+npm run lint                                 # exit 0
 npm run build                                # exit 0
 
-npm run test:electron-safe-storage
-# exit 0; isolated real safeStorage write/reopen/unbind passed
+npm run test:model-invocation:local
+# exit 0; real qwen2.5:3b returned AETHER_OK; responseMatched=true,
+# truncated=false, responseChars=9, latencyMs=2193
 ```
 
-B2-6 新增 1 项 Renderer 状态展示测试，并扩展共享投影、服务、IPC 和持久化断言；完整单元测试从 825 增至 826。B2-5b 此前新增 3 项文件存储测试。B2-7 不增加 Vitest 数量，新增独立 Electron 集成 Smoke，输出 `encryptedAtRest=true`、`reopenedInNewProcess=true`、`unbound=true`、`absentAfterReopen=true`。
+B2-8 新增 34 项测试：契约/协调器 13、服务 9、传输 2、Provider 适配器 5、Preload 2、Renderer 3。完整单元测试从 34 文件 / 826 项增至 36 文件 / 860 项。B2-7 不增加 Vitest 数量，保留独立 Electron 集成 Smoke；B2-8 增加独立真实本机 Ollama Smoke。Node 隔离套件在 B2-8 Main 装配变更后同步补齐 mock import 白名单，稳定工作区下 150/150 通过；该套件会检测运行期间的工作区变化，不能与文档/源码写入并发执行。
 
 `npm run lint` 全量通过：`eslint.config.js` 只将未跟踪的 DSH 浏览器插件目录 `tools/dsh-status-badge/**` 排除出应用范围，不修改该文件或关闭应用规则；`npx eslint src tests` 同样通过。范围理由见 [ESLint 扫描范围](LINT_SCOPE.md)。`git diff --check` 退出 0，仅有既有 LF/CRLF 提示。
 
-B2-2/B2-3 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据或真实模型。B2-3/B2-4/B2-5a/B2-5b/B2-6 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储和 mock 服务，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥。B2-7 启动两个真实 Electron 探针，但只使用临时工作区 profile、一次性随机密钥和临时 SQLite；它验证真实 `safeStorage` 写入、跨进程重开和解绑，不等于真实用户 profile、打包应用或完整端到端流程。`FileCredentialStore` 的 Vitest 测试仍使用测试用可逆变换。
+B2-2/B2-3/B2-8 测试中的真实 socket 只连接 `127.0.0.1` 的临时 mock server；没有外部 DNS、云端请求、真实凭据。B2-3/B2-4/B2-5a/B2-5b/B2-6/B2-8 的 IPC/UI 测试使用 fake tester、签名结果、`MemoryCredentialStore`/测试用文件存储、mock 服务和 fake bridge，不启动 Electron；B2-6 只断言公开布尔状态，不包含引用或密钥；B2-8 的 UI 测试断言只提交模型 id 与提示、固定错误/取消和响应投影。B2-7 启动两个真实 Electron 探针，但只使用临时工作区 profile、一次性随机密钥和临时 SQLite；它验证真实 `safeStorage` 写入、跨进程重开和解绑，不等于真实用户 profile、打包应用或完整端到端流程。B2-8 的真实 Ollama Smoke 直接调用构建后的 Main 服务/适配器/传输，使用临时模型配置和空凭据存储，不写数据库、不读取用户凭据、不调用云端；它不等于完整 Electron 端到端。`FileCredentialStore` 的 Vitest 测试仍使用测试用可逆变换。
 
 ## 9. 已知限制与下一步
 
-1. B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收；B2-7 的真实 `safeStorage` 隔离 Smoke 已通过并已验收。
+1. B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收；B2-6 的公开绑定状态、无引用/密钥返回和 UI 展示均已验收；B2-7 的真实 `safeStorage` 隔离 Smoke 已通过并已验收；B2-8 已实现并通过自动验证与本机 Ollama Smoke，**待人工验收**。
 2. B2-7 只在隔离 profile 中验证真实 OS 加密路径；真实用户 profile/生产凭据写入、恢复/轮换策略、OS 凭据库条目隔离仍需单独授权。`MemoryCredentialStore` 和测试用文件存储只能证明服务编排/文件格式，不应被解释为生产凭据安全。目标字段变化后旧密文不会自动删除，孤儿条目仍需后续显式清理方案。
-3. 真实本地 Ollama/云端兼容服务需在用户明确授权后做人工验证；当前 `/models` 探测可能不适合所有兼容服务，需准备替代探测策略。
-4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查。
-5. B2-7 已人工验收；在真实人工验证前，不得宣称 B2 完成，不得进入 B3/B4。
+3. B2-8 只验证本机 Ollama `qwen2.5:3b` 的固定提示路径；真实云端、真实用户凭据、其他本地模型和打包应用需在用户明确授权后验证。`/models` 探测和 `/chat/completions` 兼容性仍需针对具体服务复核。
+4. 流式输出、工具调用、重试、代理、企业 TLS、IPv6 多地址回退和 DNS 重绑定对抗仍需后续安全审查；B2-8 不实现流式或重试。
+5. B2-8 待人工验收；在人工验收前，不得宣称 B2 完成，不得进入 B3/B4。

@@ -20,6 +20,11 @@ import {
   modelCredentialResultSchema,
   type ProviderConnectionTestResult, type ModelCredentialResult,
 } from './model-provider.js';
+import {
+  modelInvocationRequestSchema, modelInvocationResultSchema,
+  modelInvocationCancelRequestSchema,
+  type ModelInvocationResult,
+} from './model-invocation.js';
 export { appSettingsSchema } from './app-settings.js';
 
 export const APP_GET_INFO = 'app:get-info';
@@ -95,6 +100,14 @@ export const providerConnectionTestIpcRequestSchema = z.tuple([providerConnectio
 export const providerConnectionTestIpcResultSchema = resultSchema(providerConnectionTestResultSchema);
 export const providerConnectionCancelIpcRequestSchema = z.tuple([providerConnectionTestRequestSchema]);
 export const providerConnectionCancelIpcResultSchema = resultSchema(z.null());
+export const MODEL_INVOKE = 'model:invoke';
+export const MODEL_CANCEL_INVOCATION = 'model:cancel-invocation';
+export const modelInvokeIpcRequestSchema = z.tuple([modelInvocationRequestSchema]);
+export const modelInvokeIpcResultSchema = resultSchema(modelInvocationResultSchema);
+export const modelInvocationCancelIpcRequestSchema = z.tuple([
+  modelInvocationCancelRequestSchema,
+]);
+export const modelInvocationCancelIpcResultSchema = resultSchema(z.null());
 
 export interface AetherAPI {
   getAppInfo: () => Promise<Result<AppInfo>>;
@@ -115,4 +128,6 @@ export interface AetherAPI {
   updateSettings: (request: unknown) => Promise<Result<AppSettings>>;
   testProviderConnection: (request: unknown) => Promise<Result<ProviderConnectionTestResult>>;
   cancelProviderConnection: (request: unknown) => Promise<Result<null>>;
+  invokeModel: (request: unknown) => Promise<Result<ModelInvocationResult>>;
+  cancelModelInvocation: (request: unknown) => Promise<Result<null>>;
 }

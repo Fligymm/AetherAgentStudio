@@ -61,6 +61,47 @@ describe('pinned HTTP transport', () => {
     });
   });
 
+  it('sends a bounded POST body to the pinned address with an exact content length', async () => {
+    const chunks: Buffer[] = [];
+    const { url } = await listen((incoming, response) => {
+      incoming.on('data', (chunk: Buffer) => chunks.push(chunk));
+      incoming.on('end', () => {
+        response.writeHead(200, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({
+          method: incoming.method,
+          contentType: incoming.headers['content-type'],
+          contentLength: incoming.headers['content-length'],
+        }));
+      });
+    });
+    const body = Buffer.from(JSON.stringify({ prompt: 'AETHER_OK' }), 'utf8');
+    const response = await new NodeHttpTransport().request(request(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    }));
+    expect(JSON.parse(response.body.toString('utf8'))).toEqual({
+      method: 'POST',
+      contentType: 'application/json',
+      contentLength: String(body.length),
+    });
+    expect(Buffer.concat(chunks).toString('utf8')).toBe(body.toString('utf8'));
+  });
+
+  it('rejects POST bodies that are missing, oversized or attached to GET', async () => {
+    const transport = new NodeHttpTransport();
+    for (const input of [
+      request('http://127.0.0.1:1', { method: 'POST' }),
+      request('http://127.0.0.1:1', { method: 'POST', body: Buffer.alloc(0) }),
+      request('http://127.0.0.1:1', { method: 'POST', body: Buffer.alloc(64 * 1024 + 1) }),
+      request('http://127.0.0.1:1', { body: Buffer.from('not-allowed') }),
+    ]) {
+      await expect(transport.request(input)).rejects.toMatchObject({
+        name: 'HttpTransportError', code: 'NETWORK',
+      });
+    }
+  });
+
   it('returns a redirect without following it', async () => {
     let requests = 0;
     const { url } = await listen((incoming, response) => {

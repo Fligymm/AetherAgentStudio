@@ -1,14 +1,25 @@
+import { Buffer } from 'node:buffer';
 import { z } from 'zod';
+import { MODEL_INVOCATION_LIMITS } from '../../../shared/model-invocation.js';
 import {
   HttpTransportError, type HttpTransport, type HttpResponse,
 } from './http-transport.js';
 import {
   MAX_PROVIDER_RESPONSE_BYTES, ProviderFailure,
-  type ModelProvider, type ProviderMap, type ProviderTestRequest,
+  type ModelProvider, type ProviderInvocationRequest, type ProviderInvocationResult,
+  type ProviderMap, type ProviderTestRequest,
 } from './provider.js';
 
 const openAiModelsSchema = z.object({ data: z.array(z.unknown()) });
 const ollamaTagsSchema = z.object({ models: z.array(z.unknown()) });
+const openAiChatSchema = z.object({
+  choices: z.array(z.object({
+    message: z.object({ content: z.string() }),
+  })).min(1),
+});
+const ollamaChatSchema = z.object({
+  message: z.object({ content: z.string() }),
+});
 
 function endpointUrl(baseUrl: URL, relativePath: string): URL {
   const value = baseUrl.href;
@@ -47,6 +58,40 @@ async function get(
     if (error instanceof ProviderFailure) throw error;
     return mapTransportFailure(error);
   }
+}
+
+async function postJson(
+  transport: HttpTransport,
+  request: ProviderInvocationRequest,
+  url: URL,
+  headers: Readonly<Record<string, string>>,
+  body: unknown,
+): Promise<HttpResponse> {
+  const serialized = Buffer.from(JSON.stringify(body), 'utf8');
+  try {
+    return await transport.request({
+      url,
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: serialized,
+      addresses: request.endpoint.addresses,
+      timeoutMs: request.timeoutMs,
+      maxResponseBytes: MAX_PROVIDER_RESPONSE_BYTES,
+      ...(request.signal ? { signal: request.signal } : {}),
+    });
+  } catch (error) {
+    if (error instanceof ProviderFailure) throw error;
+    return mapTransportFailure(error);
+  }
+}
+
+function boundedResult(text: string): ProviderInvocationResult {
+  if (text.trim().length === 0) throw new ProviderFailure('RESPONSE_INVALID');
+  const truncated = text.length > MODEL_INVOCATION_LIMITS.responseChars;
+  return {
+    text: truncated ? text.slice(0, MODEL_INVOCATION_LIMITS.responseChars) : text,
+    truncated,
+  };
 }
 
 function requireSuccess(response: HttpResponse): void {
@@ -89,6 +134,24 @@ export class OpenAiCompatibleProvider implements ModelProvider {
     const parsed = openAiModelsSchema.safeParse(parseJson(response));
     if (!parsed.success) throw new ProviderFailure('RESPONSE_INVALID');
   }
+
+  async invoke(request: ProviderInvocationRequest): Promise<ProviderInvocationResult> {
+    const url = endpointUrl(request.endpoint.url, 'chat/completions');
+    const response = await postJson(this.transport, request, url, {
+      Accept: 'application/json',
+      'User-Agent': 'AetherAgentStudio/0.1',
+      ...(request.credential ? { Authorization: `Bearer ${request.credential}` } : {}),
+    }, {
+      model: request.modelName,
+      messages: [{ role: 'user', content: request.prompt }],
+      max_tokens: MODEL_INVOCATION_LIMITS.maxOutputTokens,
+      stream: false,
+    });
+    requireSuccess(response);
+    const parsed = openAiChatSchema.safeParse(parseJson(response));
+    if (!parsed.success) throw new ProviderFailure('RESPONSE_INVALID');
+    return boundedResult(parsed.data.choices[0]?.message.content ?? '');
+  }
 }
 
 /** Ollama `/api/tags` probe. No generation request is sent. */
@@ -106,6 +169,23 @@ export class OllamaProvider implements ModelProvider {
     requireSuccess(response);
     const parsed = ollamaTagsSchema.safeParse(parseJson(response));
     if (!parsed.success) throw new ProviderFailure('RESPONSE_INVALID');
+  }
+
+  async invoke(request: ProviderInvocationRequest): Promise<ProviderInvocationResult> {
+    const url = endpointUrl(request.endpoint.url, 'api/chat');
+    const response = await postJson(this.transport, request, url, {
+      Accept: 'application/json',
+      'User-Agent': 'AetherAgentStudio/0.1',
+    }, {
+      model: request.modelName,
+      messages: [{ role: 'user', content: request.prompt }],
+      stream: false,
+      options: { num_predict: MODEL_INVOCATION_LIMITS.maxOutputTokens },
+    });
+    requireSuccess(response);
+    const parsed = ollamaChatSchema.safeParse(parseJson(response));
+    if (!parsed.success) throw new ProviderFailure('RESPONSE_INVALID');
+    return boundedResult(parsed.data.message.content);
   }
 }
 

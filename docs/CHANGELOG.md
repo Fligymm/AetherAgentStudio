@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 2026-11-13 / B2-8 一次性模型调用（待人工验收）
+
+- 新增严格 `model:invoke`/`model:cancel-invocation` 契约：Renderer 只能提交已保存 `modelConfigId` 与最大 4096 字符提示，不能提交 URL、认证头、模型名或额外字段。
+- Main-only `ModelInvocationService` 与协调器：同一模型最多一个在途调用，支持 120 秒超时、取消、固定错误映射、端点准入和按需凭据读取；不返回原始 Provider 数据、URL、引用或密钥。
+- `NodeHttpTransport` 扩展有界 `POST`（请求体最大 64 KiB、精确 `Content-Length`、不跟随重定向）；OpenAI-compatible 调用 `/chat/completions`，Ollama 调用 `/api/chat`，响应上限 256 KiB。
+- 公开结果只含 `providerType`、`modelName`、最大 16384 字符文本、`truncated`、`latencyMs` 和完成时间。
+- Models UI 增加 Prompt 面板、Run/Cancel/Close、固定错误和截断提示；提示词/响应不持久化，响应按文本渲染。
+- 新增 34 项定向测试（6 文件 / 139 项）；完整 Vitest 36 文件 / 860 项、两套类型检查、`npm run lint`、`npm run build` 通过。新增 `npm run test:model-invocation:local`，真实 `qwen2.5:3b` 返回 `AETHER_OK`，退出 0。
+- B2-7 的 PR #4 已合并到 `main`（`bf7a089`）；B2-8 待人工验收，B2 仍未整体完成，未进入 B3/B4。详见 [一次性模型调用](MODEL_INVOCATION.md)。
+
 ### 2026-11-13 / B2-7 真实 safeStorage 隔离 Smoke（已人工验收）
 
 - 新增 `scripts/electron-safe-storage-smoke.mjs` 和探针脚本：使用临时工作区 profile、一次性随机引用/测试密钥，启动两个真实 Electron 进程。

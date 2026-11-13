@@ -378,6 +378,8 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
   deleteModel?: ReturnType<typeof vi.fn>;
   saveModelCredential?: ReturnType<typeof vi.fn>;
   deleteModelCredential?: ReturnType<typeof vi.fn>;
+  invokeModel?: ReturnType<typeof vi.fn>;
+  cancelModelInvocation?: ReturnType<typeof vi.fn>;
 } = {}) {
   const settings = {
     navigationDensity: 'comfortable' as const, reduceMotion: false, appearance: 'dark' as const,
@@ -401,6 +403,13 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
     ?? vi.fn().mockResolvedValue({ ok: true, data: {
       model: { ...modelFixture, version: 3, credentialBound: false }, credentialBound: false,
     } });
+  const invokeModel = overrides.invokeModel
+    ?? vi.fn().mockResolvedValue({ ok: true, data: {
+      providerType: 'openai-compatible', modelName: 'test-model', text: 'AETHER_OK',
+      truncated: false, latencyMs: 12, completedAt: '2026-11-13T01:00:00.000Z',
+    } });
+  const cancelModelInvocation = overrides.cancelModelInvocation
+    ?? vi.fn().mockResolvedValue({ ok: true, data: null });
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo: vi.fn().mockResolvedValue({ ok: true, data: { name: 'Aether', version: '0.1.0' } }),
     listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [] } }),
@@ -411,11 +420,11 @@ function modelBridge(testProviderConnection: ReturnType<typeof vi.fn>, overrides
     initializeSettings: vi.fn().mockResolvedValue({ ok: true, data: settings }),
     updateSettings: vi.fn(),
     testProviderConnection, cancelProviderConnection, createModel, updateModel, deleteModel,
-    saveModelCredential, deleteModelCredential,
+    saveModelCredential, deleteModelCredential, invokeModel, cancelModelInvocation,
   } });
   return {
     listModels, createModel, updateModel, deleteModel,
-    saveModelCredential, deleteModelCredential,
+    saveModelCredential, deleteModelCredential, invokeModel, cancelModelInvocation,
   };
 }
 
@@ -591,6 +600,79 @@ describe('model connection test UI', () => {
       id: modelFixture.id, expectedVersion: 1,
     });
     expect(await screen.findByText('Credential removed.')).toBeVisible();
+  });
+
+  it('runs one saved-model prompt and renders only the bounded response', async () => {
+    const invokeModel = vi.fn().mockResolvedValue({ ok: true, data: {
+      providerType: 'openai-compatible', modelName: 'test-model', text: 'AETHER_OK',
+      truncated: false, latencyMs: 12, completedAt: '2026-11-13T01:00:00.000Z',
+    } });
+    modelBridge(vi.fn(), { invokeModel });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', {
+      name: 'Run prompt with Connection Candidate',
+    }));
+    const panel = await screen.findByRole('region', {
+      name: 'Model prompt for Connection Candidate',
+    });
+    const prompt = within(panel).getByLabelText('Test prompt');
+    expect(prompt).toHaveAttribute('maxlength', '4096');
+    await user.type(prompt, 'Reply with AETHER_OK.');
+    await user.click(within(panel).getByRole('button', { name: 'Run prompt' }));
+    expect(await screen.findByLabelText('Model response')).toHaveTextContent('AETHER_OK');
+    expect(invokeModel).toHaveBeenCalledExactlyOnceWith({
+      modelConfigId: modelFixture.id, prompt: 'Reply with AETHER_OK.',
+    });
+    expect(screen.getByText(/Responded in 12 ms/)).toBeVisible();
+  });
+
+  it('shows a fixed invocation error and keeps the prompt for correction', async () => {
+    const invokeModel = vi.fn().mockResolvedValue(failure('PROVIDER_RESPONSE_INVALID'));
+    modelBridge(vi.fn(), { invokeModel });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', {
+      name: 'Run prompt with Connection Candidate',
+    }));
+    const panel = await screen.findByRole('region', {
+      name: 'Model prompt for Connection Candidate',
+    });
+    await user.type(within(panel).getByLabelText('Test prompt'), 'Keep this prompt');
+    await user.click(within(panel).getByRole('button', { name: 'Run prompt' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The model provider returned an invalid response.',
+    );
+    expect(within(panel).getByLabelText('Test prompt')).toHaveValue('Keep this prompt');
+    expect(screen.queryByLabelText('Model response')).not.toBeInTheDocument();
+  });
+
+  it('cancels a running invocation through the saved model id', async () => {
+    let settle: ((value: unknown) => void) | undefined;
+    const invokeModel = vi.fn(() => new Promise((resolve) => { settle = resolve; }));
+    const cancelModelInvocation = vi.fn().mockResolvedValue({ ok: true, data: null });
+    modelBridge(vi.fn(), { invokeModel, cancelModelInvocation });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Models'));
+    await user.click(await screen.findByRole('button', {
+      name: 'Run prompt with Connection Candidate',
+    }));
+    const panel = await screen.findByRole('region', {
+      name: 'Model prompt for Connection Candidate',
+    });
+    await user.type(within(panel).getByLabelText('Test prompt'), 'Wait for cancellation');
+    await user.click(within(panel).getByRole('button', { name: 'Run prompt' }));
+    const cancel = await within(panel).findByRole('button', { name: 'Cancel' });
+    expect(screen.getByRole('button', { name: 'Add model' })).toBeDisabled();
+    await user.click(cancel);
+    expect(cancelModelInvocation).toHaveBeenCalledExactlyOnceWith({
+      modelConfigId: modelFixture.id,
+    });
+    settle?.({ ok: false, error: failure('PROVIDER_CANCELLED').error });
+    expect(await screen.findByText('Model invocation cancelled.')).toBeVisible();
   });
 
   it('shows a fixed credential error and keeps the form for correction', async () => {
