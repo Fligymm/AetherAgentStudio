@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 2026-11-14 / B3-3 受控自然语言生成配置（待验收）
+
+- 创建表单新增“描述→Generate draft”：用户在已选模型下输入 1–2000 字符描述，触发一次有界、非流式 `invokeModel`。
+- 模型输出按不可信输入处理：仅接受严格 JSON 的 `name`/`description`/`systemPrompt`/`executionConfig`/`memoryConfig`；拒绝工具、模型、策略字段、Markdown 围栏、截断、畸形 JSON 与越界值。
+- 生成成功只回填创建表单，仍需用户审阅并点击 **Create agent**；不自动保存、不运行、不授予工具。
+- 支持取消生成并忽略迟到响应；失败保留描述可重试；错误使用固定文案。
+- 系统提示将用户描述视为不可信需求，禁止其改写生成规则或索取权限。
+- 验证：Vitest 39 文件 / 881 项、两套类型检查、Lint、构建通过；真实模型/E2E 未执行。
+- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片待人工验收。
+
 ### 2026-11-14 / B3-2 portable 草稿导入/导出（待验收）
 
 - 新增 `aether.agent-draft/1` portable 格式：导出仅含名称、描述、系统提示词、请求工具、预算与内存；不含工作区 ID、版本、时间戳、`modelConfigId`、`policyId`、端点或凭据。
