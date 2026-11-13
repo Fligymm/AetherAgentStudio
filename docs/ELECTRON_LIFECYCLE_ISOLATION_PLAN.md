@@ -741,3 +741,32 @@ builds, Electron/database Smoke, OS process queries/control, real fixtures,
 cleanup and durability experiments were not run. No dependency, database,
 IPC or Runtime architecture changed. `C1 = FAIL`, B3 closed and all
 real-lifecycle/cleanup gates remain unchanged.
+
+## 25. Observation manifest buildConfiguration compatibility, 2026-11-13
+
+The Observation Manifest composition layer now accepts the build manifest shape
+that `manifestFor()` emits for isolated builds. This is a compatibility fix,
+not a new authority boundary:
+
+- `infrastructure-only` requires `mode: infrastructure-only` and no
+  `buildConfiguration`;
+- `isolated-build` requires `mode: isolated-build` and a plain,
+  canonical-encodable `buildConfiguration`;
+- unknown payload keys, mixed modes and configuration/accessor shapes are
+  refused;
+- `buildConfiguration` remains covered by the build manifest's unkeyed
+  SHA-256 payload digest and is not copied into the observation manifest;
+- validation of the bounded configuration occurs before the full payload
+  digest, while mode/schema/runId reads occur after the canonical digest pass
+  so accessors are not invoked;
+- the observation manifest schema/version and all false authorization fields
+  are unchanged.
+
+The create -> verify path is tested for both build manifest shapes. This is
+still preparation evidence only: no production caller is wired, no real
+Electron lifecycle was run, and the results do not change `C1 = FAIL` or B3.
+
+Review reference and the current invariants are in
+[Electron Observation Manifest 与 Evidence Binding 审查参考](ELECTRON_OBSERVATION_MANIFEST.md).
+Initial PR #9 CI passed; the follow-up review fix must be rechecked by CI
+before merge.
