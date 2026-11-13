@@ -1,4 +1,4 @@
-import { ArrowRight, Bot, ChevronRight, Download, Plus, Upload } from 'lucide-react';
+import { ArrowRight, Bot, ChevronRight, Download, Plus, Sparkles, Upload } from 'lucide-react';
 import type { Navigate } from '../../app/routes';
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui';
 import { useAgents } from './useAgents';
@@ -9,6 +9,9 @@ import {
   AGENT_LIMITS, DEFAULT_AGENT_POLICY_ID, agentDraftSchema, type AgentDefinition,
 } from '../../../shared/agent-definition';
 import { parsePortableAgentDraftJson } from '../../../shared/agent-portable';
+import {
+  AGENT_GENERATION_LIMITS, buildAgentGenerationPrompt, parseGeneratedAgentDraft,
+} from '../../../shared/agent-generation';
 import {
   AGENT_TEMPLATES, DEFAULT_EXECUTION_CONFIG, findAgentTemplate,
 } from './agent-templates';
@@ -50,6 +53,11 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const [createError, setCreateError] = useState<string | undefined>();
   const [importNotice, setImportNotice] = useState<{ kind: 'success' | 'error'; text: string }>();
   const importInput = useRef<HTMLInputElement>(null);
+  const [generationText, setGenerationText] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [generationNotice, setGenerationNotice] = useState<string>();
+  const [generationError, setGenerationError] = useState<string>();
+  const generationSeq = useRef(0);
   const agents = useAgents({ limit: 20, ...(query ? { query } : {}), ...(afterId ? { afterId } : {}) });
   const history = useAgentHistory(historyId, historyAfterVersion);
   const models = useModels({ limit: 100 });
@@ -59,6 +67,8 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
 
   const applyTemplate = (id: string) => {
     setTemplateId(id);
+    setGenerationNotice(undefined);
+    setGenerationError(undefined);
     const template = findAgentTemplate(id);
     setDraft((current) => template ? {
       ...current,
@@ -80,9 +90,17 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   };
 
   const toggleCreate = () => {
+    if (generating) {
+      generationSeq.current += 1;
+      if (draft.modelConfigId)
+        void window.aether?.cancelModelInvocation({ modelConfigId: draft.modelConfigId });
+      setGenerating(false);
+    }
     setCreating((current) => !current);
     setCreateError(undefined);
     setImportNotice(undefined);
+    setGenerationNotice(undefined);
+    setGenerationError(undefined);
   };
 
   const importDraft = async (file: File | undefined) => {
@@ -105,6 +123,8 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       setImportNotice({ kind: 'error', text: 'The draft is not a valid agent draft.' });
       return;
     }
+    setGenerationNotice(undefined);
+    setGenerationError(undefined);
     setDraft({
       name: parsed.data.name,
       description: parsed.data.description,
@@ -122,6 +142,69 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       kind: 'success',
       text: 'Imported draft. Choose a model and save to create a new agent.',
     });
+  };
+
+  const cancelGeneration = () => {
+    generationSeq.current += 1;
+    if (draft.modelConfigId)
+      void window.aether?.cancelModelInvocation({ modelConfigId: draft.modelConfigId });
+    setGenerating(false);
+    setGenerationNotice('Generation cancelled. Edit the description and retry when ready.');
+    setGenerationError(undefined);
+  };
+
+  const generate = async () => {
+    if (!window.aether) return;
+    const prompt = buildAgentGenerationPrompt(generationText);
+    if (!prompt) {
+      setGenerationError('Describe the agent in 1–2000 characters.');
+      return;
+    }
+    if (!draft.modelConfigId) {
+      setGenerationError('Choose a model before generating a draft.');
+      return;
+    }
+    const seq = generationSeq.current + 1;
+    generationSeq.current = seq;
+    setGenerating(true);
+    setGenerationError(undefined);
+    setGenerationNotice(undefined);
+    try {
+      const result = await window.aether.invokeModel({
+        modelConfigId: draft.modelConfigId, prompt,
+      });
+      if (seq !== generationSeq.current) return;
+      if (!result.ok) {
+        setGenerationError('Draft generation failed.');
+        return;
+      }
+      if (result.data.truncated) {
+        setGenerationError('The model response was truncated. Try a shorter description.');
+        return;
+      }
+      const parsed = parseGeneratedAgentDraft(result.data.text);
+      if (!parsed.ok) {
+        setGenerationError('The model did not return a valid agent draft.');
+        return;
+      }
+      setDraft((current) => ({
+        ...current,
+        name: parsed.data.name,
+        description: parsed.data.description,
+        systemPrompt: parsed.data.systemPrompt,
+        toolIds: [],
+        maxIterations: parsed.data.executionConfig.maxIterations,
+        timeoutSeconds: parsed.data.executionConfig.timeoutMs / 1000,
+        maxToolCalls: parsed.data.executionConfig.maxToolCalls,
+        memoryMode: parsed.data.memoryConfig.mode,
+      }));
+      setTemplateId('');
+      setGenerationNotice('Generated draft applied. Review the fields and save to create it.');
+    } catch {
+      if (seq === generationSeq.current) setGenerationError('Draft generation failed.');
+    } finally {
+      if (seq === generationSeq.current) setGenerating(false);
+    }
   };
 
   const create = async () => {
@@ -156,6 +239,8 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       setTemplateId('');
       setDraft(blankDraft());
       setImportNotice(undefined);
+      setGenerationNotice(undefined);
+      setGenerationError(undefined);
       agents.retry();
     } catch {
       setCreateError('Agent could not be created.');
@@ -183,7 +268,8 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
     action={<div className="agent-actions">
       <Button icon={Plus} variant="primary" onClick={toggleCreate}
         aria-expanded={creating} aria-describedby="agent-note">New agent</Button>
-      <Button icon={Upload} variant="secondary" onClick={() => importInput.current?.click()}>
+      <Button icon={Upload} variant="secondary" onClick={() => importInput.current?.click()}
+        disabled={generating}>
         Import draft
       </Button>
     </div>} />
@@ -202,9 +288,30 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       <h2>Create an agent</h2>
       <p className="model-editor-note">Templates fill the form. Creating an agent stores configuration
         only; it does not start a runtime, attach tools or approve any operation.</p>
+      <div className="agent-generation">
+        <label htmlFor="agent-generation-text">Describe the agent for generation
+          <textarea id="agent-generation-text" rows={3}
+            maxLength={AGENT_GENERATION_LIMITS.descriptionChars}
+            value={generationText} disabled={saving || generating}
+            placeholder="e.g. Review pull requests for security risks and summarize findings."
+            onChange={(event) => setGenerationText(event.target.value)} />
+        </label>
+        <div className="model-actions">
+          <Button icon={Sparkles} variant="secondary" onClick={() => void generate()}
+            disabled={saving || generating || generationText.trim().length === 0
+              || draft.modelConfigId.length === 0}>
+            Generate draft
+          </Button>
+          {generating && <Button variant="ghost" onClick={cancelGeneration}>Cancel generation</Button>}
+        </div>
+        <p className="model-editor-note">One bounded model call. Output is untrusted JSON: it fills the
+          form only, never saves, runs or grants tools. Choose a model first.</p>
+        {generationNotice && <p role="status" className="availability-note">{generationNotice}</p>}
+        {generationError && <p role="alert" className="model-test-error">{generationError}</p>}
+      </div>
       <div className="agent-form-grid">
         <label htmlFor="agent-template">Template
-          <select id="agent-template" value={templateId} disabled={saving}
+          <select id="agent-template" value={templateId} disabled={saving || generating}
             onChange={(event) => applyTemplate(event.target.value)}>
             <option value="">Start from scratch</option>
             {AGENT_TEMPLATES.map((template) =>
@@ -212,7 +319,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
           </select>
         </label>
         <label htmlFor="create-agent-model">Model
-          <select id="create-agent-model" value={draft.modelConfigId} disabled={saving}
+          <select id="create-agent-model" value={draft.modelConfigId} disabled={saving || generating}
             onChange={(event) => setDraft((current) => ({ ...current, modelConfigId: event.target.value }))}>
             <option value="">Choose a model</option>
             {modelItems.map((model) =>
