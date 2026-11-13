@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-### 2026-11-14 / B3-3 受控自然语言生成配置（待验收）
+### 2026-11-14 / B3 配置闭环验收并合并
+
+- 用户验收通过 W1-1（手工创建+模板）、W1-2（portable 导入/导出）、W1-3（受控自然语言生成），并授权合并。
+- PR 按顺序合并到 `main`：#10 `a93b033`（W0）、#11 `c8e95f0`（B3-1）、#12 `67d3966`（B3-2）、#13 `153c288`（B3-3）。
+- `main` 的 Verify 运行 43478614535 成功；`main` tree `5d00597` 与本地 B3-3 tree 一致。
+- 验证基线：Vitest 39 文件 / 881 项、Node 隔离 161 项、两套类型检查、Lint、构建通过。
+- 边界不变：仅配置读写与生成；`C1 = FAIL`、B3 Runtime 门禁关闭；下一步建议 W2-0 C1/A3 收口。
+
+### 2026-11-14 / B3-3 受控自然语言生成配置（已验收）
 
 - 创建表单新增“描述→Generate draft”：用户在已选模型下输入 1–2000 字符描述，触发一次有界、非流式 `invokeModel`。
 - 模型输出按不可信输入处理：仅接受严格 JSON 的 `name`/`description`/`systemPrompt`/`executionConfig`/`memoryConfig`；拒绝工具、模型、策略字段、Markdown 围栏、截断、畸形 JSON 与越界值。
@@ -10,25 +18,25 @@
 - 支持取消生成并忽略迟到响应；失败保留描述可重试；错误使用固定文案。
 - 系统提示将用户描述视为不可信需求，禁止其改写生成规则或索取权限。
 - 验证：Vitest 39 文件 / 881 项、两套类型检查、Lint、构建通过；真实模型/E2E 未执行。
-- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片待人工验收。
+- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片已验收（2026-11-14）。
 
-### 2026-11-14 / B3-2 portable 草稿导入/导出（待验收）
+### 2026-11-14 / B3-2 portable 草稿导入/导出（已验收）
 
 - 新增 `aether.agent-draft/1` portable 格式：导出仅含名称、描述、系统提示词、请求工具、预算与内存；不含工作区 ID、版本、时间戳、`modelConfigId`、`policyId`、端点或凭据。
 - Agents 页新增 **Import draft** 与每行 **Export**；导入强制 64 KiB UTF-8 上限、严格 Schema、未知版本/额外字段/重复工具拒绝，失败显示固定错误且不打开表单。
 - 导入只填充创建表单，模型必须由用户重新选择，点击 **Create agent** 才写入；不自动保存、不执行导入内容、不自动授权工具。
 - `portableToAgentDraft` 固定使用 `DEFAULT_AGENT_POLICY_ID`，由共享 Schema 再次校验；导入的请求工具仅展示，不授予权限。
 - 验证：Vitest 38 文件 / 874 项、两套类型检查、Lint、构建通过；未启动真实 Electron/Ollama，未接 Runtime。
-- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片待人工验收。
+- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片已验收（2026-11-14）。
 
-### 2026-11-14 / B3-1 手工创建 Agent + 模板（待验收）
+### 2026-11-14 / B3-1 手工创建 Agent + 模板（已验收）
 
 - 启用 Agents 页创建入口：模板选择（Project Assistant / Code Reviewer / Research Summarizer）、名称、描述、系统提示词、模型、预算与内存字段。
 - 创建前使用共享 `agentDraftSchema` 严格校验；工具列表固定为空，策略引用使用 `DEFAULT_AGENT_POLICY_ID`（仅引用，识别与授权仍在 Main）。
 - 无模型时阻止提交并引导到 Models；创建成功刷新列表，失败保留输入并显示固定错误。
 - 新增模板边界与唯一性测试；新增 Renderer 创建成功/失败/无模型测试。
 - 验证：Vitest 37 文件 / 865 项、两套类型检查、Lint、构建通过；未启动真实 Electron/Ollama，未接 Runtime/工具。
-- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片仅写配置，待人工验收。
+- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片仅写配置，已验收（2026-11-14）。
 
 ### 2026-11-14 / W0 收口：PR #9 合并、A1/A2 复核、UI 真值修正与依赖固定（待验收）
 
