@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-14 / B3-1 手工创建 Agent + 模板（待验收）
+
+- 启用 Agents 页创建入口：模板选择（Project Assistant / Code Reviewer / Research Summarizer）、名称、描述、系统提示词、模型、预算与内存字段。
+- 创建前使用共享 `agentDraftSchema` 严格校验；工具列表固定为空，策略引用使用 `DEFAULT_AGENT_POLICY_ID`（仅引用，识别与授权仍在 Main）。
+- 无模型时阻止提交并引导到 Models；创建成功刷新列表，失败保留输入并显示固定错误。
+- 新增模板边界与唯一性测试；新增 Renderer 创建成功/失败/无模型测试。
+- 验证：Vitest 37 文件 / 865 项、两套类型检查、Lint、构建通过；未启动真实 Electron/Ollama，未接 Runtime/工具。
+- 不改变 `C1 = FAIL`、B3 Runtime 门禁；本切片仅写配置，待人工验收。
+
 ### 2026-11-14 / W0 收口：PR #9 合并、A1/A2 复核、UI 真值修正与依赖固定（待验收）
 
 - **W0-1**：PR #9 合并到 `main`（合并提交 `0dda8ed`）；本地 `main` 快进同步，分支 `codex/w0-closure` 基于新基线重建；未删除远程分支；`main` 的 `Verify` 运行 `43466381063` 成功。

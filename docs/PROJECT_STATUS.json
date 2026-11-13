@@ -1,7 +1,7 @@
 {
   "updated": "2026-11-14",
   "phase": "B2 accepted",
-  "phaseState": "B2 按已定义范围完成；W0 已收口（PR #9 合并、A1/A2 复核确认、UI/文档真值修正、依赖固定、流式记为例外）；产品 Phase 3 流式未实现、Phase 4–8 尚未验收；C1 FAIL、B3 关闭，等待 B3 授权",
-  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；用户已批准合并 PR #6 并确认 B2-8/B2 收口验收通过。2026-11-14：PR #9 已合并为 main 的 0dda8ed，main Verify 运行 43466381063 成功。W0-1 合并与基线重建完成；W0-2 A1 定向 39 项通过、A2 的 128 条记录摘要一致且 127 条已跟踪（仅 PAGE_SECURITY.diff 例外），用户确认接受内部复核（非独立审计）；W0-3 UI/文档真值修正完成，Vitest 861 项、隔离 161 项、构建通过；W0-4 依赖固定为 lockfile 精确版本（Electron 44.9.0、React 19.3.1、TypeScript 6.0.3、Vite 8.3.4 等），npm ci --dry-run --offline 退出 0；W0-5 流式输出记为后续版本例外。安装器/asar/签名产物、真实云端与真实用户凭据仍属后续独立范围；C1 FAIL、B3 关闭。",
-  "next": "W0 已完成，等待用户授权 B3/Phase 4（建议先 W1-1 手工创建 Agent，再 W1-2 导入导出、W1-3 自然语言生成）。B4/Runtime 与生产工具仍受 C1 FAIL 与 B3 完成门禁；未获明确授权不进入 B4，也不推送/合并 W0 分支或发布。详见 docs/任务推进书.md。"
+  "phaseState": "B2 按已定义范围完成；W0 已收口；B3 已获用户授权，W1-1 手工创建 Agent + 模板已实现、待人工验收；Phase 4 自然语言生成/导入导出未实现；Phase 5–8 未开始；C1 FAIL、B3 Runtime 门禁关闭",
+  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录 + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者。2026-11-14：PR #9 合并为 0dda8ed；W0 完成（A1/A2 内部复核确认、UI/文档真值修正、24 个依赖固定精确版本、Phase 3 流式记为后续例外）。用户授权 B3 并按 W1-1→W1-2→W1-3 推进。W1-1 已实现：Agents 创建入口、3 个只读模板、模型前置校验、失败保留输入、创建成功刷新；工具列表固定为空，策略引用由 shared 常量提供且识别仍在 Main。Vitest 37 文件/865 项、两套类型检查、Lint、构建通过。安装器/asar/签名、真实云端/用户凭据仍属后续独立范围；C1 FAIL、B3 Runtime 门禁关闭。",
+  "next": "W1-1 待用户人工验收；随后 W1-2 导入/导出草稿、W1-3 自然语言生成配置（模型输出不可信，必须预览与确认）。W0 分支 PR #10 待合并；B4/Runtime 与生产工具仍受 C1 FAIL 与 B3 完成门禁，未获明确授权不进入 B4。详见 docs/任务推进书.md。"
 }
