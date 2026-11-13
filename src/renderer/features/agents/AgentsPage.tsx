@@ -1,22 +1,25 @@
-import { ArrowRight, Bot, ChevronRight, Plus } from 'lucide-react';
+import { ArrowRight, Bot, ChevronRight, Download, Plus, Upload } from 'lucide-react';
 import type { Navigate } from '../../app/routes';
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge } from '../../components/ui';
 import { useAgents } from './useAgents';
 import { useAgentHistory } from './useAgentHistory';
 import { useModels } from '../models/useModels';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AGENT_LIMITS, DEFAULT_AGENT_POLICY_ID, agentDraftSchema, type AgentDefinition,
 } from '../../../shared/agent-definition';
+import { parsePortableAgentDraftJson } from '../../../shared/agent-portable';
 import {
   AGENT_TEMPLATES, DEFAULT_EXECUTION_CONFIG, findAgentTemplate,
 } from './agent-templates';
+import { downloadAgentDraft } from './agent-transfer';
 
 type CreateDraft = {
   name: string;
   description: string;
   systemPrompt: string;
   modelConfigId: string;
+  toolIds: string[];
   maxIterations: number;
   timeoutSeconds: number;
   maxToolCalls: number;
@@ -25,7 +28,7 @@ type CreateDraft = {
 
 function blankDraft(): CreateDraft {
   return {
-    name: '', description: '', systemPrompt: '', modelConfigId: '',
+    name: '', description: '', systemPrompt: '', modelConfigId: '', toolIds: [],
     maxIterations: DEFAULT_EXECUTION_CONFIG.maxIterations,
     timeoutSeconds: DEFAULT_EXECUTION_CONFIG.timeoutMs / 1000,
     maxToolCalls: DEFAULT_EXECUTION_CONFIG.maxToolCalls,
@@ -45,6 +48,8 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const [templateId, setTemplateId] = useState('');
   const [draft, setDraft] = useState<CreateDraft>(blankDraft);
   const [createError, setCreateError] = useState<string | undefined>();
+  const [importNotice, setImportNotice] = useState<{ kind: 'success' | 'error'; text: string }>();
+  const importInput = useRef<HTMLInputElement>(null);
   const agents = useAgents({ limit: 20, ...(query ? { query } : {}), ...(afterId ? { afterId } : {}) });
   const history = useAgentHistory(historyId, historyAfterVersion);
   const models = useModels({ limit: 100 });
@@ -60,12 +65,13 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       name: template.label,
       description: template.description,
       systemPrompt: template.systemPrompt,
+      toolIds: [],
       maxIterations: template.executionConfig.maxIterations,
       timeoutSeconds: template.executionConfig.timeoutMs / 1000,
       maxToolCalls: template.executionConfig.maxToolCalls,
       memoryMode: 'none',
     } : {
-      ...current, name: '', description: '', systemPrompt: '',
+      ...current, name: '', description: '', systemPrompt: '', toolIds: [],
       maxIterations: DEFAULT_EXECUTION_CONFIG.maxIterations,
       timeoutSeconds: DEFAULT_EXECUTION_CONFIG.timeoutMs / 1000,
       maxToolCalls: DEFAULT_EXECUTION_CONFIG.maxToolCalls,
@@ -76,6 +82,46 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const toggleCreate = () => {
     setCreating((current) => !current);
     setCreateError(undefined);
+    setImportNotice(undefined);
+  };
+
+  const importDraft = async (file: File | undefined) => {
+    if (!file) return;
+    setImportNotice(undefined);
+    setCreateError(undefined);
+    if (file.size > AGENT_LIMITS.importBytes) {
+      setImportNotice({ kind: 'error', text: 'Draft exceeds the 64 KiB import limit.' });
+      return;
+    }
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setImportNotice({ kind: 'error', text: 'The draft could not be read.' });
+      return;
+    }
+    const parsed = parsePortableAgentDraftJson(text);
+    if (!parsed.ok) {
+      setImportNotice({ kind: 'error', text: 'The draft is not a valid agent draft.' });
+      return;
+    }
+    setDraft({
+      name: parsed.data.name,
+      description: parsed.data.description,
+      systemPrompt: parsed.data.systemPrompt,
+      modelConfigId: '',
+      toolIds: [...parsed.data.toolIds],
+      maxIterations: parsed.data.executionConfig.maxIterations,
+      timeoutSeconds: parsed.data.executionConfig.timeoutMs / 1000,
+      maxToolCalls: parsed.data.executionConfig.maxToolCalls,
+      memoryMode: parsed.data.memoryConfig.mode,
+    });
+    setTemplateId('');
+    setCreating(true);
+    setImportNotice({
+      kind: 'success',
+      text: 'Imported draft. Choose a model and save to create a new agent.',
+    });
   };
 
   const create = async () => {
@@ -85,7 +131,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       description: draft.description,
       systemPrompt: draft.systemPrompt,
       modelConfigId: draft.modelConfigId,
-      toolIds: [],
+      toolIds: draft.toolIds,
       policyId: DEFAULT_AGENT_POLICY_ID,
       executionConfig: {
         maxIterations: draft.maxIterations,
@@ -109,6 +155,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       setCreating(false);
       setTemplateId('');
       setDraft(blankDraft());
+      setImportNotice(undefined);
       agents.retry();
     } catch {
       setCreateError('Agent could not be created.');
@@ -133,8 +180,24 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
     } else setWriteError(true);
   };
   return <><PageHeader title="Agents" description="Define a purpose. Choose a model. Set clear boundaries."
-    action={<Button icon={Plus} variant="primary" onClick={toggleCreate}
-      aria-expanded={creating} aria-describedby="agent-note">New agent</Button>} />
+    action={<div className="agent-actions">
+      <Button icon={Plus} variant="primary" onClick={toggleCreate}
+        aria-expanded={creating} aria-describedby="agent-note">New agent</Button>
+      <Button icon={Upload} variant="secondary" onClick={() => importInput.current?.click()}>
+        Import draft
+      </Button>
+    </div>} />
+    <input ref={importInput} type="file" accept=".json,application/json" tabIndex={-1}
+      aria-label="Import agent draft file" className="visually-hidden"
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        void importDraft(file);
+      }} />
+    {importNotice && <p role={importNotice.kind === 'error' ? 'alert' : 'status'}
+      className={importNotice.kind === 'error' ? 'model-test-error' : 'availability-note'}>
+      {importNotice.text}
+    </p>}
     {creating && <section className="settings-section agent-editor" aria-label="Create agent">
       <h2>Create an agent</h2>
       <p className="model-editor-note">Templates fill the form. Creating an agent stores configuration
@@ -205,8 +268,10 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
           </details>
         </div>
       </div>
-      <p className="model-editor-note">Policy: Trusted tools v2 (default deny). No tools are attached;
-        tool calls remain unavailable.</p>
+      <p className="model-editor-note">Policy: Trusted tools v2 (default deny). Requested tools never grant
+        access; tool calls remain unavailable.</p>
+      {draft.toolIds.length > 0 && <p className="model-editor-note">Requested tools (not granted):
+        {' '}{draft.toolIds.join(', ')}</p>}
       {models.status === 'loading' && <p role="status">Loading model configurations.</p>}
       {models.status === 'error' && <p role="alert" className="model-test-error">
         Model configurations could not be loaded.</p>}
@@ -245,12 +310,17 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       {agents.page.items.map((agent) => <article className="agent-row" key={agent.id}>
         <div><h3>{agent.name}</h3><p>{agent.description || 'No description'}</p>
           <span className="agent-meta">Version {agent.version} · Model {agent.modelConfigId}</span></div>
-        <Button icon={ChevronRight} variant="ghost" onClick={() => {
-          setHistoryId(historyId === agent.id ? undefined : agent.id);
-          setHistoryAfterVersion(undefined);
-        }} aria-expanded={historyId === agent.id}>
-          {historyId === agent.id ? 'Hide history' : 'View history'}
-        </Button></article>)}
+        <div className="agent-row-actions">
+          <Button icon={Download} variant="ghost" onClick={() => downloadAgentDraft(agent)}>
+            Export
+          </Button>
+          <Button icon={ChevronRight} variant="ghost" onClick={() => {
+            setHistoryId(historyId === agent.id ? undefined : agent.id);
+            setHistoryAfterVersion(undefined);
+          }} aria-expanded={historyId === agent.id}>
+            {historyId === agent.id ? 'Hide history' : 'View history'}
+          </Button>
+        </div></article>)}
     </section>}
     {historyId && <section className="agent-history" aria-label="Agent version history">
       <h2>Version history</h2>
@@ -299,6 +369,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
         {writeError && <p role="alert">Agent changes could not be saved.</p>}
       </>}
     </section>}
-    <p className="availability-note" id="agent-note">Agents store configuration only. Runtime execution
-      and tool calls remain unavailable.</p></>;
+    <p className="availability-note" id="agent-note">Agents store configuration only. Imported drafts are
+      saved only after you choose a model and confirm; runtime execution and tool calls remain
+      unavailable.</p></>;
 }
