@@ -4,7 +4,7 @@
 
 ## 当前执行顺序
 
-最新任务 B2-7：新增真实 Electron `safeStorage` 隔离 Smoke。临时工作区 profile + 一次性随机测试密钥；第一个进程通过生产凭据存储和 `CredentialService.save` 验证密文写入，第二个进程重开同一 SQLite/profile 读取并解绑，验证 `credentialBound=false`、数据库引用/密文消失和幂等解绑。`npm run test:electron-safe-storage` 退出 0；不读取用户 profile、不发网络请求、不写真实凭据。待人工验收，见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
+最新任务 B2-7：新增真实 Electron `safeStorage` 隔离 Smoke。临时工作区 profile + 一次性随机测试密钥；第一个进程通过生产凭据存储和 `CredentialService.save` 验证密文写入，第二个进程重开同一 SQLite/profile 读取并解绑，验证 `credentialBound=false`、数据库引用/密文消失和幂等解绑。`npm run test:electron-safe-storage` 退出 0；不读取用户 profile、不发网络请求、不写真实凭据。已人工验收，见 [SafeStorage Smoke](SAFE_STORAGE_SMOKE.md)。
 
 B2-6 更新：公开模型 `credentialBound` 和 Models UI 状态展示已**人工验收通过**；绑定/替换为 true，解绑或目标变化为 false；响应不返回引用、密钥或存储路径。新增 1 项 Renderer 测试并扩展共享/服务/IPC/持久化断言；定向 6 文件 / 252 项、完整 34 文件 / 826 项、两套类型检查、构建和目标 ESLint 通过。
 
@@ -52,7 +52,7 @@ B1-14 更新：模型只读列表及设置初始化/版本化更新 UI 已通过
 
 最新任务 B1-3：模型/设置 Main-only 持久化及 v4 迁移已实现，待人工审查；见 [实现与边界](CONFIGURATION_PERSISTENCE.md)。下一步明确 Agent 策略引用/历史事务和数据层剩余接口，尚不接真实模型或生产工具 IPC。
 
-当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6 已人工验收通过**（34 文件 / 826 项、两套类型检查、构建、`npm run lint` 和目标 ESLint 通过）。**B2-7 真实 `safeStorage` 隔离 Smoke 已通过，待人工验收**；`npm run test:electron-safe-storage` 退出 0。B2 尚未整体完成，真实用户凭据和真实模型验证待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
+当前状态：**B1 已人工验收通过并冻结；B2-1、B2-2、B2-3、B2-4、B2-5a、B2-5b、B2-6、B2-7 已人工验收通过**（34 文件 / 826 项、两套类型检查、构建、`npm run lint` 和目标 ESLint 通过；B2-7 `npm run test:electron-safe-storage` 退出 0）。B2 尚未整体完成，真实用户凭据和真实模型验证待后续，不得进入 B3/B4。上述 B1-15/16/17 条目中的“待人工验收”是当时历史状态，不代表当前结论。
 
 历史切片：B1-1 的 Agent 业务契约与有界 JSON 草稿校验见 [契约说明](AGENT_CONTRACTS.md)；B1-2 的 [模型配置与设置契约](MODEL_SETTINGS_CONTRACTS.md)及其后的增量迁移、Main-only Repository/Service 已按专项文档实施。C1/B3 状态不变。
 

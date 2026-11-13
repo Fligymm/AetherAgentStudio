@@ -2,12 +2,12 @@
 
 ## Unreleased
 
-### 2026-11-13 / B2-7 真实 safeStorage 隔离 Smoke（待人工验收）
+### 2026-11-13 / B2-7 真实 safeStorage 隔离 Smoke（已人工验收）
 
 - 新增 `scripts/electron-safe-storage-smoke.mjs` 和探针脚本：使用临时工作区 profile、一次性随机引用/测试密钥，启动两个真实 Electron 进程。
 - 第一个进程通过生产凭据存储与 `CredentialService.save` 写入并校验密文不含明文；第二个进程重开同一 SQLite/profile，读取并解绑，校验 `credentialBound=false`、数据库引用和密文条目消失、再次解绑幂等。
 - 新增 `npm run test:electron-safe-storage`，核心输出为固定布尔标志，另含仅用于跨进程编排的临时模型 UUID/版本；不含密钥、凭据引用或密文。不读取真实用户 profile，不写真实凭据，不发网络请求。
-- 命令退出 0；Vitest 仍为 34 文件 / 826 项，Node 隔离套件 150 项。该 Smoke 不替代真实模型、打包应用或完整端到端验证；B2-7 待人工验收。
+- 命令退出 0；Vitest 仍为 34 文件 / 826 项，Node 隔离套件 150 项。该 Smoke 不替代真实模型、打包应用或完整端到端验证；B2-7 已人工验收。
 
 ### 2026-11-13 / ESLint 扫描范围修正
 
