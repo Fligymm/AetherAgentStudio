@@ -1,7 +1,7 @@
 {
   "updated": "2026-11-14",
   "phase": "B2 accepted",
-  "phaseState": "B2-8 与 B2 收口已人工验收通过，B2 按已定义范围完成；产品 Phase 3 流式输出及 Phase 4–8 尚未验收；C1 FAIL、B3 关闭",
-  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；用户已批准合并 PR #6 并确认 B2-8/B2 收口验收通过。2026-11-14 复核（PR #9 分支，HEAD e8da58f）：两套类型检查、Lint、Vitest 36 文件/860 项、Node 隔离 161 项、npm run build 均通过；PR #9 OPEN/MERGEABLE 且 CI 成功，尚未合并。安装器/asar/签名产物、真实云端与真实用户凭据仍属后续独立范围；C1 FAIL、B3 关闭。",
-  "next": "按 docs/任务推进书.md 推进：W0 先收口（用户批准后合并 PR #9、A1 独立审查/A2 归属、UI/文档真值修正、依赖版本策略）；经用户授权后进入 B3/Phase 4（手工创建→导入导出→自然语言生成）；B4/Runtime 与生产工具仍受 C1 FAIL/B3 关闭门禁，未获明确授权不进入 B4，也不发布。"
+  "phaseState": "B2-8 与 B2 收口已人工验收通过，B2 按已定义范围完成；W0 收口进行中（PR #9 已合并、文档/UI 真值修正待验证）；产品 Phase 3 流式输出及 Phase 4–8 尚未验收；C1 FAIL、B3 关闭",
+  "summary": "B1/B2-1..B2-8 已人工验收；B2-8 已合并到 main（PR #5，5544dc7）；B2 收口新增真实 Electron 生产 file 分支 + 可运行打包目录（resources/app，packagedRuntime=true）+ Models UI + 本机 qwen2.5:3b Ollama E2E，覆盖取消、冲突、错误脱敏、凭据和未注册发送者，并通过 npm test、类型检查、Lint 和构建；用户已批准合并 PR #6 并确认 B2-8/B2 收口验收通过。2026-11-14 复核（PR #9 分支，HEAD e8da58f）：两套类型检查、Lint、Vitest 36 文件/860 项、Node 隔离 161 项、npm run build 均通过；PR #9 已合并为 main 的 0dda8ed，W0-1 完成。W0-2：A1 定向 39 项通过，A2 的 128 条记录摘要一致、127 条已跟踪（仅 PAGE_SECURITY.diff 例外）。W0-3：Overview/Security/Tools 文案改为真实能力描述，README 瘦身，新增 1 项 Renderer 断言，Vitest 861 项通过。安装器/asar/签名产物、真实云端与真实用户凭据仍属后续独立范围；C1 FAIL、B3 关闭。",
+  "next": "W0 剩余决策：A1/A2 验收方式、依赖版本策略（W0-4）、Phase 3 流式范围（W0-5）。经用户授权后进入 B3/Phase 4（手工创建→导入导出→自然语言生成）；B4/Runtime 与生产工具仍受 C1 FAIL/B3 关闭门禁，未获明确授权不进入 B4，也不发布。详见 docs/任务推进书.md。"
 }

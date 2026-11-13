@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+### 2026-11-14 / W0 收口：PR #9 合并、A1/A2 复核与 UI 真值修正（待验收）
+
+- **W0-1**：PR #9 合并到 `main`（合并提交 `0dda8ed`）；本地 `main` 快进同步，分支 `codex/w0-closure` 基于新基线重建；未删除远程分支。
+- **W0-2**：A1 两个准备模块已随 PR #3（`ae13607`）进入 `main`；4 个准备测试文件 39 项通过；A2 的 128 条固定输入摘要重算一致，127 条已跟踪，仅 `PAGE_SECURITY.diff` 按设计保留未跟踪。记录仍为同一代理复核，非独立审计。
+- **W0-3**：Overview/Security/Tools 文案改为实际能力（本地数据/可配置/内部服务未接线/运行时未连接），删除 “Prototype · Not connected”“Policy engine not implemented” 等失真描述；README 瘦身并指向推进书；B2 收口文档补充 150→161 计数说明；新增 1 项 Renderer 文案断言。
+- 验证：两套类型检查、`npm run lint` 退出 0；Vitest 36 文件 / 861 项通过；完整 `npm test` 与 `npm run build` 待本轮收尾复跑后记录。
+- 未推送、未创建 PR、未合并 W0 分支、未进入 B3/B4；`C1 = FAIL`、B3 关闭不变。
+- 详见[任务推进书](任务推进书.md)与[台账](实时任务开发记录.md) TRACK-024。
+
 ### 2026-11-14 / 项目复核与任务推进书（文档，待验收）
 
 - 新增[任务推进书](任务推进书.md)：固定当前基线、Phase 0–8 进度矩阵、审查发现 F-01…F-09、单任务标准流程与 W0–W3 任务队列。
 - 复核并实跑：`npm run typecheck`、`npx tsc -p tsconfig.electron.json --noEmit`、`npm run lint`、`npm run test:unit`（36 文件 / 860 项）、`npm test`（追加 Node 隔离 161 项）与 `npm run build`，均退出 0；`PAGE_SECURITY.diff` 摘要不变。
-- 记录 PR #9 当前为 `OPEN`/`MERGEABLE` 且 CI 成功；未合并、未推送、未进入 B3/B4，`C1 = FAIL`、B3 关闭不变。
+- 记录 PR #9 当时为 `OPEN`/`MERGEABLE` 且 CI 成功；随后已合并（见上一条）。未推送、未进入 B3/B4，`C1 = FAIL`、B3 关闭不变。
 - 同步更新 `PROJECT_STATUS.json`、台账（TRACK-023）、README 文档入口；未修改业务代码。
 
 ### 2026-11-13 / Observation Manifest buildConfiguration 兼容性（PR #9，待合并）
