@@ -20,11 +20,11 @@
 | 项 | 判定 | 理由 |
 |---|---|---|
 | 单次真实生命周期证据 | **PASS（仅限夹具）** | 第一、第二、Job Object 单次运行均取得根/后代身份；正常关闭后全部消失；DB 初始化；工作区摘要一致；journal 完整；Job Object 活动进程归零 |
-| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object、3 次矩阵、10 次/并发 2 矩阵（10/10 PASS）、Job Object 残留注入 10/10 与数据库层损坏矩阵 10/10；生产审计/effect 原子性、Runtime 取消、未注册 work、普通用户/安装包、真正并发窗口、Electron 启动的 DB 损坏矩阵、Electron 内残留注入仍未闭合 |
-| **A3（真实生命周期验收）** | **未通过** | 10 次矩阵仍是单机管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools/Job Object 关闭；并发只到 worker 级，数据库矩阵未启动 Electron、也无 Electron 内残留注入矩阵，无普通用户/安装包，无人工验收 |
+| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object、3 次矩阵、10 次/并发 2 矩阵（10/10 PASS）、Job Object 残留注入 10/10、数据库层损坏矩阵 10/10 与双实例重叠探针 10/10 对；生产审计/effect 原子性、Runtime 取消、未注册 work、普通用户/安装包、完整生命周期内的并发/停止分类、Electron 启动的 DB 损坏矩阵、Electron 内残留注入仍未闭合 |
+| **A3（真实生命周期验收）** | **未通过** | 10 次矩阵仍是单机管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools/Job Object 关闭；并发只到 worker 级；双实例重叠探针使用预构建副本、无 Job/journal/停止分类；数据库矩阵未启动 Electron；无普通用户/安装包，无人工验收 |
 | B4/Runtime/工具 | **未进入** | C1 门禁未解除；遵守任务书 |
 
-> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出；Job Object 活动进程计数归零”；强制运行只证明 handle 级 job 终止路径可执行。**不能**证明 C1/A3 通过，也不能据此进入 W2-1。第 9 节补充了 10 次/并发 2 矩阵的最终 10/10 PASS、Job Object 残留注入 10/10 与数据库层损坏矩阵 10/10；并发与数据库矩阵的边界仍有限，判定不变。
+> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出；Job Object 活动进程计数归零”；强制运行只证明 handle 级 job 终止路径可执行。**不能**证明 C1/A3 通过，也不能据此进入 W2-1。第 9 节补充了 10 次/并发 2 矩阵、Job Object 残留注入、数据库层损坏矩阵与双实例重叠探针；它们的边界仍有限，判定不变。
 
 ---
 
@@ -121,7 +121,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 幂等 | `runEffectOnce` key/重放/未知结果测试 | **部分实现；生产工具调用幂等未接** |
 | 未注册异步工作 | `AsyncWorkRegistry` seal/拒绝/drain/timeout；既有同步副作用 Probe | **部分实现；生产路径无法检测绕过 registry 的工作** |
 | 超时/取消 | `withDeadline`/registry；W2-0 外层退出/终止超时 | **部分实现；生产 ToolExecutor/Main 取消未做** |
-| 停止确认 | 2 次单次 + 3 次矩阵 + 10 次/并发 2 矩阵 + Job Object 残留注入 10 次 + 数据库层损坏 10 次；Job Object 活动进程 1→0；journal `COMPLETE` | **部分实现；Job Object 分配在 spawn 后，无 breakaway 证明；并发仅 worker 级、窗口未稳定重叠；残留注入仅在 Job Object 层、数据库矩阵未启动 Electron，Electron 生命周期/DB 启动恢复未做** |
+| 停止确认 | 2 次单次 + 3 次矩阵 + 10 次/并发 2 矩阵 + Job Object 残留注入 10 次 + 数据库层损坏 10 次 + 双实例重叠 10 对；Job Object 活动进程 1→0；journal `COMPLETE` | **部分实现；Job Object 分配在 spawn 后，无 breakaway 证明；并发矩阵仅 worker 级、重叠探针用预构建副本且无 Job/journal/停止分类；残留注入仅在 Job Object 层、数据库矩阵未启动 Electron** |
 
 补充缺口：
 
@@ -142,7 +142,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 原始证据留存 | 已归档本次原始 JSON/日志；**仅单次** |
 | 停止证据 | 正常关闭后全部身份消失；**非 Job/handle 级** |
 | 工作区保护 | 前后摘要一致；**仅比较，无不可写证明** |
-| 重复/异常场景 | 10 次矩阵 + 2 次强制通过；Job Object 残留注入 10/10；数据库层损坏矩阵 10/10；**Electron 内残留/真正并发重叠/Electron 启动的 DB 损坏未做** |
+| 重复/异常场景 | 10 次矩阵 + 2 次强制通过；Job Object 残留注入 10/10；数据库层损坏矩阵 10/10；双实例重叠探针 10/10 对；**完整生命周期内的重叠/停止分类、Electron 内残留、Electron 启动的 DB 损坏未做** |
 | 普通用户/安装包 | **未做** |
 | 人工验收 | **未进行** |
 
@@ -179,7 +179,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 1. **C1 控制面已补，但仍需生产接入**：本次新增 journal/恢复/幂等/超时取消/registry/thenable 测试；下一步把同一语义接入生产 `ToolExecutor`，实现审计、外部效果和返回终态的补偿/对账，而不是继续增加隔离层测试。
 2. **停止证明已升级到 Job Object 计数**：3 次矩阵与单次运行均得到 `EMPTY_AFTER_STOP`；Job Object 残留注入 10/10 已补；仍需证明分配前无后代逃逸/无 breakaway，并覆盖 Electron 生命周期内的超时、强杀、残留注入。
 3. **把实验夹具产品化前先评审**：`--no-sandbox`、低完整性、依赖复制、DevTools 关闭均不得进入产品启动路径。
-4. **矩阵已扩到 10 次/并发 2**：最终 10/10 PASS，但并发只到 worker 级、窗口未稳定重叠；仍需真正重叠的双实例、Electron 启动的数据库损坏/恢复、Electron 内残留注入。
+4. **矩阵已扩到 10 次/并发 2**：最终 10/10 PASS，但并发只到 worker 级、窗口未稳定重叠；双实例探针已 10/10 对 PASS，但用预构建副本、无 Job/journal/停止分类；仍需完整生命周期内的双实例、Electron 启动的数据库损坏/恢复、Electron 内残留注入。
 5. **普通用户与打包验证**：在非管理员账户、安装包/asar、真实依赖解析下重跑；这是 A3 的前置。
 6. **不要用本次证据关闭 C1 或启动 W2-1**；若要继续，应先由人工确认 C1 的关闭标准与是否接受“部分实现”。
 
@@ -236,7 +236,7 @@ journal 事件为 `created → spawn intent → spawn committed → stop intent 
 
 矩阵首次聚合把强制退出码 `1` 误判为失败；修正后以同一批实际证据重评估为 `PASS`，原 `FAIL` 保存在 `matrix-summary.previous.json` / `matrix-evidence.previous.json`。这不是重跑，也不是新证据。
 
-Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 也不是逐 handle 证明。后续 10 次/并发 2 矩阵已 PASS，但并发只到 worker 级；Job Object 残留注入 10/10 但不在 Electron 生命周期内；仍不覆盖真正重叠双实例、Electron 启动的数据库损坏/恢复或 Electron 内残留注入。
+Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 也不是逐 handle 证明。后续 10 次/并发 2 矩阵已 PASS，但并发只到 worker 级；双实例探针 10/10 对证明同一快照双 PID 存活，但使用预构建副本、没有 Job/journal/停止分类；Job Object 残留注入 10/10 但不在 Electron 生命周期内；仍不覆盖完整生命周期内的双实例、Electron 启动的数据库损坏/恢复或 Electron 内残留注入。
 
 ### 8.5 判定
 
@@ -280,6 +280,8 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 
 数据库层损坏：新增 `database-corruption-matrix.mjs`，用编译后的生产 `DatabaseManager` 在独立子进程中进行 10 次损坏初始化（文本/全零/文件头/伪随机/截断/目录），10/10 均 `OPEN_FAILED`、`state=failed`、文件不变（`w20m-db-mwgcur95`）。它不启动 Electron，也不证明启动恢复，只覆盖数据库初始化 fail-closed。
 
+双实例重叠：新增 `electron-overlap-probe.mjs`，从当前构建产物复制两份独立应用根，各自 `userData`/`sessionData`，两个 Electron 同时启动；两个 DevTools 端口和数据库就绪后取一次 Windows 进程快照，要求两个 PID 同时存在。10 对（20 个进程）均 `overlap=true`、`bothAliveInSameSnapshot=true`、关闭后消失（`w20m-overlap-mwgdeuss`）。它是预构建副本探针，无 Job Object/journal/停止分类，不是完整隔离生命周期。
+
 另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除出证据。
 
 证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
@@ -290,11 +292,12 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 - `npm run test:isolation`：**190/190**，0 失败/跳过；
 - `tool-executor` 79/79；durable 11/11；journal 8/8；database corruption 2/2（含 10 变体）；matrix 5/5；job object 3/3；straggler matrix 1/1；
 - `npm run typecheck`、Main `tsc`、`npm run lint`、`npm run build` 退出 0；
-- 10 次/并发 2 矩阵：**10/10 PASS**（8 `STOPPED` + 2 `TERMINATED_ABSENT`），但并发仅 worker 级、窗口未稳定重叠。
+- 10 次/并发 2 矩阵：**10/10 PASS**（8 `STOPPED` + 2 `TERMINATED_ABSENT`），但并发仅 worker 级、窗口未稳定重叠；
+- 双实例重叠探针：**10/10 对 PASS**，同一进程快照双 PID、数据库均 4096 字节、关闭后消失；使用预构建副本。
 
 ### 9.4 判定
 
-`C1 = FAIL`、`A3 = 未通过` 不变；停止确认升级为“部分实现”，但并发只到 worker 级，Job Object 残留注入与数据库层损坏矩阵都不在 Electron 生命周期内，仍缺真正重叠双实例、Electron 启动的 DB 损坏/恢复、Main composition root 与人工验收；不进入 W2-1/B4/Runtime/工具。
+`C1 = FAIL`、`A3 = 未通过` 不变；停止确认升级为“部分实现”，但并发矩阵只到 worker 级，双实例探针不是完整生命周期，Job Object 残留注入与数据库层损坏矩阵都不在 Electron 生命周期内，仍缺完整生命周期内的双实例、Electron 启动的 DB 损坏/恢复、Main composition root 与人工验收；不进入 W2-1/B4/Runtime/工具。
 
 ---
 
