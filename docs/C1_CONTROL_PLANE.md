@@ -2,7 +2,7 @@
 
 **日期：** 2026-11-14（Asia/Shanghai；16:00 后补充）
 **范围：** 隔离实验控制面与 `ToolExecutor` 类级 durable 路径；不是生产 Runtime、不是 Main/IPC 接入、不是 C1 验收、不是 A3 通过。
-**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，但前者并发只到 worker 级、run 窗口未稳定重叠，后者不在 Electron 生命周期内；Main 尚未实例化 `ToolExecutor`，因此仍不构成生产接入。
+**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试与 10 次数据库层矩阵；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，数据库损坏矩阵取得 **10/10 PASS**；但前两者分别只有 worker 级并发/Job Object 层，数据库矩阵也不是 Electron 启动，Main 尚未实例化 `ToolExecutor`，因此仍不构成生产接入。
 
 ---
 
@@ -16,7 +16,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 - 第二次真实 W2-0 单次运行（`w20-mwg01w1q-dob3`），journal `COMPLETE`；
 - Job Object 单次运行（`w20-mwg18lbb-8ylr`）与 3 次矩阵（`w20m-mwg23zan-b5ao`），活动进程归零。
 
-未完成：生产 `ToolExecutor` 的审计/外部效果原子提交、Main/IPC composition root 接入、真实 Runtime 的取消/超时、任意未注册 timer/promise 的强制检测、普通用户与安装包验证、人工验收。Job Object 与 3 次矩阵已补；10 次/并发 2 矩阵已通过，但并发只到 worker 级，且仍是 spawn 后分配、单机管理员/Low Integrity 夹具，不能证明 breakaway、两个实例同时存活或生产停止。数据库损坏只有单测，子进程残留注入未做。因此不得用本文件关闭 C1。
+未完成：生产 `ToolExecutor` 的审计/外部效果原子提交、Main/IPC composition root 接入、真实 Runtime 的取消/超时、任意未注册 timer/promise 的强制检测、普通用户与安装包验证、人工验收。Job Object、3 次矩阵、10 次/并发 2 矩阵、Job Object 残留注入与数据库层 10 次矩阵已补；但 10 次矩阵并发只到 worker 级，Job Object 仍是 spawn 后分配、单机管理员/Low Integrity 夹具，数据库矩阵未启动 Electron，不能证明 breakaway、两个实例同时存活、Electron 内恢复或生产停止。因此不得用本文件关闭 C1。
 
 ---
 
@@ -125,7 +125,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 | 幂等 | `requestId + toolId + input + identity context` 持久键（subject/actor/permissions/policyVersion，不含临时 id/expiresAt）；已提交结果在审批消费前 replay；open/conflict fail-closed | 并发竞态下仍可能先消费审批再发现 `unknown`；Main 未接线 | **部分实现** |
 | 未注册异步工作 | `AsyncWorkRegistry` 封口/拒绝/超时；`ToolExecutor` 仍只跟踪注册任务 | 生产执行路径无法检测绕过 registry 的工作 | **部分实现** |
 | 超时/取消 | `ToolExecutor` 接受 `AbortSignal`/`timeoutMs`；协作式传递；不协作的 work 被隔离但仍可能运行 | 仅类级；无 Main/Runtime 接线；同步工具不可抢占；无强制副作用停止 | **部分实现** |
-| 停止确认 | 2 次单次快照 + Job Object 活动进程归零 + 3 次矩阵 + 10 次/并发 2 矩阵 10/10 PASS + Job Object 子进程残留注入 10/10 PASS | 并发仅 worker 级、run 窗口未稳定重叠；breakaway/分配前逃逸、逐 handle 证明、普通用户/安装包；Electron 生命周期内残留注入、DB 损坏生命周期矩阵 | **部分实现** |
+| 停止确认 | 2 次单次快照 + Job Object 活动进程归零 + 3 次矩阵 + 10 次/并发 2 矩阵 10/10 PASS + Job Object 子进程残留注入 10/10 PASS + 数据库层损坏矩阵 10/10 PASS | 并发仅 worker 级、run 窗口未稳定重叠；breakaway/分配前逃逸、逐 handle 证明、普通用户/安装包；Electron 生命周期内残留注入、Electron 启动的 DB 损坏生命周期矩阵 | **部分实现** |
 
 `C1 = FAIL`；`A3 = 未通过`。
 
@@ -143,13 +143,13 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 | `npx vitest run tests/tool-executor.test.ts` | **79/79 通过** |
 | `npx vitest run tests/tool-executor-durable.test.ts` | **11/11 通过**（重放/冲突/open intent/审计失败/超时/取消/身份轮换/审批前 replay） |
 | `npx vitest run tests/execution-journal.test.ts` | **8/8 通过**（commit/replay/恢复检查/损坏拒绝） |
-| `npx vitest run tests/database/database-corruption.test.ts` | **1/1 通过**（损坏数据库拒绝初始化且不改写文件） |
-| `npm run test:unit` | **42 文件 / 913 项通过** |
+| `npx vitest run tests/database/database-corruption.test.ts` | **2/2 通过**（单例 + 10 变体；损坏数据库拒绝初始化且不改写文件/目录） |
+| `npm run test:unit` | **42 文件 / 914 项通过** |
 | `npm run test:isolation` | **190/190 通过**，0 失败/跳过（本轮复跑） |
 | `npm run typecheck` | 退出 0 |
 | `npm run lint` | 退出 0 |
 | `npm run build` | 退出 0（Vite 原生 config 加载提示为既有非阻断告警） |
-| 真实 W2-0 | 2 次单次（`w20-mwg01w1q-dob3`、`w20-mwg18lbb-8ylr`）+ 3 次矩阵 + 10 次/并发 2 矩阵 `w20m-mwg9v0f0-jmxj` **10/10 PASS**（8 正常 + 2 强制；worker 级并发，窗口未稳定重叠）；Job Object 子进程残留注入矩阵 `w20m-straggler-mwgc5z8h` **10/10 PASS** |
+| 真实 W2-0 | 2 次单次（`w20-mwg01w1q-dob3`、`w20m-mwg18lbb-8ylr`）+ 3 次矩阵 + 10 次/并发 2 矩阵 `w20m-mwg9v0f0-jmxj` **10/10 PASS**（8 正常 + 2 强制；worker 级并发，窗口未稳定重叠）；Job Object 子进程残留注入矩阵 `w20m-straggler-mwgc5z8h` **10/10 PASS**；数据库层损坏矩阵 `w20m-db-mwgcur95` **10/10 PASS**（非 Electron） |
 
 > 隔离套件运行期间未编辑工作区；`PAGE_SECURITY.diff`、`tools/` 保持未跟踪。
 
@@ -160,7 +160,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 1. 把 `ToolExecutor` 的 durable journal/幂等/取消接入 Main 的真实工具 composition root，并证明审计、外部效果、返回终态的非原子窗口有明确补偿/对账策略；当前只有类级可选注入，Main 没有实例化工具执行路径。
 2. 为生产 Runtime 提供可信取消与 deadline；验证取消后迟到结果不能产生成功返回或重复副作用。当前只覆盖协作式 async 工具；同步工具与不协作 work 不能被强制停止。
 3. 把现有 Job Object 计数升级为分配前无逃逸/无 breakaway 的证明，覆盖正常关闭、超时、强杀、子进程残留注入。
-4. 重复 ≥10 次、真正并发 2 实例、异常/崩溃/数据库损坏矩阵；10 次/并发 2 矩阵已 10/10 PASS，但并发只到 worker 级、run 窗口未稳定重叠；Job Object 子进程残留注入已 10/10 PASS，但不在 Electron 生命周期内；数据库损坏只有单测。
+4. 重复 ≥10 次、真正并发 2 实例、异常/崩溃/数据库损坏矩阵；10 次/并发 2 矩阵已 10/10 PASS，但并发只到 worker 级、run 窗口未稳定重叠；Job Object 子进程残留注入已 10/10 PASS，但不在 Electron 生命周期内；数据库层损坏矩阵已 10/10 PASS，但未启动 Electron、未覆盖启动恢复。
 5. 原始证据 + 独立复核 + 人工验收；脚本返回值不得自行放行。
 
 在此之前不进入 W2-1/B4/Runtime/工具。
@@ -184,7 +184,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 - 超时/调用者取消后，不协作的 lifecycle 标记 `CALLER_CANCELLED` 并让 `waitForQuiescence` 返回，但不会声称已停止；
 - 审计仍在 effect 后写；journal commit 先于完成审计，因此审计失败后可 replay 已提交结果，但**不是**审计/effect 原子提交。
 
-新增测试：`tool-executor-durable.test.ts` 11 项、`execution-journal.test.ts` 8 项、`database-corruption.test.ts` 1 项；`tool-lifecycle.test.ts` 新增取消/信号 3 项。
+新增测试：`tool-executor-durable.test.ts` 11 项、`execution-journal.test.ts` 8 项、`database-corruption.test.ts` 2 项（含 10 变体）；`tool-lifecycle.test.ts` 新增取消/信号 3 项。
 
 ### 8.2 10 次/并发 2 矩阵：先失败，修复后 10/10 PASS
 
@@ -222,6 +222,15 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 - 证据：[子进程残留注入矩阵](evidence/w2-0/w20m-straggler-20261114a/README.md)；
 - **限制：** 只是 Job Object 隔离级，不是 Electron 生命周期；孙进程在分配后派生，不能证明分配前已存在/逃逸的后代；活动计数不是逐 handle 证明，不能证明 breakaway。
 
-### 8.4 判定
+### 8.4 数据库损坏矩阵：DatabaseManager 层 10/10 PASS（非 Electron 启动）
 
-`C1 = FAIL`、`A3 = 未通过` 不变。10 次矩阵与 Job Object 残留注入矩阵增强了“重复停止/后代清理”的自动证据；并发只到 worker 级，且仍缺 Main composition root、Electron 生命周期内残留注入、DB 损坏生命周期矩阵、普通用户/安装包和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。
+新增 `scripts/isolation/database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（5 种模式 × 2 次：文本、全零、仅文件头、确定性伪随机、截断有效库、目录），要求 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变。
+
+- matrixId `w20m-db-mwgcur95`，10/10 PASS；
+- `database-corruption.test.ts` 同步扩到 10 变体（2 项）；
+- 证据：[数据库损坏矩阵](evidence/w2-0/w20m-db-20261114a/README.md)；
+- **限制：** 依赖 `dist-electron` 编译产物；不启动 Electron，不覆盖启动时 UI/IPC/窗口；不证明损坏后的恢复/对账，也不覆盖 WAL/`-shm`、磁盘满、权限拒绝、普通用户/安装包。
+
+### 8.5 判定
+
+`C1 = FAIL`、`A3 = 未通过` 不变。10 次矩阵、Job Object 残留注入与数据库层损坏矩阵增强了“重复停止/后代清理/损坏拒绝”的自动证据；但并发只到 worker 级，Job Object 不在 Electron 生命周期，数据库矩阵未启动 Electron，且仍缺 Main composition root、Electron 内残留注入与 DB 启动恢复、普通用户/安装包和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。
