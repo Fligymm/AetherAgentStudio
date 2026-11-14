@@ -20,6 +20,9 @@ import {
   captureWindowsProcessSnapshot, evaluateStopEvidence,
 } from './electron-windows-process-observer.mjs';
 import { evaluateWorkspaceProtection } from './electron-workspace-protection.mjs';
+import {
+  appendJournalEvent, createJournal, recoverJournal,
+} from './lifecycle-journal.mjs';
 
 const digest = (value) => createHash('sha256').update(canonical(value)).digest('hex');
 const trace = process.env.AAS_W20_TRACE
@@ -187,13 +190,32 @@ export async function runLifecycleExperiment() {
   // The administrator host refuses the Chromium sandbox before Main starts.
   // This is a lifecycle fixture switch, not a production launch authorization.
   const launchArgs = ['--no-sandbox', '--remote-debugging-port=0', ...processPlan.args];
+  const journal = createJournal(
+    path.join(prepared.layout.directories.rawEvidence, 'lifecycle-journal'), { runId });
+  trace('journal-created');
 
   let child;
   let cleanupPid = null;
   try {
-    child = spawn(processPlan.executable, launchArgs, processPlan.options);
-    if (Number.isSafeInteger(child.pid) && child.pid > 0) cleanupPid = child.pid;
-    trace(`spawned pid=${child.pid}`);
+    appendJournalEvent(journal.directory, {
+      phase: 'effect-intent', key: 'spawn',
+      data: { executable: path.basename(processPlan.executable), argc: launchArgs.length },
+    });
+    try {
+      child = spawn(processPlan.executable, launchArgs, processPlan.options);
+      if (Number.isSafeInteger(child.pid) && child.pid > 0) cleanupPid = child.pid;
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-committed', key: 'spawn', data: { pid: child.pid ?? null },
+      });
+      trace(`spawned pid=${child.pid}`);
+    } catch (error) {
+      try {
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-failed', key: 'spawn', data: { reason: 'SPAWN_FAILED' },
+        });
+      } catch { /* retain the open intent if the journal cannot append */ }
+      throw error;
+    }
   const observer = observeElectronProcess(child, { runId });
   let stderrTail = '';
   child.stderr?.on('data', (chunk) => {
@@ -240,16 +262,38 @@ export async function runLifecycleExperiment() {
     trace(`devtools=${JSON.stringify(devtools)}`);
     await sleep(1000);
     before = snapshotOrFailure();
-    close = devtools.ready
-      ? await closeViaDevTools(devtools.port)
-      : { requested: false, reason: 'DEVTOOLS_UNAVAILABLE' };
+    if (devtools.ready) {
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-intent', key: 'stop', data: { method: 'devtools-target-close' },
+      });
+      try {
+        close = await closeViaDevTools(devtools.port);
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-committed', key: 'stop',
+          data: { requested: close.requested, reason: close.reason },
+        });
+      } catch (error) {
+        try {
+          appendJournalEvent(journal.directory, {
+            phase: 'effect-failed', key: 'stop', data: { reason: 'DEVTOOLS_CLOSE_FAILED' },
+          });
+        } catch { /* retain the open intent */ }
+        throw error;
+      }
+    } else close = { requested: false, reason: 'DEVTOOLS_UNAVAILABLE' };
     trace(`close=${JSON.stringify(close)}`);
     exit = close.requested
       ? await Promise.race([exitPromise, sleep(EXIT_TIMEOUT_MS).then(() => null)])
       : await Promise.race([exitPromise, sleep(0).then(() => null)]);
     if (!exit) {
       terminationRequested = true;
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-intent', key: 'terminate', data: { target: 'root-tree' },
+      });
       termination = await terminateTree(pid);
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-committed', key: 'terminate', data: { toolExit: termination.code },
+      });
       exit = await Promise.race([exitPromise, sleep(TERMINATION_TIMEOUT_MS).then(() => null)]);
     }
     trace(`exit=${JSON.stringify(exit)}`);
@@ -296,6 +340,8 @@ export async function runLifecycleExperiment() {
     devtools, close, exit, earlyExit, terminationRequested, termination,
     stop, observer: observerEvidence,
     database, workspace,
+    journal: { directory: journal.directory, runId,
+      eventsBeforeCompletion: recoverJournal(journal.directory).events.length },
     diagnostics: { stderrTail: stderrTail.slice(0, 2048), logs: diagnosticLogs },
     limitations: [
       'single-run-not-a-matrix',
@@ -317,7 +363,13 @@ export async function runLifecycleExperiment() {
     database: writeEvidence(directory, 'database.json', database),
     summary: writeEvidence(directory, 'lifecycle-summary.json', summary),
   };
-  return { root, runId, summary, evidence: files };
+  appendJournalEvent(journal.directory, {
+    phase: 'completed', data: {
+      stop: stop.classification, workspace: workspace.status, database: database.present,
+    },
+  });
+  const journalFinal = recoverJournal(journal.directory);
+  return { root, runId, summary, journal: journalFinal, evidence: files };
   } finally {
     // A failed observation must never leave an owned Electron tree resident.
     if (cleanupPid !== null && child.exitCode === null && child.signalCode === null)
@@ -333,6 +385,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       verdict: result.summary.stop.classification,
       workspace: result.summary.workspace.status,
       database: result.summary.database.present,
+      journal: result.journal.status,
       evidence: result.evidence,
     })}\n`);
     process.exitCode = result.summary.stop.classification === 'STOPPED'

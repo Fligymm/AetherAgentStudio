@@ -215,8 +215,15 @@ No single test, Electron Smoke, or complete matrix can automatically change
 C1. It remains `FAIL` until exceptional thenables, durable audit/effect
 atomicity, crash recovery and reconciliation, operation idempotency,
 unregistered async work, timeout/cancellation, and stop confirmation are
-separately addressed. Production IPC, third-party tools, and side effects
-remain independently gated.
+separately addressed and accepted. Production IPC, third-party tools, and side
+effects remain independently gated.
+
+2026-11-14: an isolation control plane now provides durable journaling,
+idempotent effects, recovery reporting, deadline/cancellation, a sealed async
+work registry and thenable classification, with tests and a second W2-0 run.
+This is **partial implementation only**: it is not wired into the production
+`ToolExecutor`, does not make audit/effect atomic, cannot see unregistered
+timers, and has no Job Object/handle stop proof. C1 stays `FAIL`.
 
 ## 14. Preparation implementation, 2026-11-12
 
@@ -804,3 +811,33 @@ audit/effect atomicity, crash recovery/reconciliation, idempotency,
 unregistered async work, timeout/cancellation) remain unimplemented or
 unverified. C1 stays FAIL, A3 is not accepted, and B4/Runtime/tool work remains
 out of scope.
+
+## 27. C1 control-plane preparation, 2026-11-14
+
+`scripts/isolation/lifecycle-journal.mjs` adds isolation-level primitives for
+the remaining C1 items:
+
+- chained write-ahead journal with fsynced `.pending` records and no-replace
+  `.json` publication;
+- `runEffectOnce` idempotent effect keys, committed/failed/reconciled replay,
+  and `outcome-unknown` for an open intent;
+- `recoverJournal`/`reconcileOpenEffect` that report recovery state and require
+  independent reconciliation instead of retrying;
+- `withDeadline` and `AsyncWorkRegistry` with fixed timeout/cancellation
+  classifications and a seal that refuses late registrations;
+- `settleThenable` classification for getter throw, `then` invocation throw,
+  asynchronous rejection and a never-settling thenable.
+
+`electron-lifecycle-run.mjs` writes spawn/stop intent and commit events into
+`rawEvidence/lifecycle-journal`. The second real run
+`w20-mwg01w1q-dob3` completed with root PID 13872, three descendants, DevTools
+close HTTP 200, exit 0, `STOPPED`, `MATCHED`, database 81920 bytes and a
+`COMPLETE` journal. Evidence is retained under
+`docs/evidence/w2-0/w20-mwg01w1q-dob3/`; see
+[C1 control plane](C1_CONTROL_PLANE.md).
+
+This remains a preparation/control-plane result. The module is not imported by
+production `ToolExecutor`; journaling is not an atomic commit with audit or an
+external effect; the registry cannot detect work that bypasses it; and stop
+proof is still snapshot-based. C1 stays `FAIL`, A3 is not accepted, and
+B4/Runtime/tool work remains out of scope.

@@ -81,7 +81,8 @@ describe('synchronous audit acknowledgement', () => {
   });
 
   for (const phase of ['ALLOWED', 'EXECUTED', 'LIFECYCLE_INVALIDATED'] as const) {
-    it.each(['throw', 'pending', 'reject', 'thenable-reject', 'already-rejected'])(
+    it.each(['throw', 'pending', 'reject', 'thenable-reject',
+      'thenable-never', 'thenable-getter', 'thenable-call-throw', 'already-rejected'])(
       'rejects %s acknowledgement at ' + phase + ' without awaiting or confirming it', async (kind) => {
         const delayed = gate();
         let rejectionObserved = 0;
@@ -101,6 +102,13 @@ describe('synchronous audit acknowledgement', () => {
             if (event.reason !== phase) return 'write';
             if (kind === 'throw') throw new Error('private sync failure');
             if (kind === 'already-rejected') delayed.reject(new Error('private immediate failure'));
+            if (kind === 'thenable-never') return { then: () => undefined };
+            if (kind === 'thenable-getter') return Object.defineProperty({}, 'then', {
+              get: () => { throw new Error('private getter failure'); },
+            });
+            if (kind === 'thenable-call-throw') return {
+              then: () => { throw new Error('private then failure'); },
+            };
             if (kind === 'thenable-reject') return {
               then: (_done: unknown, fail: (reason: unknown) => void) => delayed.promise.then(
                 () => undefined, fail,

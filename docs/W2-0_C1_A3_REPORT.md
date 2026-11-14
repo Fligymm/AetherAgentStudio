@@ -4,8 +4,11 @@
 **范围：** 真实 Windows 进程身份、后代观测、停止证据、工作区保护；单次真实 Main 生命周期实验。
 **执行基线：** `codex/b3-acceptance-record`，`cd3e93e`，基于 `main` `632db8b`。
 **交付状态：** W2-0 代码、测试、文档与证据位于该基线之上的工作区改动；**未推送、未创建 PR、未合并**。
-**证据根：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwfx3835-f365`
-**证据副本：** [docs/evidence/w2-0/w20-mwfx3835-f365](evidence/w2-0/w20-mwfx3835-f365/README.md)
+**证据根（第一次）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwfx3835-f365`
+**证据副本（第一次）：** [docs/evidence/w2-0/w20-mwfx3835-f365](evidence/w2-0/w20-mwfx3835-f365/README.md)
+**证据根（第二次，含 journal）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwg01w1q-dob3`
+**证据副本（第二次）：** [docs/evidence/w2-0/w20-mwg01w1q-dob3](evidence/w2-0/w20-mwg01w1q-dob3/README.md)
+**控制面记录：** [C1 控制面补齐记录](C1_CONTROL_PLANE.md)
 
 ---
 
@@ -13,12 +16,12 @@
 
 | 项 | 判定 | 理由 |
 |---|---|---|
-| 单次真实生命周期证据 | **PASS（仅限夹具）** | 根与 3 个后代的身份可核验；正常关闭后全部消失；DB 初始化；工作区摘要一致 |
-| **C1** | **FAIL（不变）** | 7 个 C1 条目中仅“停止确认”得到一次夹具内证据；其余未实现/未验证 |
-| **A3（真实生命周期验收）** | **未通过** | 单次、管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools 关闭；无重复/异常矩阵、无安装包/普通用户验证、无人验收 |
+| 单次真实生命周期证据 | **PASS（仅限夹具）** | 第一次与第二次运行均取得根/后代身份；正常关闭后全部消失；DB 初始化；工作区摘要一致；第二次 journal 完整 |
+| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试；生产审计/effect 原子性、Runtime 取消、未注册 work、Job Object 仍未闭合 |
+| **A3（真实生命周期验收）** | **未通过** | 两次均为单次、管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools 关闭；无重复/异常矩阵、无安装包/普通用户验证、无人验收 |
 | B4/Runtime/工具 | **未进入** | C1 门禁未解除；遵守任务书 |
 
-> 结论：这次实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出”，**不能**证明 C1/A3 通过，也不能据此进入 W2-1。
+> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出”，**不能**证明 C1/A3 通过，也不能据此进入 W2-1。第二次运行额外证明 W2-0 启动/关闭路径的 journal 可完整链式校验；它不是生产工具审计/effect 原子性证据。
 
 ---
 
@@ -109,13 +112,13 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 
 | C1 条目 | 本次证据 | 判定 |
 |---|---|---|
-| 异常 thenable | 无 | **FAIL / 未覆盖** |
-| 持久审计与副作用原子性 | 无 | **FAIL / 未覆盖** |
-| 崩溃恢复与对账 | 无 | **FAIL / 未覆盖** |
-| 幂等 | 无 | **FAIL / 未覆盖** |
-| 未注册异步工作 | 无 | **FAIL / 未覆盖** |
-| 超时/取消 | 仅运行器外层超时与强制清理路径；未验证 Main 内部超时/取消 | **FAIL / 未覆盖** |
-| 停止确认 | 单次夹具内根 + 3 后代正常退出证据 | **部分证据；不足以关闭条目** |
+| 异常 thenable | 控制面 `settleThenable`/`withDeadline` 分类；`ToolExecutor` 审计确认矩阵新增 `thenable-never`/getter-throw/call-throw，三阶段各覆盖 | **部分实现；真实 Electron Main 矩阵未做** |
+| 持久审计与副作用原子性 | `lifecycle-journal` 的 intent→effect→commit；第二次 W2-0 spawn/stop journal | **部分实现；生产审计/effect 原子提交未做** |
+| 崩溃恢复与对账 | `recoverJournal`/`reconcileOpenEffect`；崩溃窗口测试 | **部分实现；自动 OS 对账/真实崩溃注入未做** |
+| 幂等 | `runEffectOnce` key/重放/未知结果测试 | **部分实现；生产工具调用幂等未接** |
+| 未注册异步工作 | `AsyncWorkRegistry` seal/拒绝/drain/timeout；既有同步副作用 Probe | **部分实现；生产路径无法检测绕过 registry 的工作** |
+| 超时/取消 | `withDeadline`/registry；W2-0 外层退出/终止超时 | **部分实现；生产 ToolExecutor/Main 取消未做** |
+| 停止确认 | 两次单次夹具内根 + 后代正常退出证据；第二次 journal `COMPLETE` | **部分证据；无 Job Object/handle 证明** |
 
 补充缺口：
 
@@ -123,6 +126,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 - 无重复运行、并发实例、崩溃、卡死、子进程残留矩阵。
 - 无普通用户、无沙箱、真实桌面关闭路径。
 - 无安装包/asar 内路径与依赖解析验证。
+- 控制面模块位于 `scripts/isolation/lifecycle-journal.mjs`，**没有接入生产 `ToolExecutor`**；不得把模块测试当作 C1 关闭。
 
 ---
 
@@ -150,11 +154,14 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | `node --test scripts/isolation/electron-windows-process-observer.test.mjs` | 8/8 通过 |
 | `node --test scripts/isolation/build-entry.test.mjs` | 15/15 通过（含新增 env 逃逸测试） |
 | `node --test --test-name-pattern="Vite 8 alias" scripts/isolation/f2.test.mjs` | 1/1 通过 |
-| `npm run test:unit` | 39 文件 / 881 项通过 |
-| `npm run test:isolation` | **171/171 通过**，0 失败/跳过，212.5 s |
-| 真实生命周期 | 1 次成功；失败现场保留在早期临时根，未清理 |
+| `node --test scripts/isolation/lifecycle-journal.test.mjs` | **9/9 通过**（journal/恢复/幂等/超时取消/registry/thenable） |
+| `npx vitest run tests/tool-executor.test.ts` | **79/79 通过**（含新增 3 类 thenable × 3 阶段） |
+| `npm run test:unit` | **39 文件 / 890 项通过** |
+| `npm run test:isolation` | **180/180 通过**，0 失败/跳过，约 230.9 s |
+| `npm run typecheck` | 退出 0 |
+| 真实生命周期 | 2 次成功（第一次 `w20-mwfx3835-f365`、第二次 `w20-mwg01w1q-dob3`）；失败现场保留在早期临时根，未清理 |
 
-> 首次完整隔离运行曾为 170/171：fixture 的 resolved config 缺少 `base`/`plugins`/`resolve`/`css`，新增的构建前快照逻辑正确拒绝；补齐 fixture 后 171/171。生产校验未被放宽。
+> 首次完整隔离运行曾为 170/171：fixture 的 resolved config 缺少 `base`/`plugins`/`resolve`/`css`，新增的构建前快照逻辑正确拒绝；补齐 fixture 后 171/171。生产校验未被放宽。第二次 W2-0 后加入 9 项 journal 测试，隔离基线变为 180/180。
 
 > 早期失败运行（如 `aas-w20-mwfd729i-a3pr`、`aas-w20-mwfdd6uv-epu5`、`aas-w20-mwfwwwxe-dstu`）分别暴露了依赖解析、构建期工作区变化与查询/清理问题；按“失败保留现场”未删除。
 
@@ -162,14 +169,61 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 
 ## 7. 后续建议（不进入 B4）
 
-1. **先补 C1 的其余 6 项**：优先做 thenable 与审计/副作用原子性，再做崩溃恢复/幂等；停止确认需升级到 Job Object 或进程 handle 级证明。
-2. **把实验夹具产品化前先评审**：`--no-sandbox`、低完整性、依赖复制、DevTools 关闭均不得进入产品启动路径。
-3. **补矩阵**：重复 10 次、并发 2 实例、正常关闭/超时/强杀、子进程残留注入、数据库损坏恢复。
-4. **普通用户与打包验证**：在非管理员账户、安装包/asar、真实依赖解析下重跑；这是 A3 的前置。
-5. **不要用本次单次证据关闭 C1 或启动 W2-1**；若要继续，应先由人工确认 C1 的关闭标准与是否接受“部分证据”。
+1. **C1 控制面已补，但仍需生产接入**：本次新增 journal/恢复/幂等/超时取消/registry/thenable 测试；下一步把同一语义接入生产 `ToolExecutor`，实现审计、外部效果和返回终态的补偿/对账，而不是继续增加隔离层测试。
+2. **停止确认需升级**：当前仍是快照比较；需要 Job Object 或进程 handle 级证明，并覆盖正常关闭、超时、强杀、子进程残留注入。
+3. **把实验夹具产品化前先评审**：`--no-sandbox`、低完整性、依赖复制、DevTools 关闭均不得进入产品启动路径。
+4. **补矩阵**：重复 10 次、并发 2 实例、正常关闭/超时/强杀、子进程残留注入、数据库损坏恢复。
+5. **普通用户与打包验证**：在非管理员账户、安装包/asar、真实依赖解析下重跑；这是 A3 的前置。
+6. **不要用本次证据关闭 C1 或启动 W2-1**；若要继续，应先由人工确认 C1 的关闭标准与是否接受“部分实现”。
 
 ---
 
-## 8. 非声明
+## 8. 补充：C1 控制面与第二次真实运行
+
+### 8.1 新增控制面
+
+`scripts/isolation/lifecycle-journal.mjs` 提供：
+
+- write-ahead chained journal：`.pending` 先 fsync，再用 no-replace hard link 发布 `.json`；读取要求两者一致；
+- `runEffectOnce`：按 key 幂等，intent 后执行，commit/fail 固定分类；未闭合 intent 返回 `outcome-unknown`，不重试；
+- `recoverJournal`/`reconcileOpenEffect`：恢复时报告 open intent，要求调用者用独立证据对账；
+- `withDeadline`/`AsyncWorkRegistry`：固定 `timed-out`/`cancelled`/`rejected` 分类，封口后拒绝新注册；
+- `settleThenable`：getter throw、then call throw、异步拒绝、永不 settle 分类。
+
+**边界：** 这是隔离控制面，不是生产 `ToolExecutor` 的审计/effect 原子提交；registry 也看不到绕过注册的 timer/promise。详见 [C1 控制面补齐记录](C1_CONTROL_PLANE.md)。
+
+### 8.2 第二次真实运行
+
+| 项 | 值 |
+|---|---|
+| runId | `w20-mwg01w1q-dob3` |
+| 根进程 | PID `13872`，创建时间 `2026-11-14T06:07:26.4406580Z` |
+| 后代 | `1140` / `6896` / `8364`，均为 `electron.exe` |
+| 关闭 | DevTools `/json/close/<page>` HTTP 200 |
+| 退出 | code `0`，signal `null` |
+| 停止 | `STOPPED`；`remaining=[]` |
+| 数据库 | 81920 字节，SHA-256 `812b5926aa97ae00efee65eb89fa293c220c436b4d9f4739847e02226547f4d2` |
+| 工作区 | `MATCHED` |
+| journal | 6 个 chained 事件，`COMPLETE` |
+| 证据 | [docs/evidence/w2-0/w20-mwg01w1q-dob3](evidence/w2-0/w20-mwg01w1q-dob3/README.md) |
+
+journal 事件为 `created → spawn intent → spawn committed → stop intent → stop committed → completed`；这证明真实启动/关闭动作前已有 durable 意图，且本次链式校验通过。它**不**证明审计、外部效果与返回终态原子，也不替代 Job Object/handle 停止证明。
+
+### 8.3 更新后的验证
+
+- `lifecycle-journal.test.mjs`：9/9；
+- `tests/tool-executor.test.ts`：79/79（新增 3 类 thenable × 3 审计阶段）；
+- `npm run test:unit`：39 文件 / 890 项；
+- `npm run test:isolation`：180/180，0 失败/跳过；
+- `npm run typecheck`：退出 0；
+- 真实 W2-0：第二次运行 `STOPPED` / `MATCHED` / journal `COMPLETE`。
+
+### 8.4 判定
+
+`C1 = FAIL` 不变；六项控制面为“部分实现”，停止确认为“部分证据”；`A3 = 未通过`。不进入 W2-1/B4/Runtime/工具。
+
+---
+
+## 9. 非声明
 
 本报告不构成阶段验收、合并、发布、生产启动授权或安全认证。`C1 = FAIL`，`A3` 未通过，B4/Runtime/工具未进入；原始证据与临时根保留，等待人工复核或后续实验。

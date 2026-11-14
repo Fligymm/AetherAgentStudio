@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 2026-11-14 / C1 控制面补齐与第二次 W2-0 运行（未验收，C1 仍 FAIL）
+
+- 新增 `scripts/isolation/lifecycle-journal.mjs`：chained write-ahead journal（`.pending` + no-replace `.json`）、`runEffectOnce` 幂等、`recoverJournal`/`reconcileOpenEffect` 崩溃恢复/对账、`withDeadline` 超时/取消、`AsyncWorkRegistry` 注册式异步工作、`settleThenable` 分类；明确不把 durable evidence 当作原子提交。
+- 新增 `scripts/isolation/lifecycle-journal.test.mjs`：9 项测试，覆盖半发布/篡改、重放、崩溃窗口、超时/取消、registry seal/drain、thenable getter/call/异步拒绝/永不 settle。
+- W2-0 运行器在真实 spawn/stop 前后写入 journal；第二次运行 `w20-mwg01w1q-dob3`：根 PID 13872 + 3 个后代，DevTools close HTTP 200，exit 0，`STOPPED`、`MATCHED`、journal `COMPLETE`、DB 81920 字节。
+- `tests/tool-executor.test.ts` 审计确认矩阵新增 `thenable-never`/`thenable-getter`/`thenable-call-throw`，覆盖三个审计阶段。
+- 新增 [C1 控制面记录](C1_CONTROL_PLANE.md)；更新 W2-0 报告、推进书、PROJECT_STATUS、README 与开发台账。
+- 判定：C1 六项为**部分实现**，`C1 = FAIL`、`A3 未通过` 不变；控制面未接入生产 `ToolExecutor`，无 Job Object/handle、重复/并发/异常矩阵、普通用户/安装包验证。
+- 验证：Vitest 39 文件 / **890 项**、隔离 **180/180**、journal 9/9、tool-executor 79/79、`npm run typecheck` 0；未进入 B4/Runtime/工具，未推送/合并。
+
 ### 2026-11-14 / W2-0 C1/A3 真实生命周期夹具实验（未验收，C1 仍 FAIL）
 
 - 新增 `electron-windows-process-observer`：系统进程快照（PID + 创建时间 + 名称）、父子链/后代、PID 复用区分、停止分类；新增 8 项纯测试。
