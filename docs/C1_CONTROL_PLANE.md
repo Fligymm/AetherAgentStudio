@@ -224,7 +224,7 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 
 ### 8.4 数据库损坏矩阵：DatabaseManager 层 10/10 PASS（非 Electron 启动）
 
-新增 `scripts/isolation/database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（5 种模式 × 2 次：文本、全零、仅文件头、确定性伪随机、截断有效库、目录），要求 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变。
+新增 `scripts/isolation/database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（6 种模式：文本、全零、仅文件头、确定性伪随机各 2 次，截断有效库、目录各 1 次），要求 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变。
 
 - matrixId `w20m-db-mwgcur95`，10/10 PASS；
 - `database-corruption.test.ts` 同步扩到 10 变体（2 项）；

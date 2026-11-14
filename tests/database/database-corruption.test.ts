@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DatabaseManager } from '../../src/electron/main/database/database-manager';
 import { DatabaseError } from '../../src/electron/main/database/database-errors';
 
-const tenVariants = [
+const tenCorruptionCases = [
   'text', 'zero', 'header', 'deterministic-random', 'truncated', 'directory',
   'text', 'zero', 'header', 'deterministic-random',
 ] as const;
 
-function corruptBytes(variant: (typeof tenVariants)[number]): Buffer {
+function corruptBytes(variant: (typeof tenCorruptionCases)[number]): Buffer {
   if (variant === 'text') return Buffer.from('not a sqlite database\n'.repeat(64));
   if (variant === 'zero') return Buffer.alloc(4096);
   if (variant === 'header') {
@@ -41,8 +41,8 @@ describe('database corruption fail-closed behavior', () => {
     } finally { manager.close(); }
   });
 
-  it('rejects ten corruption variants without rewriting the database', async () => {
-    for (const [index, variant] of tenVariants.entries()) {
+  it('rejects ten corruption cases across six modes without rewriting the database', async () => {
+    for (const [index, variant] of tenCorruptionCases.entries()) {
       const root = join(directory, `case-${index}`);
       const dataDirectory = join(root, 'data');
       await mkdir(dataDirectory, { recursive: true });

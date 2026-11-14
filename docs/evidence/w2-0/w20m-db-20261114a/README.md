@@ -2,7 +2,7 @@
 
 **判定：** 数据库层 `PASS`；**不是** Electron 启动、C1 或 A3 验收。
 **matrixId：** `w20m-db-mwgcur95`
-**参数：** 10 次独立子进程；5 种损坏模式各 2 次。
+**参数：** 10 次独立子进程；覆盖 6 种损坏模式，前 4 种各 2 次，`truncated`/`directory` 各 1 次。
 **结果：** 10/10 `PASS`；每次均为 `DatabaseError / OPEN_FAILED`，`state=failed`，文件（或目录）未被改写。
 
 ## 1. 覆盖的损坏模式
@@ -16,7 +16,7 @@
 | `truncated` | 先初始化有效数据库，再截断为约一半 |
 | `directory` | 在数据库文件路径放一个目录 |
 
-每种模式重复 2 次（`truncated`/`directory` 各 2 次，前 4 种也各 2 次；共 10 次）。
+`text`、`zero`、`header`、`deterministic-random` 各 2 次；`truncated`、`directory` 各 1 次；共 10 次。
 
 ## 2. 这证明了什么
 

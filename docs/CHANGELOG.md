@@ -9,7 +9,7 @@
 - **并发限制：** `concurrency=2` 是 worker 池；构建串行化后各 run 的 journal 时间窗基本串行，没有证明两个 Electron 根实例同时存活。该限制写入证据 README 与后续矩阵代码（本目录 summary 生成于限制文案加入前）。
 - 证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
 - 新增 `job-object-straggler-matrix.mjs`：父进程分配 Job Object 后派生长期运行孙进程，再关闭 job；10 次 `w20m-straggler-mwgc5z8h` 均 `activeBefore=2`、`activeAfter=0`，10/10 PASS；仅 Job Object 层，不在 Electron 生命周期内。证据：[子进程残留注入](evidence/w2-0/w20m-straggler-20261114a/README.md)。
-- 新增 `database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（5 种模式 × 2 次）；10/10 均 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变（`w20m-db-mwgcur95`）。证据：[数据库层损坏矩阵](evidence/w2-0/w20m-db-20261114a/README.md)；`database-corruption.test.ts` 扩到 2 项（含 10 变体）。
+- 新增 `database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（6 种模式：前 4 种各 2 次，截断/目录各 1 次）；10/10 均 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变（`w20m-db-mwgcur95`）。证据：[数据库层损坏矩阵](evidence/w2-0/w20m-db-20261114a/README.md)；`database-corruption.test.ts` 扩到 2 项（含 10 个 case）。
 - 验证：Vitest **42 文件 / 914 项**（19.96 s）；隔离 **190/190**（0 失败/跳过）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
 - 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor；数据库层矩阵未启动 Electron；残留注入只到 Job Object 层；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
 
