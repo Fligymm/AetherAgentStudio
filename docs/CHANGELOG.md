@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-14 / ToolExecutor durable 路径与 10 次并发矩阵失败（C1 仍 FAIL）
+
+- 新增 `src/electron/main/tools/execution-journal.ts` 与数据库迁移 v6 `tool_execution_journal`：`requestId + toolId + input + identity context`（subject/actor/permissions/policyVersion）的 intent/commit/fail、replay、open-intent `RECONCILE_REQUIRED`、冲突/损坏 fail-closed；结果上限 16 KiB。
+- `ToolExecutor` 可选注入 journal，新增 `AbortSignal`/`timeoutMs`：超时/调用者取消传递到 async 工具；不协作 work 被隔离，但不声称已停止；审计写入与 effect 仍非原子。
+- 新增测试：`tool-executor-durable` 11 项、`execution-journal` 8 项、`database-corruption` 1 项；`tool-lifecycle` 新增取消/信号 3 项；矩阵测试增至 5 项并支持 10 次上限/并发字段。
+- 验证：Vitest **42 文件 / 913 项**；隔离 **188/188**（0 失败/跳过，约 248.0 s）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
+- 10 次/并发 2/2 强制矩阵 `w20m-mwg4kg7y-4f9h`：r4 `JOB_OBJECT_HELPER_TIMEOUT`，矩阵 **FAIL**，未生成 `matrix-summary.json`；失败证据保留在 `docs/evidence/w2-0/w20m-ten-20261114c/`。另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor，仍无生产 composition root；数据库损坏仅单测、子进程残留注入未做。未推送、未创建 PR、未合并、未发布，未进入 B4/Runtime/工具。
+
 ### 2026-11-14 / Job Object 停止证明与 3 次生命周期矩阵（未验收，C1 仍 FAIL）
 
 - 新增 `scripts/isolation/electron-windows-job-object.mjs`：长驻 PowerShell helper 在目标启动前创建 Job Object（`KILL_ON_JOB_CLOSE`），按 PID 分配，提供 `assign`/`query`/`terminate`/`close` 与固定错误码；新增 2 项测试（协议 + 真实 `node` 子进程分配/终止）。

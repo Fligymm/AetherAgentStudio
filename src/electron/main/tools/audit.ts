@@ -56,6 +56,8 @@ export const auditEventSchema = z.strictObject({
     'HIGH_RISK_DENIED', 'APPROVAL_REQUIRED', 'ALLOWED', 'POLICY_ERROR',
     'APPROVAL_UNAVAILABLE', 'APPROVAL_NOT_VALID', 'APPROVAL_CONSUMED',
     'APPROVAL_NOT_APPLICABLE', 'EXECUTED', 'EXECUTION_FAILED', 'OUTPUT_INVALID', 'LIFECYCLE_INVALIDATED',
+    'INVALID_OPTIONS', 'REQUEST_CONFLICT', 'JOURNAL_UNAVAILABLE', 'EXECUTION_OUTCOME_UNKNOWN',
+    'EXECUTION_CANCELLED', 'EXECUTION_TIMED_OUT',
   ]),
   approvalStatus: z.enum(['not_required', 'pending', 'approved', 'denied', 'invalid', 'expired', 'consumed']).optional(),
   executionStatus: z.enum(['not_started', 'awaiting_approval', 'succeeded', 'failed']),

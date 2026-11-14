@@ -24,7 +24,8 @@ export type LifecycleState = 'CREATED' | 'STARTING' | 'RUNNING' | 'RESULT_NOTIFI
   | 'QUARANTINED_UNSETTLED' | 'QUARANTINED_DRAINED';
 export type Violation = 'START_THROWN' | 'START_RETURN_INVALID' | 'DUPLICATE_RESULT'
   | 'QUIESCENT_BEFORE_RESULT' | 'DUPLICATE_QUIESCENT' | 'NOTIFICATION_AFTER_ISOLATION'
-  | 'LATE_NOTIFICATION' | 'REPEATED_START' | 'TASK_SCOPE_FAILED' | 'NOTIFICATION_BEFORE_START';
+  | 'LATE_NOTIFICATION' | 'REPEATED_START' | 'TASK_SCOPE_FAILED' | 'NOTIFICATION_BEFORE_START'
+  | 'CALLER_CANCELLED';
 export interface LifecycleDiagnostic {
   readonly state: LifecycleState;
   readonly startCount: number;
@@ -120,11 +121,13 @@ export class ToolLifecycle {
     this.#refresh();
   }
 
-  startAsync(start: (port: CompletionPort, signal: AbortSignal, tasks: TaskSpawner) => undefined): void {
+  startAsync(start: (port: CompletionPort, signal: AbortSignal, tasks: TaskSpawner) => undefined,
+    signal?: AbortSignal): void {
     if (!this.#begin()) return;
+    const callerSignal = signal ?? new AbortController().signal;
     try {
       const raw: unknown = this.#scope.runRoot((tasks) =>
-        start(this.port, new AbortController().signal, tasks));
+        start(this.port, callerSignal, tasks));
       if (raw !== undefined) { this.#violate('START_RETURN_INVALID'); return; }
       this.#startReturned = true;
     } catch { this.#violate('START_THROWN'); }
@@ -132,6 +135,19 @@ export class ToolLifecycle {
       this.#invocationEnded = true;
       this.#refresh();
     }
+  }
+
+  /** Caller-owned deadline/cancellation: stop accepting this invocation's result. */
+  cancelByCaller(): void {
+    if (this.#state === 'RETURNED' || this.#state === 'QUIESCENT' || this.quarantined) return;
+    this.#violations.add('CALLER_CANCELLED');
+    this.#state = 'QUARANTINED_UNSETTLED';
+    this.#value = undefined;
+    this.#scope.quarantine();
+    this.#scope.sealWhenIdle();
+    // Do not wait for uncooperative work; the returned result is unknown.
+    this.#wake?.();
+    this.#wake = undefined;
   }
 
   async waitForQuiescence(): Promise<undefined> {

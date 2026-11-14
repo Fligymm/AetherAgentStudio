@@ -44,6 +44,22 @@ test('matrix classifies normal and forced runs against fixed evidence', () => {
   assert.deepEqual(failed.failed, ['stop']);
 });
 
+test('matrix supports ten runs and records concurrency two', () => {
+  const runs = Array.from({ length: 10 }, (_, index) => run(`r${index + 1}`));
+  const result = buildMatrixResult({
+    matrixId: 'w20m-ten', runs, concurrency: 2,
+    startedAt: 'a', completedAt: 'b',
+  });
+  assert.equal(result.repeats, 10);
+  assert.equal(result.concurrency, 2);
+  assert.equal(result.status, 'PASS');
+  assert.ok(result.limitations.includes('concurrent-runs-share-one-host'));
+  assert.throws(() => buildMatrixResult({
+    matrixId: 'w20m-eleven', runs: [...runs, run('r11')],
+    startedAt: 'a', completedAt: 'b',
+  }), /MATRIX_RUNS_INVALID/u);
+});
+
 test('matrix refuses incomplete run sets and duplicate ids', () => {
   assert.throws(() => buildMatrixResult({
     matrixId: 'w20m-test', runs: [], startedAt: 'a', completedAt: 'b',

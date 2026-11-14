@@ -12,7 +12,8 @@ import { ToolTaskScope, type OwnedTask, type TaskSpawner } from '../src/electron
 // No external resources. Tests own manual gates or explicitly drained microtasks.
 const review = { tasks: 'Manual completion gate or one explicitly drained microtask',
   owner: 'Lifecycle test', rejection: 'No unowned promises; negative returns are fulfilled',
-  cancellation: 'No cancellation API', cleanup: 'Manual gate before quiescent',
+  cancellation: 'Caller cancellation is cooperative and leaves uncooperative work quarantined',
+  cleanup: 'Manual gate before quiescent',
   evidence: 'Counters, state snapshots and explicit gates in this file; process tests separate' };
 
 function fixture(start: (input: unknown, port: CompletionPort, signal: AbortSignal,
@@ -847,6 +848,44 @@ describe('synchronous task ownership and quarantined drain', () => {
     expect(callback).not.toHaveBeenCalled();
     expect(scope.snapshot()).toMatchObject({ state: 'QUARANTINED', pending: 0, issues: ['ROOT_REENTRY'] });
     expect(scope.commit()).toBe(false);
+  });
+
+  it('wakes a caller cancellation without claiming uncooperative work is isolated', async () => {
+    let port!: CompletionPort;
+    const lifecycle = new ToolLifecycle();
+    lifecycle.startAsync((value, _signal, tasks) => {
+      port = value;
+      tasks.spawn(() => new Promise<never>(() => undefined));
+      return undefined;
+    });
+    lifecycle.cancelByCaller();
+    await lifecycle.waitForQuiescence();
+    expect(lifecycle.snapshot()).toMatchObject({ state: 'QUARANTINED_UNSETTLED',
+      violations: ['CALLER_CANCELLED'], completionAudit: 'not_attempted' });
+    expect(inspectCompletionPort(port)).toMatchObject({ state: 'QUARANTINED_UNSETTLED',
+      taskScope: { state: 'QUARANTINED', pending: 1 } });
+    expect(() => lifecycle.takeValue()).toThrow('LIFECYCLE_NOT_READY');
+  });
+
+  it('ignores caller cancellation after a safe return', async () => {
+    const lifecycle = new ToolLifecycle();
+    lifecycle.startSync(() => ({ ok: true }));
+    await lifecycle.waitForQuiescence();
+    lifecycle.cancelByCaller();
+    expect(lifecycle.snapshot()).toMatchObject({ state: 'QUIESCENT', violations: [] });
+    expect(lifecycle.takeValue()).toEqual({ ok: true });
+  });
+
+  it('passes the caller signal to async tools instead of an isolated private signal', async () => {
+    const controller = new AbortController();
+    let seen: AbortSignal | undefined;
+    const lifecycle = new ToolLifecycle();
+    lifecycle.startAsync((port, signal) => {
+      seen = signal;
+      port.complete({ ok: true }); port.quiescent(); return undefined;
+    }, controller.signal);
+    await lifecycle.waitForQuiescence();
+    expect(seen).toBe(controller.signal);
   });
 });
 

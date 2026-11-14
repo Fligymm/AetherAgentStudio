@@ -20,7 +20,7 @@ describe('DatabaseManager', () => {
     const second = new DatabaseManager(directory);
     await second.initialize();
     expect(second.currentState).toBe('ready');
-    expect(second.getConnection().prepare('SELECT version FROM schema_migrations').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }]);
+    expect(second.getConnection().prepare('SELECT version FROM schema_migrations').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }]);
     second.close();
   });
 
@@ -92,7 +92,7 @@ describe('DatabaseManager', () => {
     await Promise.all([first, second]);
 
     expect(manager.currentState).toBe('ready');
-    expect(manager.getConnection().prepare('SELECT version FROM schema_migrations').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }]);
+    expect(manager.getConnection().prepare('SELECT version FROM schema_migrations').all()).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }]);
     manager.close();
   });
 

@@ -244,6 +244,49 @@ Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 
 
 ---
 
-## 9. 非声明
+## 9. 后续补充：ToolExecutor durable 路径与 10 次矩阵失败（2026-11-14）
+
+### 10.1 类级实现
+
+新增 `src/electron/main/tools/execution-journal.ts`、迁移 v6 与 `ToolExecutor` 可选 journal 注入：
+
+- `requestId + toolId + input + identity context`（subject/actor/permissions/policyVersion）的 intent/commit/fail；
+- 已提交 replay；open intent 返回 `EXECUTION_OUTCOME_UNKNOWN`；tool/input/context 冲突 fail-closed；
+- open intent 由 `recover()` 报告 `RECONCILE_REQUIRED`，不自动重试；
+- 协作式 `AbortSignal`/`timeoutMs`；不协作的 work 被隔离但不声称停止；
+- 新增 `tests/tool-executor-durable.test.ts` 11 项、`tests/execution-journal.test.ts` 8 项、`tests/database/database-corruption.test.ts` 1 项。
+
+**边界：** Main 尚未创建 `ToolExecutor`/工具 IPC，因此这是类级 durable 路径，不是生产 composition root 接入。审计写入仍与外部 effect 非原子；已提交结果会在审批消费前 replay，但并发竞态下仍可能先消费审批再发现 `unknown`；`result_json` 保存工具投影输出，接入前需敏感数据分类/脱敏或加密。
+
+### 10.2 10 次/并发 2 矩阵失败
+
+命令：
+
+```text
+node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=2 --force-runs=2 --output=docs/evidence/w2-0/w20m-ten-20261114c
+```
+
+- matrixId `w20m-mwg4kg7y-4f9h`，10 次/并发 2/2 次强制；
+- r4 在 Job Object helper 启动阶段超时：`JOB_OBJECT_HELPER_TIMEOUT`；
+- 没有生成 `matrix-summary.json`，失败写入 `matrix-failure.json`；其余 run 目录/临时根保留，未拼成 PASS；
+- 另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除出证据。
+
+证据：[10 次矩阵失败记录](evidence/w2-0/w20m-ten-20261114c/README.md)。
+
+### 10.3 更新后的验证
+
+- `npm run test:unit`：**42 文件 / 913 项**；
+- `npm run test:isolation`：**188/188**，0 失败/跳过，约 248.0 s；
+- `tool-executor` 79/79；durable 11/11；journal 8/8；database corruption 1/1；matrix 5/5；
+- `npm run typecheck`、Main `tsc`、`npm run lint`、`npm run build` 退出 0；
+- 10 次/并发 2 矩阵：**FAIL（helper 超时）**，未取得全绿证据。
+
+### 10.4 判定
+
+`C1 = FAIL`、`A3 = 未通过` 不变；停止确认仍为部分证据/矩阵失败；不进入 W2-1/B4/Runtime/工具。
+
+---
+
+## 10. 非声明
 
 本报告不构成阶段验收、合并、发布、生产启动授权或安全认证。`C1 = FAIL`，`A3` 未通过，B4/Runtime/工具未进入；原始证据与临时根保留，等待人工复核或后续实验。

@@ -1,0 +1,22 @@
+{
+  "schema": "aas-w2-0-matrix-failure/1",
+  "matrixId": "w20m-mwg4cmwu-1cqv",
+  "startedAt": "2026-11-14T08:03:31.710Z",
+  "completedAt": "2026-11-14T08:04:31.120Z",
+  "repeats": 10,
+  "concurrency": 2,
+  "failures": [
+    {
+      "index": 0,
+      "runId": "w20m-mwg4cmwu-1cqv-r1",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-fsIFST\\w20m-mwg4cmwu-1cqv-r1",
+      "code": "WORKSPACE_CHANGED"
+    },
+    {
+      "index": 1,
+      "runId": "w20m-mwg4cmwu-1cqv-r2",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AfDEaj\\w20m-mwg4cmwu-1cqv-r2",
+      "code": "WORKSPACE_CHANGED"
+    }
+  ]
+}

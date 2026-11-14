@@ -13,7 +13,7 @@ import { runLifecycleExperiment } from './electron-lifecycle-run.mjs';
  */
 
 const RUN_ID = /^[A-Za-z0-9-]{1,80}$/u;
-const MAX_RUNS = 6;
+const MAX_RUNS = 10;
 
 export function evaluateMatrixRun(run, { stopMode = 'devtools' } = {}) {
   if (!run || typeof run !== 'object') throw new Error('MATRIX_RUN_INVALID');
@@ -48,12 +48,15 @@ export function evaluateMatrixRun(run, { stopMode = 'devtools' } = {}) {
   };
 }
 
-export function buildMatrixResult({ matrixId, runs, forceRuns = 0, startedAt, completedAt }) {
+export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency = 1,
+  startedAt, completedAt }) {
   if (typeof matrixId !== 'string' || !RUN_ID.test(matrixId)) throw new Error('MATRIX_ID_INVALID');
   if (!Array.isArray(runs) || runs.length < 1 || runs.length > MAX_RUNS)
     throw new Error('MATRIX_RUNS_INVALID');
   if (!Number.isSafeInteger(forceRuns) || forceRuns < 0 || forceRuns >= runs.length)
     throw new Error('MATRIX_FORCE_RUNS_INVALID');
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > runs.length)
+    throw new Error('MATRIX_CONCURRENCY_INVALID');
   const ids = new Set();
   for (const run of runs) {
     if (!run || typeof run.runId !== 'string' || !RUN_ID.test(run.runId))
@@ -73,6 +76,7 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, startedAt, co
     repeats: runs.length,
     normalRuns: normal,
     forceRuns,
+    concurrency,
     status: evaluated.every((run) => run.verdict === 'PASS') ? 'PASS' : 'FAIL',
     runs: evaluated,
     limitations: [
@@ -80,7 +84,8 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, startedAt, co
       'not-a-c1-or-a3-acceptance',
       'same-admin-low-integrity-environment',
       'job-object-assigned-after-spawn',
-      'matrix-does-not-cover-database-corruption-or-concurrency',
+      ...(concurrency > 1 ? ['concurrent-runs-share-one-host'] : ['serial-runs-only']),
+      'matrix-does-not-cover-database-corruption-or-straggler-injection',
       'raw-run-directories-retained-under-the-system-temp-directory',
     ],
   };
@@ -214,7 +219,7 @@ export async function runLifecycleMatrix({
     fs.mkdirSync(target, { mode: 0o700 });
     const failure = {
       schema: 'aas-w2-0-matrix-failure/1', matrixId: id,
-      startedAt, completedAt: new Date().toISOString(), repeats, failures,
+      startedAt, completedAt: new Date().toISOString(), repeats, concurrency, failures,
     };
     fs.writeFileSync(path.join(target, 'matrix-failure.json'),
       `${JSON.stringify(failure, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
@@ -222,7 +227,8 @@ export async function runLifecycleMatrix({
       { cause: new Error(failures[0].code) });
   }
   const result = buildMatrixResult({
-    matrixId: id, runs, forceRuns, startedAt, completedAt: new Date().toISOString(),
+    matrixId: id, runs, forceRuns, concurrency,
+    startedAt, completedAt: new Date().toISOString(),
   });
   fs.mkdirSync(target, { mode: 0o700 });
   fs.writeFileSync(path.join(target, 'matrix-summary.json'),

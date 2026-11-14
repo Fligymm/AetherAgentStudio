@@ -6,7 +6,7 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 
 截至 **2026-11-14**，项目已具备可运行桌面骨架、受控 IPC、SQLite 持久化（Agent、模型配置、设置）、Provider 连接测试、凭据安全存储和一次性模型调用；B1、B2 已按已定义范围人工验收。
 
-尚未形成产品闭环：Phase 4 的 Agent 配置闭环（手工创建+模板、portable 导入/导出、受控自然语言生成）已验收并合并到 `main`，但 Agent Runtime、运行记录、工具生产装配和 Windows 安装器仍未实现。隔离专项仍为 **C1 = FAIL、B3 关闭、A3 未通过**；W2-0 已完成 2 次单次 + 3 次矩阵真实生命周期夹具实验（含 journal、Job Object 活动进程计数与强制终止路径），但仍是管理员/Low Integrity 夹具，不足以关闭门禁；PR #9 已合并（`0dda8ed`），B3 合并至 `153c288`。C1 控制面与剩余缺口见 [C1 控制面](docs/C1_CONTROL_PLANE.md)，矩阵证据见 [矩阵目录](docs/evidence/w2-0/w20m-job-20261114b/README.md)。
+尚未形成产品闭环：Phase 4 的 Agent 配置闭环（手工创建+模板、portable 导入/导出、受控自然语言生成）已验收并合并到 `main`，但 Agent Runtime、运行记录、工具生产装配和 Windows 安装器仍未实现。隔离专项仍为 **C1 = FAIL、B3 关闭、A3 未通过**；W2-0 已完成 2 次单次 + 3 次矩阵真实生命周期夹具实验（含 journal、Job Object 活动进程计数与强制终止路径），`ToolExecutor` 已支持可选 durable journal/幂等/协作取消，但 Main 尚未装配；10 次/并发 2 矩阵在 r4 因 `JOB_OBJECT_HELPER_TIMEOUT` 失败。夹具仍是管理员/Low Integrity，不足以关闭门禁；PR #9 已合并（`0dda8ed`），B3 合并至 `153c288`。C1 控制面与剩余缺口见 [C1 控制面](docs/C1_CONTROL_PLANE.md)，矩阵证据见 [3 次矩阵](docs/evidence/w2-0/w20m-job-20261114b/README.md) 与 [10 次失败记录](docs/evidence/w2-0/w20m-ten-20261114c/README.md)。
 
 - 当前进度、审查发现与 W0–W3 任务队列：[任务推进书](docs/任务推进书.md)
 - 阶段状态与验证记录：[开发状态台账](docs/实时任务开发记录.md)
