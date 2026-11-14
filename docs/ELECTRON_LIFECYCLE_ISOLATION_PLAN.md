@@ -839,5 +839,31 @@ close HTTP 200, exit 0, `STOPPED`, `MATCHED`, database 81920 bytes and a
 This remains a preparation/control-plane result. The module is not imported by
 production `ToolExecutor`; journaling is not an atomic commit with audit or an
 external effect; the registry cannot detect work that bypasses it; and stop
-proof is still snapshot-based. C1 stays `FAIL`, A3 is not accepted, and
+proof is only partial. C1 stays `FAIL`, A3 is not accepted, and
 B4/Runtime/tool work remains out of scope.
+
+Windows Job Object supervision was added in
+`scripts/isolation/electron-windows-job-object.mjs`. A long-lived PowerShell
+helper creates the job before the target starts, assigns the target by PID, and
+queries `ActiveProcesses`; it can terminate the job by handle. The run
+`w20-mwg18lbb-8ylr` reported active 1 before stop and 0 after stop, with root PID
+17644 and three descendants absent. The earlier false `DESCENDANTS_REMAIN` from
+PID reuse was fixed by excluding candidates whose creation time predates the
+root.
+
+`scripts/isolation/electron-lifecycle-matrix.mjs` ran three real cases
+(`w20m-mwg23zan-b5ao`): two DevTools-close runs classified `STOPPED` and one
+Job Object force-termination run classified `TERMINATED_ABSENT`; all three had
+`EMPTY_AFTER_STOP`, a complete journal, and matched workspace. The first
+aggregation incorrectly required exit code 0 for the forced run; the same raw
+evidence was re-evaluated after fixing that check, with the original FAIL
+retained in `.previous.json`.
+
+Limitations remain: assignment occurs after spawn, so a pre-assignment
+descendant can escape; breakaway is not excluded; active-process count is not a
+per-handle termination proof; the matrix has only three runs, one machine, an
+administrator/Low Integrity fixture, and no concurrent, corruption, ordinary
+user, or installer coverage. Evidence is under
+`docs/evidence/w2-0/w20-mwg18lbb-8ylr/` and
+`docs/evidence/w2-0/w20m-job-20261114b/`. C1 stays `FAIL`, A3 is not accepted,
+and B4/Runtime/tool work remains out of scope.

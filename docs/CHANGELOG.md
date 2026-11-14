@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 2026-11-14 / Job Object 停止证明与 3 次生命周期矩阵（未验收，C1 仍 FAIL）
+
+- 新增 `scripts/isolation/electron-windows-job-object.mjs`：长驻 PowerShell helper 在目标启动前创建 Job Object（`KILL_ON_JOB_CLOSE`），按 PID 分配，提供 `assign`/`query`/`terminate`/`close` 与固定错误码；新增 2 项测试（协议 + 真实 `node` 子进程分配/终止）。
+- W2-0 运行器接入 Job Object：spawn 后分配并记录活动进程数，停止后再次查询；新增 `job-assign` journal intent/commit；强制模式可按 job 终止并记录 `FORCED_TERMINATION`。
+- 修复停止判定：`descendantsOf` 按创建时间排除早于根进程的 PID 复用“后代”；新增 observer 回归测试，避免旧进程被误判为 `DESCENDANTS_REMAIN`。
+- 新增 `scripts/isolation/electron-lifecycle-matrix.mjs`：真实执行 N 次运行（正常/强制混合）、固定判定、失败保留、证据复制与 SHA-256；新增 4 项测试。矩阵首次把强制退出码 1 误判为失败，修正后以同一批实际证据重评估为 PASS，原 FAIL 保存在 `.previous.json`。
+- 真实运行：Job Object 单次 `w20-mwg18lbb-8ylr`（PID 17644 + 3 后代，active 1→0，`STOPPED`）；矩阵 `w20m-mwg23zan-b5ao`（2 次 `STOPPED` + 1 次 `TERMINATED_ABSENT`，均 `EMPTY_AFTER_STOP`、journal `COMPLETE`、工作区 `MATCHED`）。
+- 证据：[Job Object 单次](evidence/w2-0/w20-mwg18lbb-8ylr/README.md)、[3 次矩阵](evidence/w2-0/w20m-job-20261114b/README.md)。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Job Object 分配在 spawn 后，不能证明无 breakaway；矩阵仅 3 次、单机管理员/Low Integrity；生产 `ToolExecutor` 未接入。
+- 验证：Vitest 39 文件 / **890 项**、隔离 **187/187**、journal 9/9、job-object 2/2、matrix 4/4、observer 9/9、tool-executor 79/79、`npm run typecheck` 0；未进入 B4/Runtime/工具，未推送/合并。
+
 ### 2026-11-14 / C1 控制面补齐与第二次 W2-0 运行（未验收，C1 仍 FAIL）
 
 - 新增 `scripts/isolation/lifecycle-journal.mjs`：chained write-ahead journal（`.pending` + no-replace `.json`）、`runEffectOnce` 幂等、`recoverJournal`/`reconcileOpenEffect` 崩溃恢复/对账、`withDeadline` 超时/取消、`AsyncWorkRegistry` 注册式异步工作、`settleThenable` 分类；明确不把 durable evidence 当作原子提交。

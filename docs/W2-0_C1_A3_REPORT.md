@@ -1,13 +1,16 @@
 # W2-0 C1/A3 生命周期收口报告
 
 **日期：** 2026-11-14（Asia/Shanghai）
-**范围：** 真实 Windows 进程身份、后代观测、停止证据、工作区保护；单次真实 Main 生命周期实验。
-**执行基线：** `codex/b3-acceptance-record`，`cd3e93e`，基于 `main` `632db8b`。
-**交付状态：** W2-0 代码、测试、文档与证据已本地提交（`171cad5`，未推送、未创建 PR、未合并）。
+**范围：** 真实 Windows 进程身份、后代观测、停止证据、工作区保护；2 次单次 + 3 次矩阵真实 Main 生命周期实验。
+**执行基线：** `codex/b3-acceptance-record`，`cd3e93e`，基于 `main` `632db8b`；本轮在 `codex/w2-0-c1-a3` 上继续。
+**交付状态：** W2-0 代码、测试、文档与证据已本地提交（见 `git log`），未推送、未创建 PR、未合并。
 **证据根（第一次）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwfx3835-f365`
 **证据副本（第一次）：** [docs/evidence/w2-0/w20-mwfx3835-f365](evidence/w2-0/w20-mwfx3835-f365/README.md)
 **证据根（第二次，含 journal）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwg01w1q-dob3`
 **证据副本（第二次）：** [docs/evidence/w2-0/w20-mwg01w1q-dob3](evidence/w2-0/w20-mwg01w1q-dob3/README.md)
+**证据根（Job Object 单次）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwg18lbb-8ylr`
+**证据副本（Job Object 单次）：** [docs/evidence/w2-0/w20-mwg18lbb-8ylr](evidence/w2-0/w20-mwg18lbb-8ylr/README.md)
+**证据副本（3 次矩阵）：** [docs/evidence/w2-0/w20m-job-20261114b](evidence/w2-0/w20m-job-20261114b/README.md)
 **控制面记录：** [C1 控制面补齐记录](C1_CONTROL_PLANE.md)
 
 ---
@@ -16,12 +19,12 @@
 
 | 项 | 判定 | 理由 |
 |---|---|---|
-| 单次真实生命周期证据 | **PASS（仅限夹具）** | 第一次与第二次运行均取得根/后代身份；正常关闭后全部消失；DB 初始化；工作区摘要一致；第二次 journal 完整 |
-| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试；生产审计/effect 原子性、Runtime 取消、未注册 work、Job Object 仍未闭合 |
-| **A3（真实生命周期验收）** | **未通过** | 两次均为单次、管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools 关闭；无重复/异常矩阵、无安装包/普通用户验证、无人验收 |
+| 单次真实生命周期证据 | **PASS（仅限夹具）** | 第一、第二、Job Object 单次运行均取得根/后代身份；正常关闭后全部消失；DB 初始化；工作区摘要一致；journal 完整；Job Object 活动进程归零 |
+| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object 与 3 次矩阵；生产审计/effect 原子性、Runtime 取消、未注册 work、普通用户/安装包、≥10 次与并发矩阵仍未闭合 |
+| **A3（真实生命周期验收）** | **未通过** | 3 次矩阵仍是单机管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools/Job Object 关闭；无普通用户/安装包、无数据库损坏/并发矩阵、无人工验收 |
 | B4/Runtime/工具 | **未进入** | C1 门禁未解除；遵守任务书 |
 
-> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出”，**不能**证明 C1/A3 通过，也不能据此进入 W2-1。第二次运行额外证明 W2-0 启动/关闭路径的 journal 可完整链式校验；它不是生产工具审计/effect 原子性证据。
+> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出；Job Object 活动进程计数归零”；强制运行只证明 handle 级 job 终止路径可执行。**不能**证明 C1/A3 通过，也不能据此进入 W2-1。
 
 ---
 
@@ -118,12 +121,12 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 幂等 | `runEffectOnce` key/重放/未知结果测试 | **部分实现；生产工具调用幂等未接** |
 | 未注册异步工作 | `AsyncWorkRegistry` seal/拒绝/drain/timeout；既有同步副作用 Probe | **部分实现；生产路径无法检测绕过 registry 的工作** |
 | 超时/取消 | `withDeadline`/registry；W2-0 外层退出/终止超时 | **部分实现；生产 ToolExecutor/Main 取消未做** |
-| 停止确认 | 两次单次夹具内根 + 后代正常退出证据；第二次 journal `COMPLETE` | **部分证据；无 Job Object/handle 证明** |
+| 停止确认 | 2 次单次 + 3 次矩阵（2 正常/1 强制）；Job Object 活动进程 1→0；journal `COMPLETE` | **部分证据；Job Object 分配在 spawn 后，无 breakaway 证明，无 ≥10/并发矩阵** |
 
 补充缺口：
 
-- 无 Job Object / 进程 handle 级证明，只有快照比较。
-- 无重复运行、并发实例、崩溃、卡死、子进程残留矩阵。
+- Job Object 分配在 spawn 后；不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 不是逐 handle 证明。
+- 矩阵只有 3 次、单机管理员/Low Integrity；无并发 2 实例、数据库损坏、卡死/子进程残留注入矩阵。
 - 无普通用户、无沙箱、真实桌面关闭路径。
 - 无安装包/asar 内路径与依赖解析验证。
 - 控制面模块位于 `scripts/isolation/lifecycle-journal.mjs`，**没有接入生产 `ToolExecutor`**；不得把模块测试当作 C1 关闭。
@@ -151,17 +154,21 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 
 | 检查 | 结果 |
 |---|---|
-| `node --test scripts/isolation/electron-windows-process-observer.test.mjs` | 8/8 通过 |
+| `node --test scripts/isolation/electron-windows-process-observer.test.mjs` | **9/9 通过**（含 PID 复用过滤） |
 | `node --test scripts/isolation/build-entry.test.mjs` | 15/15 通过（含新增 env 逃逸测试） |
 | `node --test --test-name-pattern="Vite 8 alias" scripts/isolation/f2.test.mjs` | 1/1 通过 |
 | `node --test scripts/isolation/lifecycle-journal.test.mjs` | **9/9 通过**（journal/恢复/幂等/超时取消/registry/thenable） |
+| `node --test scripts/isolation/electron-windows-job-object.test.mjs` | **2/2 通过**（协议 + 真实进程分配/终止） |
+| `node --test scripts/isolation/electron-lifecycle-matrix.test.mjs` | **4/4 通过**（判定、失败保留、复制、重评估） |
 | `npx vitest run tests/tool-executor.test.ts` | **79/79 通过**（含新增 3 类 thenable × 3 阶段） |
 | `npm run test:unit` | **39 文件 / 890 项通过** |
-| `npm run test:isolation` | **180/180 通过**，0 失败/跳过，约 274.2 s |
+| `npm run test:isolation` | **187/187 通过**，0 失败/跳过，约 333.0 s |
 | `npm run typecheck` | 退出 0 |
-| 真实生命周期 | 2 次成功（第一次 `w20-mwfx3835-f365`、第二次 `w20-mwg01w1q-dob3`）；失败现场保留在早期临时根，未清理 |
+| `npm run lint` | 退出 0 |
+| `npm run build` | 退出 0（Vite 原生 config 加载提示为既有非阻断告警） |
+| 真实生命周期 | 2 次单次（`w20-mwg01w1q-dob3`、`w20-mwg18lbb-8ylr`）+ 3 次矩阵；失败现场保留，未清理 |
 
-> 首次完整隔离运行曾为 170/171：fixture 的 resolved config 缺少 `base`/`plugins`/`resolve`/`css`，新增的构建前快照逻辑正确拒绝；补齐 fixture 后 171/171。生产校验未被放宽。第二次 W2-0 后加入 9 项 journal 测试，隔离基线变为 180/180。
+> 首次完整隔离运行曾为 170/171：fixture 的 resolved config 缺少 `base`/`plugins`/`resolve`/`css`，新增的构建前快照逻辑正确拒绝；补齐 fixture 后 171/171。生产校验未被放宽。后续新增 journal/Job Object/矩阵测试，隔离基线变为 187/187。
 
 > 早期失败运行（如 `aas-w20-mwfd729i-a3pr`、`aas-w20-mwfdd6uv-epu5`、`aas-w20-mwfwwwxe-dstu`）分别暴露了依赖解析、构建期工作区变化与查询/清理问题；按“失败保留现场”未删除。
 
@@ -170,9 +177,9 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 ## 7. 后续建议（不进入 B4）
 
 1. **C1 控制面已补，但仍需生产接入**：本次新增 journal/恢复/幂等/超时取消/registry/thenable 测试；下一步把同一语义接入生产 `ToolExecutor`，实现审计、外部效果和返回终态的补偿/对账，而不是继续增加隔离层测试。
-2. **停止确认需升级**：当前仍是快照比较；需要 Job Object 或进程 handle 级证明，并覆盖正常关闭、超时、强杀、子进程残留注入。
+2. **停止证明已升级到 Job Object 计数**：3 次矩阵与单次运行均得到 `EMPTY_AFTER_STOP`；仍需证明分配前无后代逃逸/无 breakaway，并覆盖超时、强杀、子进程残留注入。
 3. **把实验夹具产品化前先评审**：`--no-sandbox`、低完整性、依赖复制、DevTools 关闭均不得进入产品启动路径。
-4. **补矩阵**：重复 10 次、并发 2 实例、正常关闭/超时/强杀、子进程残留注入、数据库损坏恢复。
+4. **矩阵已到 3 次，仍需扩展**：重复 ≥10、并发 2 实例、数据库损坏恢复、子进程残留注入；当前 3 次只覆盖 2 正常 + 1 强制。
 5. **普通用户与打包验证**：在非管理员账户、安装包/asar、真实依赖解析下重跑；这是 A3 的前置。
 6. **不要用本次证据关闭 C1 或启动 W2-1**；若要继续，应先由人工确认 C1 的关闭标准与是否接受“部分实现”。
 
@@ -212,13 +219,26 @@ journal 事件为 `created → spawn intent → spawn committed → stop intent 
 ### 8.3 更新后的验证
 
 - `lifecycle-journal.test.mjs`：9/9；
+- `electron-windows-job-object.test.mjs`：2/2；
+- `electron-lifecycle-matrix.test.mjs`：4/4；
+- `electron-windows-process-observer.test.mjs`：9/9（含 PID 复用过滤）；
 - `tests/tool-executor.test.ts`：79/79（新增 3 类 thenable × 3 审计阶段）；
 - `npm run test:unit`：39 文件 / 890 项；
-- `npm run test:isolation`：180/180，0 失败/跳过；
+- `npm run test:isolation`：187/187，0 失败/跳过；
 - `npm run typecheck`：退出 0；
-- 真实 W2-0：第二次运行 `STOPPED` / `MATCHED` / journal `COMPLETE`。
+- 真实 W2-0：2 次单次 + 3 次矩阵；正常 `STOPPED`、强制 `TERMINATED_ABSENT`、Job Object 均 `EMPTY_AFTER_STOP`、journal `COMPLETE`。
 
-### 8.4 判定
+### 8.4 Job Object 与矩阵
+
+`electron-windows-job-object.mjs` 在目标启动前创建 Job Object，设置 kill-on-close；目标启动后按 PID 分配，查询 `ActiveProcesses`。单次运行 `w20-mwg18lbb-8ylr` 中，分配后 `active=1`，停止后 `active=0`，根 PID `17644` 与 3 个后代全部消失。
+
+`electron-lifecycle-matrix.mjs` 执行 3 次真实运行：2 次 DevTools 正常关闭、1 次 Job Object 强制终止。三次均 `EMPTY_AFTER_STOP`、journal `COMPLETE`、工作区 `MATCHED`；强制运行数据库仅 4096 字节，不能当作正常初始化。
+
+矩阵首次聚合把强制退出码 `1` 误判为失败；修正后以同一批实际证据重评估为 `PASS`，原 `FAIL` 保存在 `matrix-summary.previous.json` / `matrix-evidence.previous.json`。这不是重跑，也不是新证据。
+
+Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 也不是逐 handle 证明。矩阵仍只有 3 次、单机、管理员/Low Integrity，不覆盖 ≥10 次、并发 2 实例、数据库损坏或子进程残留注入。
+
+### 8.5 判定
 
 `C1 = FAIL` 不变；六项控制面为“部分实现”，停止确认为“部分证据”；`A3 = 未通过`。不进入 W2-1/B4/Runtime/工具。
 

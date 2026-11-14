@@ -159,3 +159,15 @@
 4. 单次实验原始证据与可复核副本。
 5. `docs/W2-0_C1_A3_REPORT.md`，包含逐项判定、限制与后续。
 6. 开发台账/状态文件中的事实更新；**不**把 C1/A3 标为通过。
+
+---
+
+## 7. 追加执行（2026-11-14，未改变判定）
+
+本计划第 4.2 节的“仅单次、无 Job Object、无矩阵”描述的是计划首次执行时的事实。后续已追加：
+
+- Job Object 单次运行 `w20-mwg18lbb-8ylr`：根 PID 17644 + 3 个后代，停止前后 `ActiveProcesses` 1→0，`STOPPED`；
+- 3 次矩阵 `w20m-mwg23zan-b5ao`：2 次正常 `STOPPED` + 1 次强制 `TERMINATED_ABSENT`，均 `EMPTY_AFTER_STOP` / journal `COMPLETE` / 工作区 `MATCHED`；
+- 过程缺陷：矩阵首次把强制退出码 1 误判为失败，修正后以同一批实际证据重评估为 PASS，原 FAIL 保存在 `.previous.json`；未重跑、未改写单次原始证据。
+
+这些追加把“停止证据”从单次快照提升到 Job Object 活动计数 + 3 次矩阵，但 **C1 仍 FAIL、A3 仍不通过**：Job Object 分配在 spawn 后、无 breakaway 证明、矩阵仅 3 次且为单机管理员/Low Integrity、生产 `ToolExecutor` 未接入、无普通用户/安装包/人工验收。证据见 `docs/evidence/w2-0/w20-mwg18lbb-8ylr/`、`docs/evidence/w2-0/w20m-job-20261114b/`。

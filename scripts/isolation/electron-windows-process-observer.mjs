@@ -96,9 +96,15 @@ export function descendantsOf(processes, rootPid) {
   const seen = new Set([rootPid]);
   const queue = [rootPid];
   const descendants = [];
+  const rootCreated = root.creationTime === null ? null : Date.parse(root.creationTime);
   while (queue.length) {
     const parent = queue.shift();
     for (const child of children.get(parent) ?? []) {
+      // Windows reuses PIDs. A process that predates the root cannot be its
+      // child even when the snapshot currently reports the reused PID as parent.
+      const childCreated = child.creationTime === null ? null : Date.parse(child.creationTime);
+      if (Number.isFinite(rootCreated) && Number.isFinite(childCreated)
+        && childCreated < rootCreated) continue;
       if (seen.has(child.pid)) fail('PROCESS_TREE_CYCLE_OR_DUPLICATE');
       seen.add(child.pid);
       descendants.push(child);
@@ -155,6 +161,6 @@ export const WINDOWS_PROCESS_LIMITATIONS = Object.freeze([
   'snapshot-not-atomic',
   'wmi-creation-time-resolution',
   'pid-reuse-distinguished-by-creation-time',
-  'no-job-object-or-handle-proof',
+  'observer-does-not-use-job-object',
   'query-success-for-one-instant-only',
 ]);

@@ -20,6 +20,7 @@ import {
   captureWindowsProcessSnapshot, evaluateStopEvidence,
 } from './electron-windows-process-observer.mjs';
 import { evaluateWorkspaceProtection } from './electron-workspace-protection.mjs';
+import { createJobObjectSupervisor } from './electron-windows-job-object.mjs';
 import {
   appendJournalEvent, createJournal, recoverJournal,
 } from './lifecycle-journal.mjs';
@@ -157,11 +158,29 @@ function writeEvidence(directory, name, value) {
   return file;
 }
 
-export async function runLifecycleExperiment() {
+const jobFailure = (error) => {
+  const message = error instanceof Error ? error.message : '';
+  return /^JOB_[A-Z0-9_]{1,80}$/u.test(message) ? message : 'JOB_OBJECT_FAILED';
+};
+
+export async function runLifecycleExperiment(options = {}) {
   if (process.platform !== 'win32') throw new Error('WINDOWS_REQUIRED');
+  if (options === null || typeof options !== 'object' || Array.isArray(options))
+    throw new Error('LIFECYCLE_OPTIONS_INVALID');
+  const allowed = new Set(['runId', 'root', 'useJobObject', 'stopMode', 'matrixRun']);
+  if (Object.keys(options).some((key) => !allowed.has(key)))
+    throw new Error('LIFECYCLE_OPTION_UNKNOWN');
+  const useJobObject = options.useJobObject ?? true;
+  const stopMode = options.stopMode ?? 'devtools';
+  const matrixRun = options.matrixRun ?? false;
+  if (typeof useJobObject !== 'boolean' || !['devtools', 'force'].includes(stopMode)
+    || typeof matrixRun !== 'boolean')
+    throw new Error('LIFECYCLE_OPTION_INVALID');
   const repository = process.cwd();
-  const runId = `w20-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
-  const root = path.join(fs.realpathSync.native(os.tmpdir()), `aas-${runId}`);
+  const runId = options.runId ?? `w20-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+  if (typeof runId !== 'string' || !/^[A-Za-z0-9-]{1,80}$/u.test(runId))
+    throw new Error('LIFECYCLE_RUN_ID_INVALID');
+  const root = options.root ?? path.join(fs.realpathSync.native(os.tmpdir()), `aas-${runId}`);
   const baseline = workspaceSnapshot(repository, protectedFiles);
   trace('workspace-baseline');
   const baselineDigest = digest(baseline);
@@ -193,6 +212,17 @@ export async function runLifecycleExperiment() {
   const journal = createJournal(
     path.join(prepared.layout.directories.rawEvidence, 'lifecycle-journal'), { runId });
   trace('journal-created');
+  let job = null;
+  if (useJobObject) {
+    try {
+      job = await createJobObjectSupervisor({
+        directory: prepared.layout.directories.rawEvidence, timeoutMs: 15000,
+      });
+    } catch (error) {
+      throw new Error(jobFailure(error), { cause: error });
+    }
+    trace('job-object-ready');
+  }
 
   let child;
   let cleanupPid = null;
@@ -246,6 +276,30 @@ export async function runLifecycleExperiment() {
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('INVALID_CHILD_PID');
   cleanupPid = pid;
 
+  let jobAssignment = { status: useJobObject ? 'NOT_ASSIGNED' : 'NOT_REQUESTED',
+    active: null, reason: null };
+  if (job) {
+    appendJournalEvent(journal.directory, {
+      phase: 'effect-intent', key: 'job-assign', data: { pid },
+    });
+    try {
+      const assigned = await job.assign(pid);
+      jobAssignment = { status: 'ASSIGNED', active: assigned.active, reason: null };
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-committed', key: 'job-assign',
+        data: { active: assigned.active },
+      });
+      trace(`job-assigned active=${assigned.active}`);
+    } catch (error) {
+      const reason = jobFailure(error);
+      jobAssignment = { status: 'ASSIGN_FAILED', active: null, reason };
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-failed', key: 'job-assign', data: { reason },
+      });
+      trace(`job-assign-failed reason=${reason}`);
+    }
+  }
+
   const earlyExit = await Promise.race([exitPromise, sleep(3000).then(() => null)]);
   trace(`early-exit=${JSON.stringify(earlyExit)}`);
   let initial = { schema: 'aas-windows-processes/1', capturedAt: new Date().toISOString(),
@@ -257,48 +311,87 @@ export async function runLifecycleExperiment() {
   let exit = earlyExit;
   let terminationRequested = false;
   let termination = null;
+  let jobBefore = null;
+  let jobAfter = null;
   if (!earlyExit) {
-    devtools = await waitForDevTools(prepared.layout.directories.sessionData);
-    trace(`devtools=${JSON.stringify(devtools)}`);
-    await sleep(1000);
-    before = snapshotOrFailure();
-    if (devtools.ready) {
-      appendJournalEvent(journal.directory, {
-        phase: 'effect-intent', key: 'stop', data: { method: 'devtools-target-close' },
-      });
-      try {
-        close = await closeViaDevTools(devtools.port);
-        appendJournalEvent(journal.directory, {
-          phase: 'effect-committed', key: 'stop',
-          data: { requested: close.requested, reason: close.reason },
-        });
-      } catch (error) {
-        try {
-          appendJournalEvent(journal.directory, {
-            phase: 'effect-failed', key: 'stop', data: { reason: 'DEVTOOLS_CLOSE_FAILED' },
-          });
-        } catch { /* retain the open intent */ }
-        throw error;
-      }
-    } else close = { requested: false, reason: 'DEVTOOLS_UNAVAILABLE' };
-    trace(`close=${JSON.stringify(close)}`);
-    exit = close.requested
-      ? await Promise.race([exitPromise, sleep(EXIT_TIMEOUT_MS).then(() => null)])
-      : await Promise.race([exitPromise, sleep(0).then(() => null)]);
-    if (!exit) {
+    if (stopMode === 'force') {
+      devtools = { ready: false, reason: 'FORCED_TERMINATION' };
+      close = { requested: false, reason: 'FORCED_TERMINATION' };
+      before = snapshotOrFailure();
+      jobBefore = job ? await job.query().catch((error) => ({
+        failed: true, reason: jobFailure(error),
+      })) : null;
       terminationRequested = true;
       appendJournalEvent(journal.directory, {
-        phase: 'effect-intent', key: 'terminate', data: { target: 'root-tree' },
+        phase: 'effect-intent', key: 'terminate', data: { target: 'job-or-root-tree' },
       });
-      termination = await terminateTree(pid);
+      termination = jobAssignment.status === 'ASSIGNED'
+        ? await job.terminate().then((result) => ({
+          method: 'job-object', active: result.active,
+        })).catch((error) => ({ method: 'job-object', failed: true,
+          reason: jobFailure(error) }))
+        : { method: 'taskkill-tree', ...(await terminateTree(pid)) };
       appendJournalEvent(journal.directory, {
-        phase: 'effect-committed', key: 'terminate', data: { toolExit: termination.code },
+        phase: 'effect-committed', key: 'terminate',
+        data: { method: termination.method, failed: termination.failed === true },
       });
       exit = await Promise.race([exitPromise, sleep(TERMINATION_TIMEOUT_MS).then(() => null)]);
+    } else {
+      devtools = await waitForDevTools(prepared.layout.directories.sessionData);
+      trace(`devtools=${JSON.stringify(devtools)}`);
+      await sleep(1000);
+      before = snapshotOrFailure();
+      jobBefore = job ? await job.query().catch((error) => ({
+        failed: true, reason: jobFailure(error),
+      })) : null;
+      if (devtools.ready) {
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-intent', key: 'stop', data: { method: 'devtools-target-close' },
+        });
+        try {
+          close = await closeViaDevTools(devtools.port);
+          appendJournalEvent(journal.directory, {
+            phase: 'effect-committed', key: 'stop',
+            data: { requested: close.requested, reason: close.reason },
+          });
+        } catch (error) {
+          try {
+            appendJournalEvent(journal.directory, {
+              phase: 'effect-failed', key: 'stop', data: { reason: 'DEVTOOLS_CLOSE_FAILED' },
+            });
+          } catch { /* retain the open intent */ }
+          throw error;
+        }
+      } else close = { requested: false, reason: 'DEVTOOLS_UNAVAILABLE' };
+      trace(`close=${JSON.stringify(close)}`);
+      exit = close.requested
+        ? await Promise.race([exitPromise, sleep(EXIT_TIMEOUT_MS).then(() => null)])
+        : await Promise.race([exitPromise, sleep(0).then(() => null)]);
+      if (!exit) {
+        terminationRequested = true;
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-intent', key: 'terminate', data: { target: 'job-or-root-tree' },
+        });
+        termination = jobAssignment.status === 'ASSIGNED'
+          ? await job.terminate().then((result) => ({
+            method: 'job-object', active: result.active,
+          })).catch((error) => ({ method: 'job-object', failed: true,
+            reason: jobFailure(error) }))
+          : { method: 'taskkill-tree', ...(await terminateTree(pid)) };
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-committed', key: 'terminate',
+          data: { method: termination.method, failed: termination.failed === true },
+        });
+        exit = await Promise.race([exitPromise, sleep(TERMINATION_TIMEOUT_MS).then(() => null)]);
+      }
     }
-    trace(`exit=${JSON.stringify(exit)}`);
   }
   await sleep(2000);
+  if (job) {
+    jobAfter = await job.query().catch((error) => ({
+      failed: true, reason: jobFailure(error),
+    }));
+  }
   const after = snapshotOrFailure();
   const rootObserved = before.processes.some((item) => item.pid === pid);
   const stop = before.queryFailed || after.queryFailed
@@ -326,6 +419,30 @@ export async function runLifecycleExperiment() {
     protectedChanged: protectedBaselineDigest !== protectedCurrentDigest,
   });
   const database = dbEvidence(prepared.layout.directories.userData);
+  const jobObject = job ? {
+    status: jobAssignment.status,
+    assigned: jobAssignment.status === 'ASSIGNED',
+    beforeStop: jobBefore,
+    afterStop: jobAfter,
+    verdict: jobAssignment.status !== 'ASSIGNED' ? 'ASSIGN_FAILED'
+      : jobAfter?.failed ? 'QUERY_FAILED'
+        : jobAfter?.active === 0 ? 'EMPTY_AFTER_STOP' : 'ACTIVE_PROCESS_REMAINS',
+    evidence: job.evidence(),
+  } : { status: 'NOT_REQUESTED', assigned: false, verdict: 'NOT_REQUESTED',
+    beforeStop: null, afterStop: null, evidence: null };
+  const limitations = [
+    matrixRun ? 'part-of-matrix-not-a-c1-or-a3-acceptance' : 'single-run-not-a-matrix',
+    'process-snapshot-not-atomic',
+    'wmi-creation-time-resolution',
+    jobObject.verdict === 'EMPTY_AFTER_STOP'
+      ? 'job-object-active-count-is-zero-but-assignment-was-after-spawn'
+      : 'job-object-not-empty-or-unavailable',
+    'job-object-cannot-prove-a-breakaway-child-did-not-escape',
+    'natural-close-requested-via-devtools-target-close',
+    'no-sandbox-required-on-administrator-host',
+    'test-root-lowered-to-low-integrity-for-electron-writes',
+    'workspace-digest-covers-tracked-and-selected-untracked-files',
+  ];
   const summary = {
     schema: 'aas-w2-0-lifecycle/1', runId, rootPid: pid,
     createdAt: new Date().toISOString(),
@@ -337,22 +454,14 @@ export async function runLifecycleExperiment() {
       status: 'LAUNCHED_FIXTURE', preparationStatus: processPlan.status,
       args: launchArgs, noSandbox: true, remoteDebugging: 'ephemeral' },
     modules, integrity,
-    devtools, close, exit, earlyExit, terminationRequested, termination,
+    devtools, close, exit, earlyExit, terminationRequested, termination, stopMode,
     stop, observer: observerEvidence,
+    jobObject,
     database, workspace,
     journal: { directory: journal.directory, runId,
       eventsBeforeCompletion: recoverJournal(journal.directory).events.length },
     diagnostics: { stderrTail: stderrTail.slice(0, 2048), logs: diagnosticLogs },
-    limitations: [
-      'single-run-not-a-matrix',
-      'process-snapshot-not-atomic',
-      'wmi-creation-time-resolution',
-      'no-job-object-or-handle-proof',
-      'natural-close-requested-via-devtools-target-close',
-      'no-sandbox-required-on-administrator-host',
-      'test-root-lowered-to-low-integrity-for-electron-writes',
-      'workspace-digest-covers-tracked-and-selected-untracked-files',
-    ],
+    limitations,
   };
   const directory = prepared.layout.directories.rawEvidence;
   const files = {
@@ -372,8 +481,11 @@ export async function runLifecycleExperiment() {
   return { root, runId, summary, journal: journalFinal, evidence: files };
   } finally {
     // A failed observation must never leave an owned Electron tree resident.
-    if (cleanupPid !== null && child.exitCode === null && child.signalCode === null)
+    if (cleanupPid !== null && child.exitCode === null && child.signalCode === null) {
+      if (job) await job.terminate().catch(() => undefined);
       await terminateTree(cleanupPid);
+    }
+    if (job) await job.close().catch(() => undefined);
   }
 }
 
@@ -385,11 +497,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       verdict: result.summary.stop.classification,
       workspace: result.summary.workspace.status,
       database: result.summary.database.present,
+      jobObject: result.summary.jobObject.verdict,
+      jobActiveAfter: result.summary.jobObject.afterStop?.active ?? null,
       journal: result.journal.status,
       evidence: result.evidence,
     })}\n`);
     process.exitCode = result.summary.stop.classification === 'STOPPED'
-      && result.summary.workspace.status === 'MATCHED' ? 0 : 2;
+      && result.summary.workspace.status === 'MATCHED'
+      && result.summary.jobObject.verdict === 'EMPTY_AFTER_STOP' ? 0 : 2;
   } catch {
     process.stderr.write('W2_0_LIFECYCLE_REFUSED_OR_FAILED; retain run directory\n');
     process.exitCode = 1;

@@ -35,6 +35,23 @@ test('enumerates grandchildren and refuses missing roots and cycles', () => {
   assert.throws(() => descendantsOf(cycle, 10), /PROCESS_TREE_CYCLE_OR_DUPLICATE/u);
 });
 
+test('does not treat a pre-existing process under a reused PID as a descendant', () => {
+  const processes = [
+    p(10, 4, '2026-11-14T01:00:00.0000000Z'),
+    p(99, 10, '2026-11-14T00:30:00.0000000Z', 'stale.exe'),
+    p(100, 99, '2026-11-14T00:31:00.0000000Z', 'stale-child.exe'),
+    p(20, 10, '2026-11-14T01:01:00.0000000Z'),
+  ];
+  const tree = descendantsOf(processes, 10);
+  assert.deepEqual(tree.descendants.map((item) => item.pid), [20]);
+  const stopped = evaluateStopEvidence({
+    before: processes, after: [p(99, 10, '2026-11-14T00:30:00.0000000Z', 'stale.exe')],
+    rootPid: 10, rootExitObserved: true,
+  });
+  assert.equal(stopped.classification, 'STOPPED');
+  assert.deepEqual(stopped.remaining, []);
+});
+
 test('proves stop only when root and every descendant identity are absent', () => {
   const before = [p(10, 4), p(20, 10), p(30, 20)];
   const stopped = evaluateStopEvidence({

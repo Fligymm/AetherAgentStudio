@@ -324,7 +324,7 @@ export const C1_LIMITATIONS = Object.freeze([
   'recovery-requires-independent-os-or-filesystem-reconciliation',
   'registry-cannot-see-timers-or-promises-that-bypass-register',
   'thenable-adoption-invokes-then-by-design-and-is-not-a-sandbox',
-  'no-job-object-or-handle-proof',
+  'job-object-is-assigned-after-spawn-and-breakaway-is-not-excluded',
 ]);
 
 export { PHASES as JOURNAL_PHASES };
