@@ -54,3 +54,47 @@ test('job object supervisor holds, queries and terminates an assigned process', 
     await supervisor.close();
   }
 });
+
+test('job object termination covers a descendant spawned after assignment', {
+  skip: process.platform !== 'win32',
+}, async () => {
+  const root = tempRoot();
+  const supervisor = await createJobObjectSupervisor({ directory: root, timeoutMs: 15000 });
+  const parentCode = `
+    const { spawn } = require('node:child_process');
+    process.send({ ready: true });
+    process.on('message', (message) => {
+      if (message !== 'spawn') return;
+      const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'],
+        { stdio: 'ignore', windowsHide: true });
+      process.send({ grandchild: grandchild.pid });
+    });
+    setInterval(() => {}, 1000);
+  `;
+  const parent = spawn(process.execPath, ['-e', parentCode], {
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true,
+  });
+  let grandchildPid = null;
+  try {
+    await once(parent, 'message');
+    assert.ok(Number.isSafeInteger(parent.pid));
+    await supervisor.assign(parent.pid);
+    parent.send('spawn');
+    const [message] = await once(parent, 'message');
+    grandchildPid = message.grandchild;
+    assert.ok(Number.isSafeInteger(grandchildPid) && grandchildPid > 0,
+      JSON.stringify(message));
+    const before = await supervisor.query();
+    assert.equal(before.active >= 2, true, JSON.stringify(before));
+    await supervisor.terminate();
+    await Promise.race([once(parent, 'exit'), new Promise((resolve) => setTimeout(resolve, 5000))]);
+    const after = await supervisor.query();
+    assert.equal(after.active, 0, JSON.stringify(after));
+  } finally {
+    if (grandchildPid !== null) {
+      try { process.kill(grandchildPid); } catch { /* job termination owns it */ }
+    }
+    if (parent.exitCode === null) parent.kill();
+    await supervisor.close();
+  }
+});

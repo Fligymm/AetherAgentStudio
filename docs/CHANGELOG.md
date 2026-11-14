@@ -6,9 +6,11 @@
 
 - 修复 `JOB_OBJECT_HELPER_TIMEOUT`：矩阵进程内串行化 Job Object helper 启动，串行化隔离 Vite 构建（Electron 生命周期仍由 2 个 worker 调度），helper 启动上限 60 s；新增矩阵限制 `concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds`。
 - 最终矩阵 `w20m-mwg9v0f0-jmxj`：10 次/并发 2/2 强制，**10/10 PASS**；8 次 `STOPPED` + 2 次 `TERMINATED_ABSENT`；10 次 Job Object `EMPTY_AFTER_STOP`、`active=0`；journal 均 `COMPLETE`；workspace 均 `MATCHED`；正常 DB 94208 字节，强制 DB 4096 字节。
-- **并发限制：** `concurrency=2` 是 worker 池；构建串行化后各 run 的 journal 时间窗基本串行，没有证明两个 Electron 根实例同时存活。该限制写入矩阵结果与证据 README。
+- **并发限制：** `concurrency=2` 是 worker 池；构建串行化后各 run 的 journal 时间窗基本串行，没有证明两个 Electron 根实例同时存活。该限制写入证据 README 与后续矩阵代码（本目录 summary 生成于限制文案加入前）。
 - 证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
-- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor；DB 损坏仅单测、子进程残留注入未做；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
+- 新增 `job-object-straggler-matrix.mjs`：父进程分配 Job Object 后派生长期运行孙进程，再关闭 job；10 次 `w20m-straggler-mwgc5z8h` 均 `activeBefore=2`、`activeAfter=0`，10/10 PASS；仅 Job Object 层，不在 Electron 生命周期内。证据：[子进程残留注入](evidence/w2-0/w20m-straggler-20261114a/README.md)。
+- 验证：Vitest **42 文件 / 913 项**（19.02 s）；隔离 **190/190**（0 失败/跳过）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor；DB 损坏仅单测；残留注入只到 Job Object 层；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
 
 ### 2026-11-14 / ToolExecutor durable 路径与 10 次并发矩阵失败（C1 仍 FAIL，历史）
 
