@@ -113,7 +113,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 | `node --test scripts/isolation/lifecycle-journal.test.mjs` | **9/9 通过** |
 | `npx vitest run tests/tool-executor.test.ts` | **79/79 通过** |
 | `npm run test:unit` | **39 文件 / 890 项通过** |
-| `npm run test:isolation` | **180/180 通过**，0 失败/跳过，约 230.9 s |
+| `npm run test:isolation` | **180/180 通过**，0 失败/跳过，约 274.2 s |
 | `npm run typecheck` | 退出 0 |
 | 真实 W2-0 | 1 次成功；`STOPPED` / `MATCHED` / journal `COMPLETE` |
 

@@ -157,7 +157,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | `node --test scripts/isolation/lifecycle-journal.test.mjs` | **9/9 通过**（journal/恢复/幂等/超时取消/registry/thenable） |
 | `npx vitest run tests/tool-executor.test.ts` | **79/79 通过**（含新增 3 类 thenable × 3 阶段） |
 | `npm run test:unit` | **39 文件 / 890 项通过** |
-| `npm run test:isolation` | **180/180 通过**，0 失败/跳过，约 230.9 s |
+| `npm run test:isolation` | **180/180 通过**，0 失败/跳过，约 274.2 s |
 | `npm run typecheck` | 退出 0 |
 | 真实生命周期 | 2 次成功（第一次 `w20-mwfx3835-f365`、第二次 `w20-mwg01w1q-dob3`）；失败现场保留在早期临时根，未清理 |
 
