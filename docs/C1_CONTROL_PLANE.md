@@ -2,7 +2,7 @@
 
 **日期：** 2026-11-14（Asia/Shanghai；16:00 后补充）
 **范围：** 隔离实验控制面与 `ToolExecutor` 类级 durable 路径；不是生产 Runtime、不是 Main/IPC 接入、不是 C1 验收、不是 A3 通过。
-**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试；矩阵上限扩到 10 次、并发 2。10 次并发矩阵在 r4 以 `JOB_OBJECT_HELPER_TIMEOUT` 失败，**没有**得到全绿矩阵；Main 尚未实例化 `ToolExecutor`，因此这不构成生产接入。
+**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），但它是 worker 级并发，run 窗口未稳定重叠；Main 尚未实例化 `ToolExecutor`，因此仍不构成生产接入。
 
 ---
 
@@ -16,7 +16,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 - 第二次真实 W2-0 单次运行（`w20-mwg01w1q-dob3`），journal `COMPLETE`；
 - Job Object 单次运行（`w20-mwg18lbb-8ylr`）与 3 次矩阵（`w20m-mwg23zan-b5ao`），活动进程归零。
 
-未完成：生产 `ToolExecutor` 的审计/外部效果原子提交、Main/IPC composition root 接入、真实 Runtime 的取消/超时、任意未注册 timer/promise 的强制检测、普通用户与安装包验证、人工验收。Job Object 与 3 次矩阵已补，10 次并发矩阵则暴露 helper 超时；仍是 spawn 后分配、单机管理员/Low Integrity 夹具，不能证明 breakaway 或生产停止。数据库损坏只有单测，子进程残留注入未做。因此不得用本文件关闭 C1。
+未完成：生产 `ToolExecutor` 的审计/外部效果原子提交、Main/IPC composition root 接入、真实 Runtime 的取消/超时、任意未注册 timer/promise 的强制检测、普通用户与安装包验证、人工验收。Job Object 与 3 次矩阵已补；10 次/并发 2 矩阵已通过，但并发只到 worker 级，且仍是 spawn 后分配、单机管理员/Low Integrity 夹具，不能证明 breakaway、两个实例同时存活或生产停止。数据库损坏只有单测，子进程残留注入未做。因此不得用本文件关闭 C1。
 
 ---
 
@@ -125,7 +125,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 | 幂等 | `requestId + toolId + input + identity context` 持久键（subject/actor/permissions/policyVersion，不含临时 id/expiresAt）；已提交结果在审批消费前 replay；open/conflict fail-closed | 并发竞态下仍可能先消费审批再发现 `unknown`；Main 未接线 | **部分实现** |
 | 未注册异步工作 | `AsyncWorkRegistry` 封口/拒绝/超时；`ToolExecutor` 仍只跟踪注册任务 | 生产执行路径无法检测绕过 registry 的工作 | **部分实现** |
 | 超时/取消 | `ToolExecutor` 接受 `AbortSignal`/`timeoutMs`；协作式传递；不协作的 work 被隔离但仍可能运行 | 仅类级；无 Main/Runtime 接线；同步工具不可抢占；无强制副作用停止 | **部分实现** |
-| 停止确认 | 2 次单次快照 + Job Object 活动进程归零 + 3 次矩阵；10 次/并发 2 尝试在 r4 `JOB_OBJECT_HELPER_TIMEOUT` 失败 | breakaway/分配前逃逸、Job Object 逐 handle 证明、普通用户/安装包；全绿 ≥10 尚未取得 | **部分证据 / 矩阵失败** |
+| 停止确认 | 2 次单次快照 + Job Object 活动进程归零 + 3 次矩阵 + 10 次/并发 2 矩阵 10/10 PASS（8 `STOPPED` + 2 `TERMINATED_ABSENT`，活动计数均 0） | 并发仅 worker 级、run 窗口未稳定重叠；breakaway/分配前逃逸、逐 handle 证明、普通用户/安装包；DB 损坏生命周期矩阵/子进程残留注入 | **部分实现** |
 
 `C1 = FAIL`；`A3 = 未通过`。
 
@@ -144,11 +144,11 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 | `npx vitest run tests/execution-journal.test.ts` | **8/8 通过**（commit/replay/恢复检查/损坏拒绝） |
 | `npx vitest run tests/database/database-corruption.test.ts` | **1/1 通过**（损坏数据库拒绝初始化且不改写文件） |
 | `npm run test:unit` | **42 文件 / 913 项通过** |
-| `npm run test:isolation` | **188/188 通过**，0 失败/跳过，约 248.0 s |
+| `npm run test:isolation` | **188/188 通过**，0 失败/跳过，约 393.4 s（本轮复跑） |
 | `npm run typecheck` | 退出 0 |
 | `npm run lint` | 退出 0 |
 | `npm run build` | 退出 0（Vite 原生 config 加载提示为既有非阻断告警） |
-| 真实 W2-0 | 2 次单次（`w20-mwg01w1q-dob3`、`w20-mwg18lbb-8ylr`）+ 3 次矩阵；另 10 次/并发 2 尝试在 r4 `JOB_OBJECT_HELPER_TIMEOUT` 失败，失败证据保留 |
+| 真实 W2-0 | 2 次单次（`w20-mwg01w1q-dob3`、`w20-mwg18lbb-8ylr`）+ 3 次矩阵 + 10 次/并发 2 矩阵 `w20m-mwg9v0f0-jmxj` **10/10 PASS**（8 正常 + 2 强制；worker 级并发，窗口未稳定重叠） |
 
 > 隔离套件运行期间未编辑工作区；`PAGE_SECURITY.diff`、`tools/` 保持未跟踪。
 
@@ -159,14 +159,14 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 1. 把 `ToolExecutor` 的 durable journal/幂等/取消接入 Main 的真实工具 composition root，并证明审计、外部效果、返回终态的非原子窗口有明确补偿/对账策略；当前只有类级可选注入，Main 没有实例化工具执行路径。
 2. 为生产 Runtime 提供可信取消与 deadline；验证取消后迟到结果不能产生成功返回或重复副作用。当前只覆盖协作式 async 工具；同步工具与不协作 work 不能被强制停止。
 3. 把现有 Job Object 计数升级为分配前无逃逸/无 breakaway 的证明，覆盖正常关闭、超时、强杀、子进程残留注入。
-4. 重复 ≥10 次、并发 2 实例、异常/崩溃/数据库损坏矩阵；本次 10 次/并发 2 在 r4 因 `JOB_OBJECT_HELPER_TIMEOUT` 失败，数据库损坏只有单测，子进程残留注入未做。
+4. 重复 ≥10 次、真正并发 2 实例、异常/崩溃/数据库损坏矩阵；本次 10 次/并发 2 矩阵已 10/10 PASS，但并发只到 worker 级、run 窗口未稳定重叠；数据库损坏只有单测，子进程残留注入未做。
 5. 原始证据 + 独立复核 + 人工验收；脚本返回值不得自行放行。
 
 在此之前不进入 W2-1/B4/Runtime/工具。
 
 ---
 
-## 8. 2026-11-14 后续：ToolExecutor durable 路径与 10 次矩阵失败
+## 8. 2026-11-14 后续：ToolExecutor durable 路径与 10 次矩阵
 
 ### 8.1 新增生产类路径（未接入 Main）
 
@@ -185,9 +185,9 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 
 新增测试：`tool-executor-durable.test.ts` 11 项、`execution-journal.test.ts` 8 项、`database-corruption.test.ts` 1 项；`tool-lifecycle.test.ts` 新增取消/信号 3 项。
 
-### 8.2 10 次/并发 2 矩阵结果：FAIL
+### 8.2 10 次/并发 2 矩阵：先失败，修复后 10/10 PASS
 
-命令：
+第一次命令：
 
 ```text
 node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=2 --force-runs=2 --output=docs/evidence/w2-0/w20m-ten-20261114c
@@ -195,13 +195,24 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 
 - matrixId `w20m-mwg4kg7y-4f9h`；10 次、并发 2、2 次强制；
 - r4 在 Job Object helper 启动阶段超时，固定失败码 `JOB_OBJECT_HELPER_TIMEOUT`；其余 run 目录与临时根保留，但矩阵未形成全绿 PASS；
-- 矩阵聚合按失败处理并保留 `matrix-failure.json`；没有用失败重跑覆盖或伪造 PASS；
-- 这次失败本身说明并发负载下 helper 启动超时是待修复问题；不能据此关闭 C1/A3。
+- 第二次把上限从 15 s 提高到 30 s 仍失败（`w20m-ten-20261114d`，r2 超时）；
+- 根因是并发 Vite 构建占满 CPU 时 PowerShell `Add-Type` 启动 helper 被拖死。修复为串行化 helper 启动、串行化隔离构建（Electron 生命周期仍由 2 个 worker 调度），helper 上限 60 s。
+
+最终重跑：
+
+```text
+node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=2 --force-runs=2 --output=docs/evidence/w2-0/w20m-ten-20261114e
+```
+
+- matrixId `w20m-mwg9v0f0-jmxj`；10/10 PASS；
+- r1–r8 `STOPPED`，r9–r10 强制 `TERMINATED_ABSENT`；10 次 Job Object 均 `EMPTY_AFTER_STOP` 且 `active=0`；journal 均 `COMPLETE`；workspace 均 `MATCHED`；
+- 8 次正常数据库 94208 字节；2 次强制 4096 字节，强制终止不能当作完整初始化；
+- **限制：** `concurrency=2` 是 worker 池并发；构建串行化后各 run 的 journal 时间窗基本串行，没有证明两个 Electron 根实例同时存活。该限制在 [证据 README](evidence/w2-0/w20m-ten-20261114e/README.md) 记录；后续矩阵代码会写入 limitations（本目录 summary 生成于文案加入前，只含 `concurrent-runs-share-one-host`）。
 
 另有一次 `w20m-ten-20261115a` 尝试因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝；该失败保留，不作为证据。
 
-证据：[10 次矩阵失败记录](evidence/w2-0/w20m-ten-20261114c/README.md)。
+证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
 
 ### 8.3 判定
 
-`C1 = FAIL`、`A3 = 未通过` 不变。后续若继续，应先修复/重试 Job Object helper 超时并重新取得全绿 10 次/并发 2 矩阵，再讨论生产 composition root；不得直接进入 B4/Runtime。
+`C1 = FAIL`、`A3 = 未通过` 不变。10 次矩阵全绿只增强了“重复停止”的自动证据；并发只到 worker 级，且仍缺 Main composition root、DB 损坏生命周期矩阵、子进程残留注入、普通用户/安装包和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。

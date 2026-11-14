@@ -84,7 +84,9 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency =
       'not-a-c1-or-a3-acceptance',
       'same-admin-low-integrity-environment',
       'job-object-assigned-after-spawn',
-      ...(concurrency > 1 ? ['concurrent-runs-share-one-host'] : ['serial-runs-only']),
+      ...(concurrency > 1 ? ['concurrent-runs-share-one-host',
+        'concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds']
+        : ['serial-runs-only']),
       'matrix-does-not-cover-database-corruption-or-straggler-injection',
       'raw-run-directories-retained-under-the-system-temp-directory',
     ],

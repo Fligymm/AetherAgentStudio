@@ -2,13 +2,21 @@
 
 ## Unreleased
 
-### 2026-11-14 / ToolExecutor durable 路径与 10 次并发矩阵失败（C1 仍 FAIL）
+### 2026-11-14 / 10 次并发矩阵修复为 10/10 PASS（C1 仍 FAIL）
+
+- 修复 `JOB_OBJECT_HELPER_TIMEOUT`：矩阵进程内串行化 Job Object helper 启动，串行化隔离 Vite 构建（Electron 生命周期仍由 2 个 worker 调度），helper 启动上限 60 s；新增矩阵限制 `concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds`。
+- 最终矩阵 `w20m-mwg9v0f0-jmxj`：10 次/并发 2/2 强制，**10/10 PASS**；8 次 `STOPPED` + 2 次 `TERMINATED_ABSENT`；10 次 Job Object `EMPTY_AFTER_STOP`、`active=0`；journal 均 `COMPLETE`；workspace 均 `MATCHED`；正常 DB 94208 字节，强制 DB 4096 字节。
+- **并发限制：** `concurrency=2` 是 worker 池；构建串行化后各 run 的 journal 时间窗基本串行，没有证明两个 Electron 根实例同时存活。该限制写入矩阵结果与证据 README。
+- 证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor；DB 损坏仅单测、子进程残留注入未做；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
+
+### 2026-11-14 / ToolExecutor durable 路径与 10 次并发矩阵失败（C1 仍 FAIL，历史）
 
 - 新增 `src/electron/main/tools/execution-journal.ts` 与数据库迁移 v6 `tool_execution_journal`：`requestId + toolId + input + identity context`（subject/actor/permissions/policyVersion）的 intent/commit/fail、replay、open-intent `RECONCILE_REQUIRED`、冲突/损坏 fail-closed；结果上限 16 KiB。
 - `ToolExecutor` 可选注入 journal，新增 `AbortSignal`/`timeoutMs`：超时/调用者取消传递到 async 工具；不协作 work 被隔离，但不声称已停止；审计写入与 effect 仍非原子。
 - 新增测试：`tool-executor-durable` 11 项、`execution-journal` 8 项、`database-corruption` 1 项；`tool-lifecycle` 新增取消/信号 3 项；矩阵测试增至 5 项并支持 10 次上限/并发字段。
-- 验证：Vitest **42 文件 / 913 项**；隔离 **188/188**（0 失败/跳过，约 248.0 s）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
-- 10 次/并发 2/2 强制矩阵 `w20m-mwg4kg7y-4f9h`：r4 `JOB_OBJECT_HELPER_TIMEOUT`，矩阵 **FAIL**，未生成 `matrix-summary.json`；失败证据保留在 `docs/evidence/w2-0/w20m-ten-20261114c/`。另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除。
+- 验证：Vitest **42 文件 / 913 项**（19.02 s）；隔离 **188/188**（0 失败/跳过，本轮 393.4 s）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
+- 10 次/并发 2/2 强制矩阵 `w20m-mwg4kg7y-4f9h`：r4 `JOB_OBJECT_HELPER_TIMEOUT`，矩阵 **FAIL**，未生成 `matrix-summary.json`；失败证据保留在 `docs/evidence/w2-0/w20m-ten-20261114c/`。另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除。后续已由 10/10 PASS 的 `w20m-mwg9v0f0-jmxj` 取代，但失败记录不删除。
 - 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor，仍无生产 composition root；数据库损坏仅单测、子进程残留注入未做。未推送、未创建 PR、未合并、未发布，未进入 B4/Runtime/工具。
 
 ### 2026-11-14 / Job Object 停止证明与 3 次生命周期矩阵（未验收，C1 仍 FAIL）

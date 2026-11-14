@@ -1,0 +1,223 @@
+{
+  "schema": "aas-w2-0-lifecycle/1",
+  "runId": "w20m-mwg9v0f0-jmxj-r4",
+  "rootPid": 20680,
+  "createdAt": "2026-11-14T11:00:24.633Z",
+  "build": {
+    "manifestPath": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\reports\\manifest.json",
+    "status": "build-returned-not-runtime-acceptance",
+    "manifestDigest": "7f4cb55eb11c63e4e89830398a797bb93484adc617fdcc60718d843d0b5ed363"
+  },
+  "launch": {
+    "executableSha256": "c99a56d653220a8bf209b0b9ae2424ec1f1580946d1bf3395a968eb211a4f1b5",
+    "executableSize": 247184896,
+    "outputBindingDigest": "af10c3d03ed6df32168d8208e69980a4fb0e5f700febdfb47d6a4e7a9811b8bf",
+    "status": "LAUNCHED_FIXTURE",
+    "preparationStatus": "NOT_RUN",
+    "args": [
+      "--no-sandbox",
+      "--remote-debugging-port=0",
+      "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\main\\electron\\main\\main.js"
+    ],
+    "noSandbox": true,
+    "remoteDebugging": "ephemeral"
+  },
+  "modules": {
+    "package": "zod",
+    "version": "4.6.7",
+    "files": 840,
+    "bytes": 6148944,
+    "packageJsonSha256": "c2d190d9ee4e0bdb60332aaa2130a6a98d65ddb903fe1d29248b15de57832c45",
+    "source": "repository-node-modules-copy",
+    "packageManagerResolved": false
+  },
+  "integrity": {
+    "applied": true,
+    "files": null,
+    "level": "Low",
+    "scope": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4",
+    "limitation": "test-root-only-integrity-lowering"
+  },
+  "devtools": {
+    "ready": true,
+    "port": 52534,
+    "reason": "DEVTOOLS_PORT_OBSERVED"
+  },
+  "close": {
+    "requested": true,
+    "reason": "DEVTOOLS_CLOSE_200",
+    "targetType": "page"
+  },
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "earlyExit": null,
+  "terminationRequested": false,
+  "termination": null,
+  "stopMode": "devtools",
+  "stop": {
+    "classification": "STOPPED",
+    "rootPresent": false,
+    "root": {
+      "identity": "20680:2026-11-14T10:57:39.9839250Z",
+      "name": "electron.exe"
+    },
+    "descendants": [
+      {
+        "identity": "6776:2026-11-14T10:57:40.1377200Z",
+        "name": "electron.exe"
+      },
+      {
+        "identity": "9392:2026-11-14T10:57:40.1607400Z",
+        "name": "electron.exe"
+      },
+      {
+        "identity": "18044:2026-11-14T10:57:40.1307360Z",
+        "name": "electron.exe"
+      }
+    ],
+    "remaining": [],
+    "reason": "PROCESS_IDENTITY_ABSENT",
+    "observedBefore": 4,
+    "observedAfter": 254,
+    "terminationRequested": false,
+    "rootExitObserved": true
+  },
+  "observer": {
+    "runId": "w20m-mwg9v0f0-jmxj-r4",
+    "identity": null,
+    "observedPid": 20680,
+    "events": [
+      {
+        "sequence": 0,
+        "type": "spawn"
+      },
+      {
+        "sequence": 1,
+        "type": "exit"
+      },
+      {
+        "sequence": 2,
+        "type": "close"
+      }
+    ],
+    "spawn": true,
+    "error": false,
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "close": {
+      "code": 0,
+      "signal": null
+    },
+    "watchdog": false,
+    "parentTermination": false,
+    "insufficient": false,
+    "classification": "NATURAL_EXIT",
+    "streamSummary": {
+      "stdout": {
+        "bytes": 2,
+        "lines": 1,
+        "partialLine": false,
+        "ended": true,
+        "exceeded": false,
+        "protocolClaims": {
+          "QUIESCENT": 0,
+          "DRAINED": 0,
+          "STOPPED": 0
+        }
+      },
+      "stderr": {
+        "bytes": 100,
+        "lines": 2,
+        "partialLine": false,
+        "ended": true,
+        "exceeded": false,
+        "protocolClaims": {
+          "QUIESCENT": 0,
+          "DRAINED": 0,
+          "STOPPED": 0
+        }
+      }
+    },
+    "processTree": "UNKNOWN",
+    "externalStop": "EVIDENCE_INSUFFICIENT",
+    "cleanupAuthorized": false,
+    "limitations": [
+      "no-descendant-observer",
+      "identity-is-supplied-not-independently-verified",
+      "exit-close-and-protocol-claims-are-not-tree-stop-proof"
+    ]
+  },
+  "jobObject": {
+    "status": "ASSIGNED",
+    "assigned": true,
+    "beforeStop": {
+      "active": 1
+    },
+    "afterStop": {
+      "active": 0
+    },
+    "verdict": "EMPTY_AFTER_STOP",
+    "evidence": {
+      "helper": "powershell-job-object",
+      "active": 0,
+      "assigned": true,
+      "exited": false,
+      "disposed": false,
+      "stderr": ""
+    }
+  },
+  "database": {
+    "present": true,
+    "size": 94208,
+    "sha256": "3f7084ff6f7098e4f059e89a4ba7d112cdeddcc275ba3e30dbed1c78df629b84",
+    "reason": "FILE_OBSERVED"
+  },
+  "workspace": {
+    "schema": "aas-electron-workspace-protection/1",
+    "status": "MATCHED",
+    "reason": "BASELINE_UNCHANGED",
+    "projectReadOnly": true,
+    "restorePerformed": false,
+    "cleanupPerformed": false,
+    "buildAuthorized": false,
+    "executionAuthorized": false,
+    "evidence": {
+      "baselineDigest": "7a6daab0051c7c8cd69d34a5ee5cebe96349b165aaed494a40fca90a63532fb7",
+      "currentDigest": "7a6daab0051c7c8cd69d34a5ee5cebe96349b165aaed494a40fca90a63532fb7",
+      "protectedBaselineDigest": "010f2c56d6a7d840470655e88db5648b2db4f6091835c2c2006e8774c1209597",
+      "protectedCurrentDigest": "010f2c56d6a7d840470655e88db5648b2db4f6091835c2c2006e8774c1209597"
+    },
+    "limitations": [
+      "digest-comparison-only",
+      "no-restore",
+      "no-filesystem-mutation"
+    ]
+  },
+  "journal": {
+    "directory": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\lifecycle-journal",
+    "runId": "w20m-mwg9v0f0-jmxj-r4",
+    "eventsBeforeCompletion": 7
+  },
+  "diagnostics": {
+    "stderrTail": "\r\nDevTools listening on ws://127.0.0.1:52534/devtools/browser/e883f454-6e2a-4b6a-a226-1e91cb0ed746\r\n",
+    "logs": {
+      "stdout": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\runtime-stdout.log",
+      "stderr": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\runtime-stderr.log"
+    }
+  },
+  "limitations": [
+    "part-of-matrix-not-a-c1-or-a3-acceptance",
+    "process-snapshot-not-atomic",
+    "wmi-creation-time-resolution",
+    "job-object-active-count-is-zero-but-assignment-was-after-spawn",
+    "job-object-cannot-prove-a-breakaway-child-did-not-escape",
+    "natural-close-requested-via-devtools-target-close",
+    "no-sandbox-required-on-administrator-host",
+    "test-root-lowered-to-low-integrity-for-electron-writes",
+    "workspace-digest-covers-tracked-and-selected-untracked-files"
+  ]
+}

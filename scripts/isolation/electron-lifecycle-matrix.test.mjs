@@ -54,6 +54,8 @@ test('matrix supports ten runs and records concurrency two', () => {
   assert.equal(result.concurrency, 2);
   assert.equal(result.status, 'PASS');
   assert.ok(result.limitations.includes('concurrent-runs-share-one-host'));
+  assert.ok(result.limitations.includes(
+    'concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds'));
   assert.throws(() => buildMatrixResult({
     matrixId: 'w20m-eleven', runs: [...runs, run('r11')],
     startedAt: 'a', completedAt: 'b',

@@ -20,11 +20,11 @@
 | 项 | 判定 | 理由 |
 |---|---|---|
 | 单次真实生命周期证据 | **PASS（仅限夹具）** | 第一、第二、Job Object 单次运行均取得根/后代身份；正常关闭后全部消失；DB 初始化；工作区摘要一致；journal 完整；Job Object 活动进程归零 |
-| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object 与 3 次矩阵；生产审计/effect 原子性、Runtime 取消、未注册 work、普通用户/安装包、≥10 次与并发矩阵仍未闭合 |
-| **A3（真实生命周期验收）** | **未通过** | 3 次矩阵仍是单机管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools/Job Object 关闭；无普通用户/安装包、无数据库损坏/并发矩阵、无人工验收 |
+| **C1** | **FAIL（不变，控制面部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object、3 次矩阵与 10 次/并发 2 矩阵（10/10 PASS）；生产审计/effect 原子性、Runtime 取消、未注册 work、普通用户/安装包、真正并发窗口、DB 损坏/子进程残留矩阵仍未闭合 |
+| **A3（真实生命周期验收）** | **未通过** | 10 次矩阵仍是单机管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools/Job Object 关闭；并发只到 worker 级，无 DB 损坏/子进程残留矩阵，无普通用户/安装包，无人工验收 |
 | B4/Runtime/工具 | **未进入** | C1 门禁未解除；遵守任务书 |
 
-> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出；Job Object 活动进程计数归零”；强制运行只证明 handle 级 job 终止路径可执行。**不能**证明 C1/A3 通过，也不能据此进入 W2-1。
+> 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出；Job Object 活动进程计数归零”；强制运行只证明 handle 级 job 终止路径可执行。**不能**证明 C1/A3 通过，也不能据此进入 W2-1。第 9 节补充了 10 次/并发 2 矩阵的最终 10/10 PASS；并发含义仍有限，判定不变。
 
 ---
 
@@ -121,12 +121,12 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 幂等 | `runEffectOnce` key/重放/未知结果测试 | **部分实现；生产工具调用幂等未接** |
 | 未注册异步工作 | `AsyncWorkRegistry` seal/拒绝/drain/timeout；既有同步副作用 Probe | **部分实现；生产路径无法检测绕过 registry 的工作** |
 | 超时/取消 | `withDeadline`/registry；W2-0 外层退出/终止超时 | **部分实现；生产 ToolExecutor/Main 取消未做** |
-| 停止确认 | 2 次单次 + 3 次矩阵（2 正常/1 强制）；Job Object 活动进程 1→0；journal `COMPLETE` | **部分证据；Job Object 分配在 spawn 后，无 breakaway 证明，无 ≥10/并发矩阵** |
+| 停止确认 | 2 次单次 + 3 次矩阵 + 10 次/并发 2 矩阵（8 正常/2 强制）；Job Object 活动进程 1→0；journal `COMPLETE` | **部分实现；Job Object 分配在 spawn 后，无 breakaway 证明；并发仅 worker 级、窗口未稳定重叠；无 DB 损坏生命周期/子进程残留注入** |
 
 补充缺口：
 
 - Job Object 分配在 spawn 后；不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 不是逐 handle 证明。
-- 矩阵只有 3 次、单机管理员/Low Integrity；无并发 2 实例、数据库损坏、卡死/子进程残留注入矩阵。
+- 矩阵已有 3 次与 10 次/并发 2 的 PASS，但并发是 worker 级、run 窗口未稳定重叠；仍无 DB 损坏生命周期、卡死/子进程残留注入矩阵。
 - 无普通用户、无沙箱、真实桌面关闭路径。
 - 无安装包/asar 内路径与依赖解析验证。
 - 控制面模块位于 `scripts/isolation/lifecycle-journal.mjs`，**没有接入生产 `ToolExecutor`**；不得把模块测试当作 C1 关闭。
@@ -142,7 +142,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 原始证据留存 | 已归档本次原始 JSON/日志；**仅单次** |
 | 停止证据 | 正常关闭后全部身份消失；**非 Job/handle 级** |
 | 工作区保护 | 前后摘要一致；**仅比较，无不可写证明** |
-| 重复/异常场景 | **未做** |
+| 重复/异常场景 | 10 次矩阵 + 2 次强制通过；**真正并发重叠/DB 损坏/子进程残留未做** |
 | 普通用户/安装包 | **未做** |
 | 人工验收 | **未进行** |
 
@@ -179,7 +179,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 1. **C1 控制面已补，但仍需生产接入**：本次新增 journal/恢复/幂等/超时取消/registry/thenable 测试；下一步把同一语义接入生产 `ToolExecutor`，实现审计、外部效果和返回终态的补偿/对账，而不是继续增加隔离层测试。
 2. **停止证明已升级到 Job Object 计数**：3 次矩阵与单次运行均得到 `EMPTY_AFTER_STOP`；仍需证明分配前无后代逃逸/无 breakaway，并覆盖超时、强杀、子进程残留注入。
 3. **把实验夹具产品化前先评审**：`--no-sandbox`、低完整性、依赖复制、DevTools 关闭均不得进入产品启动路径。
-4. **矩阵已到 3 次，仍需扩展**：重复 ≥10、并发 2 实例、数据库损坏恢复、子进程残留注入；当前 3 次只覆盖 2 正常 + 1 强制。
+4. **矩阵已扩到 10 次/并发 2**：最终 10/10 PASS，但并发只到 worker 级、窗口未稳定重叠；仍需真正重叠的双实例、数据库损坏恢复、子进程残留注入。
 5. **普通用户与打包验证**：在非管理员账户、安装包/asar、真实依赖解析下重跑；这是 A3 的前置。
 6. **不要用本次证据关闭 C1 或启动 W2-1**；若要继续，应先由人工确认 C1 的关闭标准与是否接受“部分实现”。
 
@@ -236,7 +236,7 @@ journal 事件为 `created → spawn intent → spawn committed → stop intent 
 
 矩阵首次聚合把强制退出码 `1` 误判为失败；修正后以同一批实际证据重评估为 `PASS`，原 `FAIL` 保存在 `matrix-summary.previous.json` / `matrix-evidence.previous.json`。这不是重跑，也不是新证据。
 
-Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 也不是逐 handle 证明。矩阵仍只有 3 次、单机、管理员/Low Integrity，不覆盖 ≥10 次、并发 2 实例、数据库损坏或子进程残留注入。
+Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 breakaway；`ActiveProcesses=0` 也不是逐 handle 证明。后续 10 次/并发 2 矩阵已 PASS，但并发只到 worker 级；仍不覆盖真正重叠双实例、数据库损坏生命周期或子进程残留注入。
 
 ### 8.5 判定
 
@@ -244,9 +244,9 @@ Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 
 
 ---
 
-## 9. 后续补充：ToolExecutor durable 路径与 10 次矩阵失败（2026-11-14）
+## 9. 后续补充：ToolExecutor durable 路径与 10 次矩阵（2026-11-14）
 
-### 10.1 类级实现
+### 9.1 类级实现
 
 新增 `src/electron/main/tools/execution-journal.ts`、迁移 v6 与 `ToolExecutor` 可选 journal 注入：
 
@@ -258,9 +258,9 @@ Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 
 
 **边界：** Main 尚未创建 `ToolExecutor`/工具 IPC，因此这是类级 durable 路径，不是生产 composition root 接入。审计写入仍与外部 effect 非原子；已提交结果会在审批消费前 replay，但并发竞态下仍可能先消费审批再发现 `unknown`；`result_json` 保存工具投影输出，接入前需敏感数据分类/脱敏或加密。
 
-### 10.2 10 次/并发 2 矩阵失败
+### 9.2 10 次/并发 2 矩阵：先失败，最终 PASS
 
-命令：
+第一次命令：
 
 ```text
 node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=2 --force-runs=2 --output=docs/evidence/w2-0/w20m-ten-20261114c
@@ -269,21 +269,28 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 - matrixId `w20m-mwg4kg7y-4f9h`，10 次/并发 2/2 次强制；
 - r4 在 Job Object helper 启动阶段超时：`JOB_OBJECT_HELPER_TIMEOUT`；
 - 没有生成 `matrix-summary.json`，失败写入 `matrix-failure.json`；其余 run 目录/临时根保留，未拼成 PASS；
-- 另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除出证据。
+- 把 helper 上限提高到 30 s 后仍在 r2 超时（`w20m-ten-20261114d`）；根因是并发 Vite 构建占满 CPU 时 PowerShell `Add-Type` 启动被拖死；
+- 修复为串行化 helper 启动与隔离构建，helper 上限 60 s；最终重跑 matrixId `w20m-mwg9v0f0-jmxj`，10/10 PASS：
+  - r1–r8 `STOPPED`，r9–r10 `TERMINATED_ABSENT`；
+  - 10 次 Job Object `EMPTY_AFTER_STOP`、`active=0`；journal `COMPLETE`；workspace `MATCHED`；
+  - 正常 DB 94208 字节；强制 DB 4096 字节；
+  - **限制：** `concurrency=2` 是 worker 级；构建串行化后 run 时间窗基本串行，未证明两个 Electron 根实例同时存活。
 
-证据：[10 次矩阵失败记录](evidence/w2-0/w20m-ten-20261114c/README.md)。
+另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除出证据。
 
-### 10.3 更新后的验证
+证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
+
+### 9.3 更新后的验证
 
 - `npm run test:unit`：**42 文件 / 913 项**；
-- `npm run test:isolation`：**188/188**，0 失败/跳过，约 248.0 s；
+- `npm run test:isolation`：**188/188**，0 失败/跳过（本轮 393.4 s）；
 - `tool-executor` 79/79；durable 11/11；journal 8/8；database corruption 1/1；matrix 5/5；
 - `npm run typecheck`、Main `tsc`、`npm run lint`、`npm run build` 退出 0；
-- 10 次/并发 2 矩阵：**FAIL（helper 超时）**，未取得全绿证据。
+- 10 次/并发 2 矩阵：**10/10 PASS**（8 `STOPPED` + 2 `TERMINATED_ABSENT`），但并发仅 worker 级、窗口未稳定重叠。
 
-### 10.4 判定
+### 9.4 判定
 
-`C1 = FAIL`、`A3 = 未通过` 不变；停止确认仍为部分证据/矩阵失败；不进入 W2-1/B4/Runtime/工具。
+`C1 = FAIL`、`A3 = 未通过` 不变；停止确认升级为“部分实现”，但并发只到 worker 级，仍缺真正重叠双实例、DB 损坏生命周期矩阵、子进程残留注入、Main composition root 与人工验收；不进入 W2-1/B4/Runtime/工具。
 
 ---
 

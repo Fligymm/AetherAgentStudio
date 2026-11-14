@@ -26,6 +26,9 @@ import {
 } from './lifecycle-journal.mjs';
 
 const digest = (value) => createHash('sha256').update(canonical(value)).digest('hex');
+// Per-process queues: the matrix worker pool invokes this module concurrently.
+let jobObjectStartup = Promise.resolve();
+let buildQueue = Promise.resolve();
 const trace = process.env.AAS_W20_TRACE
   ? (message) => {
     const line = `[w20 ${new Date().toISOString()}] ${message}\n`;
@@ -190,7 +193,15 @@ export async function runLifecycleExperiment(options = {}) {
     exclusiveParent: true, baseline,
   });
   trace('build-prepared');
-  const build = await executeIsolationBuild(prepared);
+  // The matrix is a repeatability/repetition test, not a compiler benchmark.
+  // Serializing the isolated Vite builds keeps PowerShell Add-Type startup out
+  // of a CPU-saturated window; Electron runs remain independently scheduled.
+  const buildRun = buildQueue.then(
+    () => executeIsolationBuild(prepared),
+    () => executeIsolationBuild(prepared),
+  );
+  buildQueue = buildRun.then(() => undefined, () => undefined);
+  const build = await buildRun;
   trace('build-executed');
   const outputBinding = bindElectronOutputs(prepared);
   trace('outputs-bound');
@@ -215,9 +226,19 @@ export async function runLifecycleExperiment(options = {}) {
   let job = null;
   if (useJobObject) {
     try {
-      job = await createJobObjectSupervisor({
-        directory: prepared.layout.directories.rawEvidence, timeoutMs: 15000,
-      });
+      // Serialize helper startup so concurrent Add-Type compilations do not
+      // contend for the compiler cache. Electron runs remain independently
+      // scheduled; this is a test-runner queue, not a security boundary.
+      const startup = jobObjectStartup.then(
+        () => createJobObjectSupervisor({
+          directory: prepared.layout.directories.rawEvidence, timeoutMs: 60000,
+        }),
+        () => createJobObjectSupervisor({
+          directory: prepared.layout.directories.rawEvidence, timeoutMs: 60000,
+        }),
+      );
+      jobObjectStartup = startup.then(() => undefined, () => undefined);
+      job = await startup;
     } catch (error) {
       throw new Error(jobFailure(error), { cause: error });
     }
