@@ -3,7 +3,7 @@
 **日期：** 2026-11-14（Asia/Shanghai）
 **范围：** 真实 Windows 进程身份、后代观测、停止证据、工作区保护；单次真实 Main 生命周期实验。
 **执行基线：** `codex/b3-acceptance-record`，`cd3e93e`，基于 `main` `632db8b`。
-**交付状态：** W2-0 代码、测试、文档与证据位于该基线之上的工作区改动；**未推送、未创建 PR、未合并**。
+**交付状态：** W2-0 代码、测试、文档与证据已本地提交（`171cad5`，未推送、未创建 PR、未合并）。
 **证据根（第一次）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwfx3835-f365`
 **证据副本（第一次）：** [docs/evidence/w2-0/w20-mwfx3835-f365](evidence/w2-0/w20-mwfx3835-f365/README.md)
 **证据根（第二次，含 journal）：** `C:\Users\Administrator\AppData\Local\Temp\aas-w20-mwg01w1q-dob3`
