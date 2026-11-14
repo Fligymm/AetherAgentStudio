@@ -90,6 +90,13 @@ async function boot(raw, { packaged = false, link = null, missing = null,
     './providers/http-transport.js': { NodeHttpTransport: class {} },
     './providers/electron-credential-store.js': { createElectronCredentialStore: () => ({}) },
     './tools/policy-catalog.js': { policyReferenceExists: () => true },
+    './tools/runtime.js': {
+      createToolRuntime: () => ({
+        recover: () => ({ status: 'NO_OPEN_INTENTS' }),
+        catalog: () => [],
+        execute: async () => ({ status: 'invalid', requestId: '00000000-0000-4000-8000-000000000000' }),
+      }),
+    },
   };
   try {
     vm.runInNewContext(code, {

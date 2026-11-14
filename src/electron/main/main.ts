@@ -18,6 +18,8 @@ import {
   settingsUpdateIpcRequestSchema, appSettingsSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
+  TOOL_LIST, TOOL_EXECUTE, toolListIpcRequestSchema, toolCatalogSchema,
+  toolExecuteIpcRequestSchema, toolExecutionResultSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
@@ -47,6 +49,7 @@ import { createProviderMap } from './providers/provider-adapters.js';
 import { NodeHttpTransport } from './providers/http-transport.js';
 import { createElectronCredentialStore } from './providers/electron-credential-store.js';
 import { policyReferenceExists } from './tools/policy-catalog.js';
+import { createToolRuntime, type ToolRuntime } from './tools/runtime.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -135,6 +138,7 @@ let configurationService: ConfigurationService | undefined;
 let credentialService: CredentialService | undefined;
 let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
 let modelInvocationCoordinator: ModelInvocationCoordinator | undefined;
+let toolRuntime: ToolRuntime | undefined;
 type MainErrorCode = 'VALIDATION_ERROR' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
   | 'DATABASE_ERROR' | 'CREDENTIAL_UNAVAILABLE' | 'INTERNAL_ERROR';
 function mainErrorCode(code: string): MainErrorCode {
@@ -349,6 +353,27 @@ ipcMain.handle(MODEL_CANCEL_INVOCATION, createModelInvocationCancelHandler({
   coordinator: () => modelInvocationCoordinator,
   diagnose: (diagnostic) => console.warn('model:cancel-invocation failed', diagnostic),
 }));
+ipcMain.handle(TOOL_LIST, createRequestHandler({
+  ...agentRequestCommon,
+  requestSchema: toolListIpcRequestSchema,
+  responseSchema: toolCatalogSchema,
+  execute: () => {
+    if (!toolRuntime) throw new IpcFailure('DATABASE_ERROR');
+    return toolRuntime.catalog();
+  },
+  diagnose: (diagnostic) => console.warn('tool:list failed', diagnostic),
+}));
+ipcMain.handle(TOOL_EXECUTE, createRequestHandler({
+  ...agentRequestCommon,
+  requestSchema: toolExecuteIpcRequestSchema,
+  responseSchema: toolExecutionResultSchema,
+  execute: ([request]) => {
+    if (!toolRuntime) throw new IpcFailure('DATABASE_ERROR');
+    // The renderer never supplies context; Main issues a zero-permission identity.
+    return toolRuntime.execute(request);
+  },
+  diagnose: (diagnostic) => console.warn('tool:execute failed', diagnostic),
+}));
 
 app.whenReady().then(async () => {
   databaseManager = new DatabaseManager(app.getPath('userData'));
@@ -364,6 +389,20 @@ app.whenReady().then(async () => {
     return;
   }
   agentService = new AgentService(new AgentRepository(databaseManager, policyReferenceExists));
+  toolRuntime = createToolRuntime(databaseManager);
+  let recovery: ReturnType<ToolRuntime['recover']>;
+  try {
+    recovery = toolRuntime.recover();
+  } catch {
+    // A corrupt journal must not be treated as an empty journal or replayed.
+    console.error('Tool journal recovery failed');
+    app.quit();
+    return;
+  }
+  if (recovery.status === 'RECONCILE_REQUIRED') {
+    // Open intents may have produced external effects; never replay automatically.
+    console.warn(`Tool journal has ${recovery.intents.length} open intent(s); manual reconciliation required`);
+  }
   const configurationRepository = new ConfigurationRepository(databaseManager);
   configurationService = new ConfigurationService(configurationRepository);
   const credentialStore = createElectronCredentialStore();

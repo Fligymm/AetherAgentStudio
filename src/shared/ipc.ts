@@ -108,6 +108,42 @@ export const modelInvocationCancelIpcRequestSchema = z.tuple([
   modelInvocationCancelRequestSchema,
 ]);
 export const modelInvocationCancelIpcResultSchema = resultSchema(z.null());
+export const TOOL_LIST = 'tool:list';
+export const TOOL_EXECUTE = 'tool:execute';
+export const toolRiskLevelSchema = z.enum(['low', 'medium', 'high', 'critical']);
+export const toolCatalogEntrySchema = z.strictObject({
+  id: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/).max(100),
+  name: z.string().trim().min(1).max(500),
+  description: z.string().trim().min(1).max(500),
+  riskLevel: toolRiskLevelSchema,
+  requiredPermissions: z.array(z.string().trim().min(1).max(100)).max(32),
+  requiresApproval: z.boolean(),
+  enabled: z.boolean(),
+});
+export const toolCatalogSchema = z.array(toolCatalogEntrySchema).max(100);
+export const toolListIpcRequestSchema = z.tuple([]);
+export const toolListResultSchema = resultSchema(toolCatalogSchema);
+export const toolExecuteIpcRequestSchema = z.tuple([z.strictObject({
+  toolId: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/).max(100),
+  input: z.unknown(),
+  requestId: z.uuid().optional(),
+})]);
+export const toolExecutionResultSchema = z.strictObject({
+  status: z.enum(['succeeded', 'awaiting_approval', 'denied', 'invalid', 'failed']),
+  requestId: z.uuid(),
+  reason: z.string().max(100).optional(),
+  data: z.unknown().optional(),
+  replayed: z.literal(true).optional(),
+  approvalId: z.uuid().optional(),
+  externalOutcome: z.enum(['not_started', 'unknown']),
+  auditStatus: z.literal('unavailable').optional(),
+  executionCompleted: z.boolean().optional(),
+  journalStatus: z.enum(['not_configured', 'committed', 'failed', 'unknown']).optional(),
+});
+export const toolExecuteIpcResultSchema = resultSchema(toolExecutionResultSchema);
+
+export type ToolCatalogEntry = z.infer<typeof toolCatalogEntrySchema>;
+export type ToolExecutionResult = z.infer<typeof toolExecutionResultSchema>;
 
 export interface AetherAPI {
   getAppInfo: () => Promise<Result<AppInfo>>;
@@ -130,4 +166,6 @@ export interface AetherAPI {
   cancelProviderConnection: (request: unknown) => Promise<Result<null>>;
   invokeModel: (request: unknown) => Promise<Result<ModelInvocationResult>>;
   cancelModelInvocation: (request: unknown) => Promise<Result<null>>;
+  listTools: () => Promise<Result<ToolCatalogEntry[]>>;
+  executeTool: (request: unknown) => Promise<Result<ToolExecutionResult>>;
 }

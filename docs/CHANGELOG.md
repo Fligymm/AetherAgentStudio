@@ -11,8 +11,11 @@
 - 新增 `job-object-straggler-matrix.mjs`：父进程分配 Job Object 后派生长期运行孙进程，再关闭 job；10 次 `w20m-straggler-mwgc5z8h` 均 `activeBefore=2`、`activeAfter=0`，10/10 PASS；仅 Job Object 层，不在 Electron 生命周期内。证据：[子进程残留注入](evidence/w2-0/w20m-straggler-20261114a/README.md)。
 - 新增 `database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（6 种模式：前 4 种各 2 次，截断/目录各 1 次）；10/10 均 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变（`w20m-db-mwgcur95`）。证据：[数据库层损坏矩阵](evidence/w2-0/w20m-db-20261114a/README.md)；`database-corruption.test.ts` 扩到 2 项（含 10 个 case）。
 - 新增 `electron-overlap-probe.mjs`：从当前构建产物复制两份独立应用根，各自 `userData`/`sessionData`，两个 Electron 同时启动；10 对（20 个进程）均在同一 Windows 进程快照中出现两个根 PID、数据库 4096 字节、DevTools 关闭后退出（`w20m-overlap-mwgdeuss`）。证据：[双实例重叠探针](evidence/w2-0/w20m-overlap-20261114a/README.md)。限制：预构建副本、无 Job Object/journal/停止分类，不是完整隔离生命周期。
-- 验证：Vitest **42 文件 / 914 项**（19.96 s）；隔离 **190/190**（0 失败/跳过）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
-- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor；双实例探针非完整生命周期，数据库层矩阵未启动 Electron；残留注入只到 Job Object 层；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
+- 新增 `src/electron/main/tools/runtime.ts` 与 Main/IPC 接入：真实 `ToolExecutor` 使用 `AuditRepository`、`ApprovalService`、`ExecutionJournalRepository`；生产注册表为空，renderer 每次获得零权限身份；`tool:list` 返回空目录，`tool:execute` 默认拒绝并审计；启动时只报告 open intent，不自动重放；工具 journal 读取失败则退出。
+- 新增 `electron-database-startup-matrix.mjs`：10 次真实 `electron.exe` 启动，6 类数据库损坏均以 `OPEN_FAILED` 提前退出、无存活 PID、文件/目录不变（`w20m-db-lifecycle-mwger63v`，预构建副本）。
+- 新增 `electron-overlap-lifecycle.mjs`：两个独立隔离构建的重叠生命周期；1/1 对 PASS（`w20m-overlap-lifecycle-mwghfijt`），PID 15912/3704 同一快照，两端 `STOPPED`/`MATCHED`/journal `COMPLETE`；构建串行、无 Job Object、仅 1 对。
+- 验证：Vitest **43 文件 / 920 项**（16.41 s）；隔离 **190/190**（0 失败/跳过，约 330 s）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 已装配但生产工具目录为空；双实例探针/数据库矩阵非完整生命周期；残留注入只到 Job Object 层；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
 
 ### 2026-11-14 / ToolExecutor durable 路径与 10 次并发矩阵失败（C1 仍 FAIL，历史）
 

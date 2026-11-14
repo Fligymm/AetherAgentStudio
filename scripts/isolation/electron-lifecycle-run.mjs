@@ -170,7 +170,8 @@ export async function runLifecycleExperiment(options = {}) {
   if (process.platform !== 'win32') throw new Error('WINDOWS_REQUIRED');
   if (options === null || typeof options !== 'object' || Array.isArray(options))
     throw new Error('LIFECYCLE_OPTIONS_INVALID');
-  const allowed = new Set(['runId', 'root', 'useJobObject', 'stopMode', 'matrixRun']);
+  const allowed = new Set(['runId', 'root', 'useJobObject', 'stopMode', 'matrixRun',
+    'prepareFixture', 'onReady', 'holdOpen']);
   if (Object.keys(options).some((key) => !allowed.has(key)))
     throw new Error('LIFECYCLE_OPTION_UNKNOWN');
   const useJobObject = options.useJobObject ?? true;
@@ -179,6 +180,10 @@ export async function runLifecycleExperiment(options = {}) {
   if (typeof useJobObject !== 'boolean' || !['devtools', 'force'].includes(stopMode)
     || typeof matrixRun !== 'boolean')
     throw new Error('LIFECYCLE_OPTION_INVALID');
+  for (const key of ['prepareFixture', 'onReady', 'holdOpen']) {
+    if (options[key] !== undefined && typeof options[key] !== 'function')
+      throw new Error('LIFECYCLE_OPTION_INVALID');
+  }
   const repository = process.cwd();
   const runId = options.runId ?? `w20-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
   if (typeof runId !== 'string' || !/^[A-Za-z0-9-]{1,80}$/u.test(runId))
@@ -188,21 +193,31 @@ export async function runLifecycleExperiment(options = {}) {
   trace('workspace-baseline');
   const baselineDigest = digest(baseline);
   const protectedBaselineDigest = digest(baseline.protected);
-  const prepared = await prepareIsolationBuild({
-    schema: 'aas-isolated-build/1', mode: 'production', root, runId,
-    exclusiveParent: true, baseline,
+  // Preparation also loads Vite configuration. Serialize preparation *and*
+  // execution: two concurrent createBuilder calls can contend on the same
+  // config loader even when the isolated roots differ. Electron runs are
+  // independent once their builds complete.
+  const buildRun = buildQueue.then(async () => {
+    const prepared = await prepareIsolationBuild({
+      schema: 'aas-isolated-build/1', mode: 'production', root, runId,
+      exclusiveParent: true, baseline,
+    });
+    trace('build-prepared');
+    // The matrix is a repeatability/repetition test, not a compiler benchmark.
+    const build = await executeIsolationBuild(prepared);
+    trace('build-executed');
+    return { prepared, build };
   });
-  trace('build-prepared');
-  // The matrix is a repeatability/repetition test, not a compiler benchmark.
-  // Serializing the isolated Vite builds keeps PowerShell Add-Type startup out
-  // of a CPU-saturated window; Electron runs remain independently scheduled.
-  const buildRun = buildQueue.then(
-    () => executeIsolationBuild(prepared),
-    () => executeIsolationBuild(prepared),
-  );
   buildQueue = buildRun.then(() => undefined, () => undefined);
-  const build = await buildRun;
-  trace('build-executed');
+  const { prepared, build } = await buildRun;
+  if (options.prepareFixture) {
+    await options.prepareFixture({
+      root: prepared.layout.root,
+      userData: prepared.layout.directories.userData,
+      sessionData: prepared.layout.directories.sessionData,
+    });
+    trace('fixture-prepared');
+  }
   const outputBinding = bindElectronOutputs(prepared);
   trace('outputs-bound');
   const executableFile = path.join(repository, 'node_modules', 'electron', 'dist', 'electron.exe');
@@ -323,6 +338,22 @@ export async function runLifecycleExperiment(options = {}) {
 
   const earlyExit = await Promise.race([exitPromise, sleep(3000).then(() => null)]);
   trace(`early-exit=${JSON.stringify(earlyExit)}`);
+  // Overlap callers need the shared barrier before the expensive WMI snapshot.
+  // Otherwise one run can block indefinitely in process enumeration while the
+  // other holds the gate, even though both DevTools ports are already ready.
+  let overlapDevtools = { ready: false, reason: 'NOT_REQUESTED' };
+  let overlapHeld = false;
+  if (!earlyExit && stopMode === 'devtools' && (options.onReady || options.holdOpen)) {
+    overlapDevtools = await waitForDevTools(prepared.layout.directories.sessionData);
+    if (overlapDevtools.ready) {
+      overlapHeld = true;
+      if (options.onReady) {
+        await options.onReady({ runId, pid, devtoolsPort: overlapDevtools.port, before: null,
+          jobBefore: null });
+      }
+      if (options.holdOpen) await options.holdOpen({ runId, pid });
+    }
+  }
   let initial = { schema: 'aas-windows-processes/1', capturedAt: new Date().toISOString(),
     processes: [], queryFailed: false };
   if (!earlyExit) initial = snapshotOrFailure();
@@ -358,13 +389,21 @@ export async function runLifecycleExperiment(options = {}) {
       });
       exit = await Promise.race([exitPromise, sleep(TERMINATION_TIMEOUT_MS).then(() => null)]);
     } else {
-      devtools = await waitForDevTools(prepared.layout.directories.sessionData);
+      devtools = overlapDevtools.ready
+        ? overlapDevtools : await waitForDevTools(prepared.layout.directories.sessionData);
       trace(`devtools=${JSON.stringify(devtools)}`);
       await sleep(1000);
       before = snapshotOrFailure();
       jobBefore = job ? await job.query().catch((error) => ({
         failed: true, reason: jobFailure(error),
       })) : null;
+      if (devtools.ready && !overlapHeld) {
+        if (options.onReady) {
+          await options.onReady({ runId, pid, devtoolsPort: devtools.port, before,
+            jobBefore });
+        }
+        if (options.holdOpen) await options.holdOpen({ runId, pid });
+      }
       if (devtools.ready) {
         appendJournalEvent(journal.directory, {
           phase: 'effect-intent', key: 'stop', data: { method: 'devtools-target-close' },

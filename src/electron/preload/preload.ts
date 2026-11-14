@@ -20,6 +20,8 @@ import {
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION, modelInvokeIpcRequestSchema,
   modelInvokeIpcResultSchema, modelInvocationCancelIpcRequestSchema,
   modelInvocationCancelIpcResultSchema,
+  TOOL_LIST, TOOL_EXECUTE, toolListResultSchema,
+  toolExecuteIpcRequestSchema, toolExecuteIpcResultSchema,
 } from '../../shared/ipc.js';
 import { failure } from '../../shared/result.js';
 
@@ -190,6 +192,22 @@ contextBridge.exposeInMainWorld('aether', {
     try { payload = await ipcRenderer.invoke(MODEL_CANCEL_INVOCATION, request); }
     catch { return failure('IPC_UNAVAILABLE'); }
     const result = modelInvocationCancelIpcResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  listTools: async () => {
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(TOOL_LIST); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = toolListResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  executeTool: async (request: unknown) => {
+    const args = [request];
+    if (!toolExecuteIpcRequestSchema.safeParse(args).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(TOOL_EXECUTE, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = toolExecuteIpcResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
 } satisfies AetherAPI);

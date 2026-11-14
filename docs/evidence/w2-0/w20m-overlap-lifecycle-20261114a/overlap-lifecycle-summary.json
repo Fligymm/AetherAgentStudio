@@ -1,0 +1,83 @@
+{
+  "schema": "aas-w2-0-lifecycle-overlap/1",
+  "matrixId": "w20m-overlap-lifecycle-mwghfijt",
+  "startedAt": "2026-11-14T13:58:36.971Z",
+  "completedAt": "2026-11-14T14:09:41.033Z",
+  "repeats": 1,
+  "status": "PASS",
+  "pairs": [
+    {
+      "index": 0,
+      "pairId": "w20m-ol-mwgh1a5n-1",
+      "overlapSnapshot": {
+        "capturedAt": "2026-11-14T14:09:25.269Z",
+        "pids": [
+          15912,
+          3704
+        ],
+        "found": [
+          {
+            "pid": 15912,
+            "parentPid": 25472,
+            "creationTime": "2026-11-14T14:04:10.6807470Z",
+            "name": "electron.exe"
+          },
+          {
+            "pid": 3704,
+            "parentPid": 25472,
+            "creationTime": "2026-11-14T14:09:21.7202960Z",
+            "name": "electron.exe"
+          }
+        ],
+        "allAlive": true
+      },
+      "runs": [
+        {
+          "runId": "w20m-ol-mwgh1a5n-1-a",
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a",
+          "stop": "STOPPED",
+          "workspace": "MATCHED",
+          "jobObject": "NOT_REQUESTED",
+          "database": true,
+          "journal": "COMPLETE",
+          "evidence": {
+            "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a\\rawEvidence\\windows-before.json",
+            "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a\\rawEvidence\\windows-after.json",
+            "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a\\rawEvidence\\observer.json",
+            "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a\\rawEvidence\\workspace-protection.json",
+            "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a\\rawEvidence\\database.json",
+            "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-a\\rawEvidence\\lifecycle-summary.json"
+          }
+        },
+        {
+          "runId": "w20m-ol-mwgh1a5n-1-b",
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b",
+          "stop": "STOPPED",
+          "workspace": "MATCHED",
+          "jobObject": "NOT_REQUESTED",
+          "database": true,
+          "journal": "COMPLETE",
+          "evidence": {
+            "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b\\rawEvidence\\windows-before.json",
+            "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b\\rawEvidence\\windows-after.json",
+            "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b\\rawEvidence\\observer.json",
+            "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b\\rawEvidence\\workspace-protection.json",
+            "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b\\rawEvidence\\database.json",
+            "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-w20m-ol-mwgh1a5n-1-b\\rawEvidence\\lifecycle-summary.json"
+          }
+        }
+      ],
+      "failures": [],
+      "pass": true
+    }
+  ],
+  "limitations": [
+    "two-isolated-builds-are-serialized-by-build-queue",
+    "job-object-not-used-in-this-overlap-probe",
+    "single-shared-process-snapshot-not-atomic",
+    "devtools-close-only-both-runs",
+    "matrix-does-not-prove-production-multi-instance-safety",
+    "administrator-no-sandbox-low-integrity-fixture",
+    "not-a-c1-or-a3-acceptance"
+  ]
+}
