@@ -49,7 +49,7 @@ export function buildConfigurations(plan, baseline, { initialized = false } = {}
   }).sort();
   const vite = (config, outDir) => ({
     root: repository, configFile: path.join(repository, config),
-    mode: 'production', envDir: checked.root, envFile: false,
+    mode: 'production', envDir: false,
     // Avoid Vite's default bundled config loader writing .vite-temp in node_modules.
     configLoader: 'runner', cacheDir: d.buildCache,
     build: { outDir, emptyOutDir: false, sourcemap: false, manifest: false,

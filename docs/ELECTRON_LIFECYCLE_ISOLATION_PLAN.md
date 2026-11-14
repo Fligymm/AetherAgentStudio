@@ -770,3 +770,37 @@ Review reference and the current invariants are in
 [Electron Observation Manifest 与 Evidence Binding 审查参考](ELECTRON_OBSERVATION_MANIFEST.md).
 PR #9 review-fix CI run 43385621288 passed (2m17s); the PR remains open for
 human review and merge authorization.
+
+## 26. W2-0 real Windows lifecycle fixture, 2026-11-14
+
+A single real isolated-Main lifecycle was executed under the authorization
+recorded in the [task advancement plan](任务推进书.md) and the
+[W2-0 plan](W2-0_C1_A3_PLAN.md). It adds an actual OS process adapter, not a
+new acceptance claim.
+
+Observed on run `w20-mwfx3835-f365`:
+
+- root PID 704 with creation time `2026-11-14T04:44:11.3403870Z`, plus three
+  `electron.exe` descendants with independently captured creation times;
+- DevTools target close returned HTTP 200; root exited with code 0 and no
+  signal; observer classified `NATURAL_EXIT`;
+- the post-close snapshot contained none of the four captured identities;
+- SQLite initialized at `userData/data/aether.sqlite` (81920 bytes);
+- the project workspace digest and protected-file digest were unchanged;
+- no forced termination was requested.
+
+The implementation is
+`scripts/isolation/electron-lifecycle-run.mjs` plus
+`scripts/isolation/electron-windows-process-observer.mjs` (8 pure tests). Raw
+JSON/log evidence and checksums are retained under
+`docs/evidence/w2-0/w20-mwfx3835-f365/`, with limitations in its README and the
+[report](W2-0_C1_A3_REPORT.md).
+
+This does **not** close C1 or accept A3. The run used a single fixture, an
+administrator host, `--no-sandbox`, a low-integrity test root, a copied `zod`
+module and DevTools target close. It is snapshot evidence, not a Job Object or
+handle-level stop proof. The other C1 items (exceptional thenables, durable
+audit/effect atomicity, crash recovery/reconciliation, idempotency,
+unregistered async work, timeout/cancellation) remain unimplemented or
+unverified. C1 stays FAIL, A3 is not accepted, and B4/Runtime/tool work remains
+out of scope.

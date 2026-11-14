@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 2026-11-14 / W2-0 C1/A3 真实生命周期夹具实验（未验收，C1 仍 FAIL）
+
+- 新增 `electron-windows-process-observer`：系统进程快照（PID + 创建时间 + 名称）、父子链/后代、PID 复用区分、停止分类；新增 8 项纯测试。
+- 新增 `electron-lifecycle-run`：项目外隔离构建 → 真实 Main 启动 → 进程快照 → DevTools 正常关闭 → 停止/工作区/DB/原始证据留存；失败时仅清理本次拥有的进程树并保留现场。
+- 真实运行 `w20-mwfx3835-f365`：根 PID 704 + 3 个后代；DevTools close HTTP 200；根 exit 0；关闭后 4 个身份全部消失；`aether.sqlite` 81920 字节；工作区前后摘要 `MATCHED`。
+- 修复真实构建暴露的 Vite 8 问题：`envDir:false`、配置 alias getter、内部类实例、构建后配置自变异（改为构建前 resolved 快照）；新增对应测试。
+- 证据归档：`docs/evidence/w2-0/w20-mwfx3835-f365/`；计划与报告：`docs/W2-0_C1_A3_PLAN.md`、`docs/W2-0_C1_A3_REPORT.md`。
+- 判定：单次夹具证据 PASS；**C1 = FAIL、A3 未通过**；限制包括单次运行、`--no-sandbox`、管理员/低完整性、复制 `zod`、DevTools 关闭、无 Job Object/handle 证明。
+- 验证：Vitest 39 文件 / 881 项、隔离 **171/171**、定向 observer 8/8、build-entry 15/15 通过。
+- 未进入 B4/Runtime/工具；未合并；完整测试与台账记录见[开发记录](实时任务开发记录.md)。
+
 ### 2026-11-14 / B3 配置闭环验收并合并
 
 - 用户验收通过 W1-1（手工创建+模板）、W1-2（portable 导入/导出）、W1-3（受控自然语言生成），并授权合并。

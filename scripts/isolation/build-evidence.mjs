@@ -35,13 +35,29 @@ export function normalizeConfiguration(value) {
     const keys = Object.keys(descriptors).filter((key) => !Array.isArray(item) || key !== 'length').sort();
     const properties = keys.map((key, i) => {
       const d = descriptors[key];
-      if (!Object.hasOwn(d, 'value')) throw new Error('CONFIGURATION_ACCESSOR_UNSUPPORTED');
-      return { keySha256: hash(key), value: visit(d.value, `${location}/${i}`, depth + 1) };
+      // Vite 8 exposes `rollupOptions` as an alias getter for `rolldownOptions`.
+      // Allow only that exact alias; arbitrary accessors remain refused.
+      let value;
+      if (Object.hasOwn(d, 'value')) value = d.value;
+      else if (key === 'rollupOptions' && Object.hasOwn(descriptors, 'rolldownOptions')
+        && Object.hasOwn(descriptors.rolldownOptions, 'value'))
+        value = descriptors.rolldownOptions.value;
+      else throw new Error('CONFIGURATION_ACCESSOR_UNSUPPORTED');
+      return { keySha256: hash(key), value: visit(value, `${location}/${i}`, depth + 1) };
     });
     const proto = Object.getPrototypeOf(item);
-    if (!Array.isArray(item) && proto !== Object.prototype && proto !== null)
-      throw new Error('CONFIGURATION_OBJECT_UNSUPPORTED');
-    return { type: Array.isArray(item) ? 'array' : 'object',
+    // Resolved Vite 8 configurations contain trusted internal class instances
+    // (for example BuiltinPlugin). Their own data properties are bound, while
+    // arbitrary accessors are still refused below.
+    let className;
+    if (!Array.isArray(item) && proto !== Object.prototype && proto !== null) {
+      const constructor = Object.getOwnPropertyDescriptor(proto, 'constructor')?.value;
+      className = constructor?.name;
+      if (typeof className !== 'string' || !/^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/u.test(className))
+        throw new Error('CONFIGURATION_OBJECT_UNSUPPORTED');
+    }
+    return { type: Array.isArray(item) ? 'array' : className ? 'class' : 'object',
+      ...(className ? { constructor: className } : {}),
       ...(Array.isArray(item) ? { length: item.length } : {}), properties };
   }
   return visit(value, '$', 0);
@@ -92,10 +108,17 @@ export function resolvedViteEvidence(config) {
   return normalizeConfiguration(Object.fromEntries(fields.map((key) => [key, config[key]])));
 }
 
-export function buildEvidence(configurations, sessions, toolchain, environment) {
+export function buildEvidence(configurations, sessions, toolchain, environment,
+  { resolvedVite } = {}) {
   if (!sessions?.renderer?.config || !sessions?.preload?.config
     || !toolchain?.node || !toolchain.packages?.typescript?.version || !toolchain.packages?.vite?.version)
     throw new Error('BUILD_EVIDENCE_INCOMPLETE');
+  // Resolved Vite config mutates during a build (Vite 8 turns hook metadata into
+  // accessors), so callers must retain a pre-build snapshot. Never re-read it later.
+  const resolved = resolvedVite ?? {
+    renderer: resolvedViteEvidence(sessions.renderer.config),
+    preload: resolvedViteEvidence(sessions.preload.config),
+  };
   const value = { schema: 'aas-build-configuration/2',
     entry: 'scripts/isolation/build-entry.mjs', mode: 'production',
     outputs: configurations.expectedOutputs,
@@ -106,8 +129,7 @@ export function buildEvidence(configurations, sessions, toolchain, environment) 
     },
     compiler: normalizeConfiguration(configurations.main),
     inlineVite: normalizeConfiguration({ renderer: configurations.renderer, preload: configurations.preload }),
-    resolvedVite: { renderer: resolvedViteEvidence(sessions.renderer.config),
-      preload: resolvedViteEvidence(sessions.preload.config) },
+    resolvedVite: resolved,
     toolchain, environment,
     uncovered: ['plugin-closure-captures', 'native-function-implementations', 'node_modules-content',
       'os-filesystem-behavior', 'external-tools', 'undeclared-plugin-environment-reads',
