@@ -10,9 +10,28 @@ import {
 import {
   ProviderFailure, type ProviderInvocationRequest, type ProviderTestRequest,
 } from '../src/electron/main/providers/provider';
-import { MODEL_INVOCATION_LIMITS } from '../src/shared/model-invocation';
+import {
+  MODEL_INVOCATION_LIMITS, type ModelToolDefinition,
+} from '../src/shared/model-invocation';
 
 const secret = 'sk-test-provider-secret';
+
+const normalizeTool: ModelToolDefinition = {
+  name: 'text.normalize',
+  description: 'Normalize a bounded text value.',
+  inputSchema: {
+    type: 'object',
+    properties: { text: { type: 'string' } },
+    required: ['text'],
+    additionalProperties: false,
+  },
+};
+
+const normalizeOpenAiToolCall = {
+  id: 'call_oa_1',
+  type: 'function',
+  function: { name: 'text.normalize', arguments: '{"text":"Hello"}' },
+};
 
 function endpoint(url: string): ResolvedEndpoint {
   return {
@@ -161,6 +180,81 @@ describe('OpenAI-compatible provider', () => {
     });
   });
 
+  it('sends bounded tools and returns tool calls with empty text', async () => {
+    const { calls, transport } = fakeTransport(() => json(200, {
+      choices: [{ message: { content: null, tool_calls: [normalizeOpenAiToolCall] } }],
+    }));
+    const result = await new OpenAiCompatibleProvider(transport).invoke(
+      invocationRequest({ tools: [normalizeTool] }),
+    );
+    expect(result).toEqual({
+      text: '',
+      truncated: false,
+      toolCalls: [{
+        id: 'call_oa_1', name: 'text.normalize', arguments: '{"text":"Hello"}',
+      }],
+    });
+    const body = JSON.parse(calls[0].body?.toString('utf8') ?? '{}');
+    expect(body.tools).toEqual([{
+      type: 'function',
+      function: {
+        name: 'text.normalize',
+        description: 'Normalize a bounded text value.',
+        parameters: normalizeTool.inputSchema,
+      },
+    }]);
+  });
+
+  it('preserves text beside tool calls and synthesizes a bounded id when missing', async () => {
+    const { transport } = fakeTransport(() => json(200, {
+      choices: [{ message: {
+        content: 'Working',
+        tool_calls: [{
+          function: { name: 'text.normalize', arguments: '{"text":"Hello"}' },
+          provider_secret: 'raw-provider-detail',
+        }],
+        raw_message: 'raw-provider-detail',
+      } }],
+    }));
+    const result = await new OpenAiCompatibleProvider(transport).invoke(
+      invocationRequest({ tools: [normalizeTool] }),
+    );
+    expect(result).toEqual({
+      text: 'Working',
+      truncated: false,
+      toolCalls: [{ id: 'call-1', name: 'text.normalize', arguments: '{"text":"Hello"}' }],
+    });
+    expect(JSON.stringify(result)).not.toContain('raw-provider-detail');
+  });
+
+  it('rejects malformed, oversized and excessive OpenAI tool calls', async () => {
+    const call = (overrides: Record<string, unknown> = {}) => ({
+      id: 'call_1',
+      function: { name: 'text.normalize', arguments: '{"text":"Hello"}', ...overrides },
+    });
+    for (const toolCalls of [
+      'not-an-array',
+      [{}],
+      [{ function: { arguments: '{"text":"Hello"}' } }],
+      [call({ name: 'Text Normalize' })],
+      [call({ arguments: '[]' })],
+      [call({ arguments: 'not-json' })],
+      [call({ arguments: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolArgumentsChars + 1) })],
+      [{ ...call(), id: 'bad id' }],
+      Array.from({ length: MODEL_INVOCATION_LIMITS.toolCalls + 1 }, () => call()),
+    ]) {
+      const { transport } = fakeTransport(() => json(200, {
+        choices: [{ message: { content: '', tool_calls: toolCalls } }],
+      }));
+      await expectProviderFailure(
+        new OpenAiCompatibleProvider(transport).invoke(
+          invocationRequest({ tools: [normalizeTool] }),
+        ),
+        'RESPONSE_INVALID',
+      );
+    }
+  });
+
   it('rejects invalid JSON and invalid list payloads', async () => {
     const invalidJson = fakeTransport(() => ({
       status: 200, body: Buffer.from('{not-json', 'utf8'),
@@ -226,6 +320,86 @@ describe('Ollama provider', () => {
       stream: false,
       options: { num_predict: MODEL_INVOCATION_LIMITS.maxOutputTokens },
     });
+  });
+
+  it('sends Ollama tools and parses object arguments with a synthetic id', async () => {
+    const { calls, transport } = fakeTransport(() => json(200, {
+      message: {
+        content: '',
+        tool_calls: [{
+          function: { name: 'text.normalize', arguments: { text: 'Hello' } },
+          provider_secret: 'raw-provider-detail',
+        }],
+      },
+      done: true,
+    }));
+    const result = await new OllamaProvider(transport).invoke(
+      invocationRequest({ ...ollamaRequest(), tools: [normalizeTool] }),
+    );
+    expect(result).toEqual({
+      text: '',
+      truncated: false,
+      toolCalls: [{
+        id: 'ollama-call-1', name: 'text.normalize', arguments: '{"text":"Hello"}',
+      }],
+    });
+    expect(JSON.parse(calls[0].body?.toString('utf8') ?? '{}').tools).toEqual([{
+      type: 'function',
+      function: {
+        name: 'text.normalize',
+        description: 'Normalize a bounded text value.',
+        parameters: normalizeTool.inputSchema,
+      },
+    }]);
+    expect(JSON.stringify(result)).not.toContain('raw-provider-detail');
+  });
+
+  it('parses string Ollama arguments and a provider call id', async () => {
+    const { transport } = fakeTransport(() => json(200, {
+      message: {
+        content: 'Working',
+        tool_calls: [{
+          id: 'ollama_1',
+          function: { name: 'text.normalize', arguments: '{"text":"Hello"}' },
+        }],
+      },
+    }));
+    const result = await new OllamaProvider(transport).invoke(
+      invocationRequest({ ...ollamaRequest(), tools: [normalizeTool] }),
+    );
+    expect(result).toEqual({
+      text: 'Working',
+      truncated: false,
+      toolCalls: [{ id: 'ollama_1', name: 'text.normalize', arguments: '{"text":"Hello"}' }],
+    });
+  });
+
+  it('rejects malformed, oversized and excessive Ollama tool calls', async () => {
+    const call = (values: Record<string, unknown> = {}) => ({
+      function: { name: 'text.normalize', arguments: { text: 'Hello' }, ...values },
+    });
+    for (const toolCalls of [
+      'not-an-array',
+      [{}],
+      [{ function: { arguments: { text: 'Hello' } } }],
+      [call({ name: 'Text Normalize' })],
+      [call({ arguments: '[]' })],
+      [call({ arguments: 'not-json' })],
+      [call({ arguments: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolArgumentsChars + 1) })],
+      [call({ arguments: null })],
+      [{ id: 'bad id', ...call() }],
+      Array.from({ length: MODEL_INVOCATION_LIMITS.toolCalls + 1 }, () => call()),
+    ]) {
+      const { transport } = fakeTransport(() => json(200, {
+        message: { content: '', tool_calls: toolCalls },
+      }));
+      await expectProviderFailure(
+        new OllamaProvider(transport).invoke(
+          invocationRequest({ ...ollamaRequest(), tools: [normalizeTool] }),
+        ),
+        'RESPONSE_INVALID',
+      );
+    }
   });
 
   it('rejects malformed Ollama chat responses and non-success statuses', async () => {

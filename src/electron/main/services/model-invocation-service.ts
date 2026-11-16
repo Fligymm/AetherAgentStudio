@@ -99,18 +99,29 @@ export class ModelInvocationService {
       if (!provider) throw new ProviderFailure('PROVIDER_UNAVAILABLE');
       if (signal?.aborted) throw new ProviderFailure('CANCELLED');
 
+      const tools = request.data.tools;
       const started = performance.now();
       const output = await provider.invoke({
         providerType: model.providerType,
         modelName: model.modelName,
         endpoint,
         prompt: request.data.prompt,
+        ...(tools === undefined || tools.length === 0 ? {} : { tools }),
         ...(credential === undefined ? {} : { credential }),
         timeoutMs: this.timeoutMs,
         ...(signal === undefined ? {} : { signal }),
       });
       if (signal?.aborted) throw new ProviderFailure('CANCELLED');
-      if (output.text.trim().length === 0
+      if (typeof output.text !== 'string') throw new ProviderFailure('RESPONSE_INVALID');
+      const rawToolCalls = output.toolCalls ?? [];
+      if (!Array.isArray(rawToolCalls)) throw new ProviderFailure('RESPONSE_INVALID');
+      const toolCalls = rawToolCalls.map((call) => {
+        if (call === null || typeof call !== 'object') {
+          throw new ProviderFailure('RESPONSE_INVALID');
+        }
+        return { id: call.id, name: call.name, arguments: call.arguments };
+      });
+      if ((output.text.trim().length === 0 && toolCalls.length === 0)
         || output.text.length > MODEL_INVOCATION_LIMITS.responseChars) {
         throw new ProviderFailure('RESPONSE_INVALID');
       }
@@ -118,17 +129,17 @@ export class ModelInvocationService {
       const elapsed = Math.max(0, Math.min(600000, Math.round(performance.now() - started)));
       const completedAt = configurationTimestampSchema.safeParse(this.now());
       if (!completedAt.success) throw new Error('Invalid clock.');
-      return {
-        ok: true,
-        data: modelInvocationResultSchema.parse({
-          providerType: model.providerType,
-          modelName: model.modelName,
-          text: output.text,
-          truncated: output.truncated === true,
-          latencyMs: elapsed,
-          completedAt: completedAt.data,
-        }),
-      };
+      const projected = modelInvocationResultSchema.safeParse({
+        providerType: model.providerType,
+        modelName: model.modelName,
+        text: output.text,
+        truncated: output.truncated === true,
+        latencyMs: elapsed,
+        completedAt: completedAt.data,
+        ...(toolCalls.length === 0 ? {} : { toolCalls }),
+      });
+      if (!projected.success) throw new ProviderFailure('RESPONSE_INVALID');
+      return { ok: true, data: projected.data };
     } catch (error) {
       return this.fail(error);
     }

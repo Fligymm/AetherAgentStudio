@@ -20,7 +20,8 @@
 - 新增最小 Runtime：一次模型调用、Run/Event、run:start/run:cancel、Runs 启动表单。
 - 新增零权限工具 Run（run:tool/run:resume）与 awaiting_approval 绑定（approval_id/tool_request_id）。
 - 新增结构化模型工具循环（final/tool JSON、最多 4 turns、Agent toolIds/maxToolCalls/Policy/approval）。
-- 新增审批后模型续跑 `run:resume-model`；pending 状态仅内存，Provider 原生 tool_calls 未实现，B4 通用门禁仍未开放。
+- 新增审批后模型续跑 `run:resume-model`；pending 状态仅内存，Provider 原生 tool_calls 已有契约/适配器/服务支持但未接入 Runtime，B4 通用门禁仍未开放。
+- 新增 Provider 原生 tool_calls 契约、OpenAI-compatible/Ollama 有界解析与 `ModelInvocationService` 投影；不执行工具、不持久化、Renderer IPC 仍不接受 tools。详见 [Provider 原生工具调用](PROVIDER_NATIVE_TOOL_CALLS.md)。
 - 新增只读 `run:list`/`run:get` IPC 与 Runs 页；只显示元数据/事件摘要，不显示 prompt/response 原文。
 
 ### 2026-11-16 / 阶段 0：稳定化

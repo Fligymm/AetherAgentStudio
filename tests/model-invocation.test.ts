@@ -26,6 +26,21 @@ const result = {
 const success: Result<typeof result> = { ok: true, data: result };
 const event = {} as IpcSource;
 
+const tool = {
+  name: 'text.normalize',
+  description: 'Normalize a bounded text value.',
+  inputSchema: {
+    type: 'object',
+    properties: { text: { type: 'string' } },
+    required: ['text'],
+  },
+};
+const toolCall = {
+  id: 'call_1',
+  name: 'text.normalize',
+  arguments: '{"text":"Hello"}',
+};
+
 describe('model invocation contracts', () => {
   it('accepts a bounded prompt for a saved model', () => {
     expect(modelInvocationRequestSchema.parse({
@@ -36,6 +51,68 @@ describe('model invocation contracts', () => {
     expect(modelInvocationRequestSchema.safeParse({
       modelConfigId: id, prompt: 'x'.repeat(MODEL_INVOCATION_LIMITS.promptChars),
     }).success).toBe(true);
+  });
+
+  it('accepts bounded declarative tools and rejects over-limit definitions', () => {
+    expect(modelInvocationRequestSchema.parse({
+      modelConfigId: id, prompt: 'Use a tool if needed.', tools: [tool],
+    })).toEqual({
+      modelConfigId: id, prompt: 'Use a tool if needed.', tools: [tool],
+    });
+    expect(modelInvocationRequestSchema.safeParse({
+      modelConfigId: id,
+      prompt: 'Use a tool if needed.',
+      tools: Array.from({ length: MODEL_INVOCATION_LIMITS.tools }, () => tool),
+    }).success).toBe(true);
+    for (const tools of [
+      Array.from({ length: MODEL_INVOCATION_LIMITS.tools + 1 }, () => tool),
+      [{ ...tool, name: 'Text Normalize' }],
+      [{ ...tool, name: 'tool name' }],
+      [{ ...tool, description: '' }],
+      [{ ...tool, description: '   ' }],
+      [{ ...tool, description: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolDescriptionChars + 1) }],
+      [{ ...tool, description: 'hello\u0000' }],
+      [{ ...tool, inputSchema: [] }],
+      [{ ...tool, inputSchema: 'not-an-object' }],
+      [{ ...tool, inputSchema: { data: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolInputSchemaChars) } }],
+      [{ ...tool, raw: 'provider-data' }],
+    ]) {
+      expect(modelInvocationRequestSchema.safeParse({
+        modelConfigId: id, prompt: 'Use a tool if needed.', tools,
+      }).success).toBe(false);
+    }
+  });
+
+  it('allows empty text only when bounded tool calls are projected', () => {
+    const withToolCall = { ...result, text: '', toolCalls: [toolCall] };
+    expect(modelInvocationResultSchema.parse(withToolCall)).toEqual(withToolCall);
+    expect(modelInvocationResultSchema.parse({ ...result, toolCalls: [toolCall] }))
+      .toEqual({ ...result, toolCalls: [toolCall] });
+    for (const toolCalls of [
+      Array.from({ length: MODEL_INVOCATION_LIMITS.toolCalls + 1 },
+        (_, index) => ({ ...toolCall, id: `call_${index}` })),
+      [{ ...toolCall, id: 'bad id' }],
+      [{ ...toolCall, id: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolCallIdChars + 1) }],
+      [{ ...toolCall, name: 'Text Normalize' }],
+      [{ ...toolCall, arguments: '[]' }],
+      [{ ...toolCall, arguments: 'not-json' }],
+      [{ ...toolCall, arguments: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolArgumentsChars + 1) }],
+      [{ ...toolCall, raw: 'provider-data' }],
+      [],
+    ]) {
+      expect(modelInvocationResultSchema.safeParse({
+        ...result, text: '', toolCalls,
+      }).success).toBe(false);
+    }
+    expect(modelInvocationResultSchema.safeParse({
+      ...result, text: '', toolCalls: undefined,
+    }).success).toBe(false);
+  });
+
+  it('keeps the public model:invoke IPC contract tool-free', () => {
+    expect(modelInvokeIpcRequestSchema.safeParse([
+      { modelConfigId: id, prompt: 'hello', tools: [tool] },
+    ]).success).toBe(false);
   });
 
   it('rejects blank, control-heavy, oversized and untrusted requests', () => {
