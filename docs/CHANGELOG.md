@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### 2026-11-16 / B4 Run 契约第一切片
+
+- 新增共享 Run/RunEvent 契约、迁移 v7 `agent_runs`/`agent_run_events`。
+- 新增 Main-only `RunRepository`：创建/启动/审批等待/批准/拒绝/进度/终态/事件/分页。
+- 不持久化 prompt、模型响应或工具原始输出；事件 summary 有界。
+- B4 审批 IPC/UI 与 Runtime 尚未实现，B4 仍未开放。
+
+### 2026-11-16 / 阶段 0：稳定化
+
+- 单实例锁（隔离夹具 bypass）、CI build/isolation contract/package dry-run、状态文档同步。
+- 单元 54 文件/987 项；隔离双实例 preassign+overlap 2/2 PASS。
+- 同 profile 真实双启动 E2E 待标准用户环境补验。
+
 ### 2026-11-16 / C1 解冻与 C1-only 生产 effect
 
 - C1 改为 **IN PROGRESS**（未通过）；B3 默认仍仅 `text.normalize`，B4 未开放。

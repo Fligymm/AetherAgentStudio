@@ -1,0 +1,84 @@
+# B4 Run 契约（第一切片）
+
+**状态：** 数据/仓储实现中；B4 Runtime 审批门禁仍关闭。  
+**范围：** Agent Run + RunEvent 的持久化契约与迁移 v7；不包含模型调用、工具执行、B4 审批 IPC/UI。
+
+## 1. 目的
+
+为后续 Agent Runtime 提供可恢复、可分页、可审计的运行记录基础：
+
+- 一次运行有稳定 `runId`；
+- 状态与终止原因显式；
+- 事件序列稳定；
+- 不把 prompt/response 原文落库；
+- B4 审批以 `awaiting_approval` 状态和事件表示。
+
+## 2. 状态
+
+```text
+queued
+  -> running
+    -> succeeded | failed | cancelled | timed_out
+    -> awaiting_approval
+      -> running (approved)
+      -> failed (approval_denied)
+```
+
+终态不可恢复；`failed/cancelled/timed_out` 后不可追加事件。
+
+## 3. 表
+
+迁移 v7：`agent-runs-and-events`
+
+### agent_runs
+
+- `id` UUID
+- `agent_id` + `agent_version` + `model_config_id`
+- `status`
+- `stop_reason` / `error_code`
+- `turn_count` / `tool_call_count`
+- `created_at` / `updated_at` / `started_at` / `finished_at`
+
+### agent_run_events
+
+- `id`
+- `run_id`
+- `sequence`（每个 run 从 0 单调递增，唯一）
+- `type`：`run_created`、`run_started`、`model_requested`、`model_completed`、`tool_requested`、`tool_completed`、`approval_requested`、`approval_resolved`、`run_finished`、`run_cancelled`、`run_failed`
+- `summary` ≤ 240 字符；不存 prompt/response 原文
+
+## 4. 仓储
+
+`RunRepository`（Main-only）：
+
+- `create(agentId)`：绑定当前 Agent version/model，写 `run_created`；
+- `start`；
+- `awaitApproval` / `resolveApproval`（拒绝即 `failed/approval_denied` + `run_failed`）；
+- `appendEvent` / `updateProgress`；
+- `finish`（终态 + 终态事件）；
+- `get` / `detail` / `list`（按 agent/status/时间游标分页）。
+
+## 5. 安全边界
+
+- 不存 prompt、模型响应或工具原始输出；
+- 事件 summary 有界，仍可能包含敏感信息，调用方必须传摘要而非原文；
+- Run 仓储只由 Main 使用，不暴露给 Renderer；
+- B4 审批 UI/IPC 尚未实现，`awaiting_approval` 只表示数据状态，不代表已有可操作审批队列。
+
+## 6. 测试
+
+- 迁移 v7 与既有 v1–v6 兼容；
+- create/start/event/progress/finish；
+- 非法状态转换/终态不可变；
+- 审批批准/拒绝；
+- Agent 不存在、非法 finish；
+- 分页与过滤。
+
+## 7. 下一步
+
+1. Run 查询/详情 IPC + Runs UI；
+2. B4 审批队列 IPC/UI 与现有 `ApprovalService` 绑定；
+3. 最小 Runtime：模型调用 + RunEvent；
+4. 首个工具调用必须经过 Policy + B4 审批。
+
+B4 关闭前不得把上述数据层称为“可运行 Agent”。
