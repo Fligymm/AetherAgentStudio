@@ -13,7 +13,7 @@
 
 - 单实例锁（隔离夹具 bypass）、CI build/isolation contract/package dry-run、状态文档同步。
 - 单元 54 文件/987 项；隔离双实例 preassign+overlap 2/2 PASS。
-- 同 profile 真实双启动 E2E 待标准用户环境补验。
+- 标准用户/安装环境同 profile 双启动补验由用户确认通过（2026-11-16）。
 
 ### 2026-11-16 / C1 解冻与 C1-only 生产 effect
 
