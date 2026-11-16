@@ -1,6 +1,6 @@
 # Windows 发布与签名策略（未签名默认）
 
-**状态：** 用户决定**暂不购买正式代码签名证书**；本轮采用**未签名安装包 + SHA-256 校验清单**，已于 **2026-11-15 人工验收通过**。正式签名保留为未来可选能力，默认关闭。  
+**状态：** 用户决定**暂不购买正式代码签名证书**；本轮采用**未签名安装包 + SHA-256 校验清单**，已于 **2026-11-15 人工验收通过**并发布 **v0.1.0**。正式签名保留为未来可选能力，默认关闭。  
 **范围：** 构建/发布签名策略；不改变 IPC、权限、Agent Runtime 或 C1/B4 门禁。
 
 ## 1. 发布策略
@@ -17,16 +17,15 @@
 
 已准备 `release/v0.1.0/`：
 
-- `Aether Agent Studio Setup 0.1.0.exe`
-- `Aether Agent Studio Setup 0.1.0.exe.blockmap`
+- `AetherAgentStudio-Setup-0.1.0.exe`
+- `AetherAgentStudio-Setup-0.1.0.exe.blockmap`
 - `SHA256SUMS.txt`（2 项，验证通过）
 - `RELEASE_NOTES.md`
 - `release.json`
 
 发布说明见 [v0.1.0 release notes](releases/v0.1.0.md)。
 
-**尚未执行：** 提交、推送分支、PR、tag、GitHub Release 创建/上传。  
-这些动作需要明确批准；当前分支仍有大量未提交修改，不能直接从工作区发布。
+**已执行：** PR #15 合并（`cbda4d8`）、tag `v0.1.0`、GitHub Release 创建与资产上传。
 
 ## 3. 未签名发布流程
 
@@ -75,11 +74,11 @@ $env:CSC_NAME = '<certificate subject/thumbprint>'
 - WoSign 等国内 CA：需先验证 Windows 信任链和 SmartScreen；
 - 自签名：仅本地测试，不用于发布。
 
-## 6. 当前未执行
+## 6. 发布执行记录
 
 - 未购买/申请证书；
 - 未签名；
-- 未提交/推送/创建 PR/tag/发布 Release；
+- 已提交、合并 PR #15、创建 tag `v0.1.0` 并发布 GitHub Release；
 - 未改变 C1/A3/B3/B4 结论。
 
 ## 7. 门禁

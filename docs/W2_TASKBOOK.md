@@ -602,15 +602,15 @@ flowchart TD
 ### 2026-11-15 / TB-012：v0.1.0 未签名发布准备
 
 - 建立 `release/v0.1.0/` 暂存目录，只包含 0.1.0：
-  - `Aether Agent Studio Setup 0.1.0.exe`（123,735,648 B，SHA-256 `a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565`）；
+  - `AetherAgentStudio-Setup-0.1.0.exe`（123,735,648 B，SHA-256 `a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565`）；
   - `.exe.blockmap`；
   - `SHA256SUMS.txt`（2 项，验证 OK）；
   - `RELEASE_NOTES.md`；
   - `release.json`。
 - 发布说明：[v0.1.0 release notes](releases/v0.1.0.md)。
 - 签名：安装器 `NotSigned`；未使用自签名。
-- 未执行：提交、推送、PR、tag、GitHub Release 创建/上传。
-- 下一步：经明确批准后提交/PR/CI/合并；创建 `v0.1.0` tag；上传暂存资产并附 `SHA256SUMS.txt`。
+- 已执行：PR #15 合并（`cbda4d8`）、tag `v0.1.0`、GitHub Release 创建与 5 个资产上传。
+- 发布地址：https://github.com/Fligymm/AetherAgentStudio/releases/tag/v0.1.0
 - 门禁：C1 仍 FAIL（冻结），A3 ACCEPTED，B4 未开放。
 
 ---

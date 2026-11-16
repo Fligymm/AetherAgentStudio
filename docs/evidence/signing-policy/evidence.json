@@ -8,10 +8,24 @@
     "signingEnabledValue": "1",
     "signingRequires": ["CSC_LINK or WIN_CSC_LINK", "CSC_KEY_PASSWORD", "or CSC_NAME"],
     "selfSignedUsed": false,
-    "publishExecuted": false
+    "publishExecuted": true
+  },
+  "release": {
+    "url": "https://github.com/Fligymm/AetherAgentStudio/releases/tag/v0.1.0",
+    "tag": "v0.1.0",
+    "publishedAt": "2026-11-16T03:28:28Z",
+    "pullRequest": "https://github.com/Fligymm/AetherAgentStudio/pull/15",
+    "mergeCommit": "cbda4d8c9fab1f2ed7a649ac57769a467811a364",
+    "assets": [
+      "AetherAgentStudio-Setup-0.1.0.exe",
+      "AetherAgentStudio-Setup-0.1.0.exe.blockmap",
+      "SHA256SUMS.txt",
+      "RELEASE_NOTES.md",
+      "release.json"
+    ]
   },
   "artifact": {
-    "path": "release/v0.1.0/Aether Agent Studio Setup 0.1.0.exe",
+    "path": "release/v0.1.0/AetherAgentStudio-Setup-0.1.0.exe",
     "bytes": 123735648,
     "sha256": "a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565",
     "installerSignature": "NotSigned",
