@@ -1,7 +1,7 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent 数据层、只读 Run 查询 IPC/UI、本地审批队列 IPC/UI 已实现；B4 Runtime 仍关闭。  
-**范围：** Agent Run + RunEvent 的持久化契约、迁移 v7、只读 Run 查询 IPC 与 Runs UI、审批队列 IPC/UI；不包含模型调用、工具执行或 Runtime 主循环。
+**状态：** Run/RunEvent 数据层、只读 Run 查询 IPC/UI、本地审批队列 IPC/UI、最小模型 Runtime 已实现；B4 工具执行门禁仍关闭。  
+**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、一次模型调用的最小 Runtime、审批队列；不包含工具调用、多轮循环或 B4 工具执行门禁开放。
 
 ## 1. 目的
 
@@ -83,10 +83,18 @@ queued
 - Agent 不存在、非法 finish；
 - 分页与过滤。
 
-## 8. 下一步
+## 8. 最小 Runtime
 
-1. 最小 Runtime：模型调用 + RunEvent；
-2. 首个工具调用必须经过 Policy + B4 审批；
-3. 将 Run `awaiting_approval` 与审批队列绑定。
+- `AgentRuntimeService` 读取 Agent/Model，构造有界系统提示，调用一次 `ModelInvocationService`；
+- 写 Run/RunEvent，输出文本只在本次调用返回，不持久化；
+- `run:start`/`run:cancel` IPC 与 Runs 页启动表单；
+- 取消会中止模型调用并落 `cancelled`；
+- 不执行工具、不产生审批待办、不流式。
+
+## 9. 下一步
+
+1. 首个工具调用必须经过 Policy + B4 审批；
+2. 将 Run `awaiting_approval` 与审批队列绑定；
+3. 多轮/预算/超时细化。
 
 B4 关闭前不得把上述数据层称为“可运行 Agent”。

@@ -19,6 +19,7 @@ import {
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
   TOOL_LIST, TOOL_EXECUTE, TOOL_CANCEL, toolListIpcRequestSchema, toolCatalogSchema,
+  RUN_START, RUN_CANCEL, runStartIpcRequestSchema, runCancelIpcRequestSchema,
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
   APPROVAL_LIST, APPROVAL_RESOLVE, approvalListIpcRequestSchema, approvalResolveIpcRequestSchema,
 } from '../../shared/ipc.js';
@@ -35,7 +36,8 @@ import { DatabaseManager } from './database/database-manager.js';
 import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
-import { runPageSchema, runDetailSchema } from '../../shared/run.js';
+import { AgentRuntimeService } from './services/agent-runtime-service.js';
+import { runPageSchema, runDetailSchema, runRuntimeResultSchema } from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
@@ -156,6 +158,7 @@ const hasSingleInstance = isolation !== undefined
 let databaseManager: DatabaseManager | undefined;
 let agentService: AgentService | undefined;
 let runRepository: RunRepository | undefined;
+let agentRuntimeService: AgentRuntimeService | undefined;
 let configurationService: ConfigurationService | undefined;
 let credentialService: CredentialService | undefined;
 let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
@@ -384,6 +387,28 @@ function runFailure(error: unknown): never {
   if (error instanceof RunError) throw new IpcFailure(error.code);
   throw error;
 }
+ipcMain.handle(RUN_START, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: runStartIpcRequestSchema,
+  responseSchema: runRuntimeResultSchema,
+  execute: async ([request]) => {
+    if (!agentRuntimeService) throw new IpcFailure('DATABASE_ERROR');
+    const result = await agentRuntimeService.run(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('run:start failed', diagnostic),
+}));
+ipcMain.handle(RUN_CANCEL, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: runCancelIpcRequestSchema,
+  responseSchema: z.strictObject({ cancelled: z.boolean() }),
+  execute: ([request]) => {
+    if (!agentRuntimeService) throw new IpcFailure('DATABASE_ERROR');
+    return { cancelled: agentRuntimeService.cancel(request.runId) };
+  },
+  diagnose: (diagnostic) => console.warn('run:cancel failed', diagnostic),
+}));
 ipcMain.handle(APPROVAL_LIST, createRequestHandler({
   ...runRequestCommon,
   requestSchema: approvalListIpcRequestSchema,
@@ -471,9 +496,14 @@ if (hasSingleInstance) {
   providerConnectionCoordinator = new ProviderConnectionCoordinator(
     new ProviderConnectionService(configurationRepository, credentialStore, providers),
   );
-  modelInvocationCoordinator = new ModelInvocationCoordinator(
-    new ModelInvocationService(configurationRepository, credentialStore, providers),
+  const modelInvocationService = new ModelInvocationService(
+    configurationRepository, credentialStore, providers,
   );
+  modelInvocationCoordinator = new ModelInvocationCoordinator(modelInvocationService);
+  agentRuntimeService = new AgentRuntimeService(runRepository!,
+    new AgentRepository(manager, policyReferenceExists), {
+      invoke: (input, signal) => modelInvocationService.invoke(input, signal),
+    });
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

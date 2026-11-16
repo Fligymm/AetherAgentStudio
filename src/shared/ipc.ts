@@ -27,7 +27,8 @@ import {
 } from './model-invocation.js';
 import {
   runListRequestSchema, runPageSchema, runDetailSchema,
-  type RunPage, type RunDetail,
+  type RunPage, type RunDetail, runStartRequestSchema, runRuntimeResultSchema,
+  runCancelRequestSchema, type RunRuntimeResult,
 } from './run.js';
 import {
   approvalListRequestSchema, approvalPublicSchema, approvalResolveRequestSchema,
@@ -123,6 +124,12 @@ export const approvalListResultSchema = resultSchema(z.array(approvalPublicSchem
 export const approvalResolveIpcRequestSchema = z.tuple([approvalResolveRequestSchema]);
 export const approvalResolveResultSchema = resultSchema(approvalPublicSchema);
 
+export const RUN_START = 'run:start';
+export const RUN_CANCEL = 'run:cancel';
+export const runStartIpcRequestSchema = z.tuple([runStartRequestSchema]);
+export const runStartIpcResultSchema = resultSchema(runRuntimeResultSchema);
+export const runCancelIpcRequestSchema = z.tuple([runCancelRequestSchema]);
+export const runCancelResultSchema = resultSchema(z.strictObject({ cancelled: z.boolean() }));
 export const RUN_LIST = 'run:list';
 export const RUN_GET = 'run:get';
 export const runListIpcRequestSchema = z.tuple([runListRequestSchema]);
@@ -199,6 +206,8 @@ export interface AetherAPI {
   listTools: () => Promise<Result<ToolCatalogEntry[]>>;
   executeTool: (request: unknown) => Promise<Result<ToolExecutionResult>>;
   cancelTool: (request: unknown) => Promise<Result<ToolCancelPayload>>;
+  startRun: (request: unknown) => Promise<Result<RunRuntimeResult>>;
+  cancelRun: (request: unknown) => Promise<Result<{ cancelled: boolean }>>;
   listRuns: (request: unknown) => Promise<Result<RunPage>>;
   getRun: (id: unknown) => Promise<Result<RunDetail>>;
   listApprovals: (request: unknown) => Promise<Result<ApprovalPublic[]>>;
