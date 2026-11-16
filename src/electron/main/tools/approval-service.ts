@@ -5,6 +5,7 @@ import { DatabaseRepository } from '../database/repository.js';
 import { contextHash, POLICY_VERSION, requestHash } from './approval-binding.js';
 import type { PolicyEngine } from './policy-engine.js';
 import { approvalAuditSchema, type ApprovalAuditEvent } from './audit.js';
+import { approvalListRequestSchema, type ApprovalListRequest } from '../../../shared/approval.js';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'denied' | 'expired' | 'consumed';
 export interface ApprovalRecord {
@@ -70,6 +71,21 @@ export class ApprovalService extends DatabaseRepository {
         this.lifecycle(record, null, 'pending', 'APPROVAL_CREATED', this.policy.identity(request.context)?.subjectId);
       });
       return record;
+    } catch { throw new ApprovalError(); }
+  }
+
+  list(input: ApprovalListRequest): ApprovalRecord[] {
+    const parsed = approvalListRequestSchema.safeParse(input);
+    if (!parsed.success) throw new ApprovalError();
+    try {
+      const rows = parsed.data.status === undefined
+        ? this.query<ApprovalRecord>(`SELECT ${selection} FROM tool_approvals
+          ORDER BY created_at DESC, id DESC LIMIT ?`, [parsed.data.limit])
+        : this.query<ApprovalRecord>(`SELECT ${selection} FROM tool_approvals
+          WHERE status = ? AND (status != 'pending' OR expires_at > ?)
+          ORDER BY created_at DESC, id DESC LIMIT ?`,
+          [parsed.data.status, new Date().toISOString(), parsed.data.limit]);
+      return rows;
     } catch { throw new ApprovalError(); }
   }
 

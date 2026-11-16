@@ -19,6 +19,8 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   const listTools = vi.fn().mockResolvedValue({ ok: true, data: [] });
   const listRuns = vi.fn().mockResolvedValue({ ok: true, data: { items: [], next: null } });
   const getRun = vi.fn().mockResolvedValue({ ok: false, error: failure('NOT_FOUND').error });
+  const listApprovals = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  const resolveApproval = vi.fn().mockResolvedValue({ ok: true, data: {} });
   const initializeSettings = vi.fn().mockResolvedValue({ ok: true, data: {
     navigationDensity: 'comfortable', reduceMotion: false, appearance: 'dark',
     version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
@@ -28,7 +30,7 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   }));
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo, listAgents, getAgent, listAgentHistory, listModels, getSettings: initializeSettings,
-    initializeSettings, updateSettings, listTools, listRuns, getRun, ...overrides,
+    initializeSettings, updateSettings, listTools, listRuns, getRun, listApprovals, resolveApproval, ...overrides,
   } });
   return { getAppInfo, initializeSettings, updateSettings, listTools, ...overrides };
 }
@@ -94,7 +96,7 @@ describe('workspace prototype', () => {
     for (const [page, empty] of [
       ['Agents', 'Your agent library starts here'], ['Runs', 'No run records loaded'],
       ['Models', 'No model configurations loaded'], ['Tools', 'No tools registered'],
-      ['Security', 'Approvals are not connected'],
+      ['Security', 'No pending approvals'],
     ]) {
       await user.click(nav(page));
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(page);
@@ -117,14 +119,32 @@ describe('workspace prototype', () => {
     expect(screen.getByText(/Agents and model connections are stored locally/u)).toBeVisible();
     expect(screen.queryByText('Prototype · Not connected')).not.toBeInTheDocument();
     await user.click(nav('Security'));
-    expect(screen.getByText('Internal only · Not wired')).toBeVisible();
+    expect(screen.getByText('Local approval queue')).toBeVisible();
     expect(screen.getByText(/Policy, approval and audit services exist in the main process/u)).toBeVisible();
     expect(screen.queryByText('Policy engine not implemented')).not.toBeInTheDocument();
     await user.click(nav('Tools'));
     expect(screen.getByText(/internal registry and policy services/u)).toBeVisible();
   });
 
-it('shows the reviewed built-in tool as read-only and offers no execution control', async () => {
+it('shows pending approvals and resolves only through explicit buttons', async () => {
+    const approval = { id: '00000000-0000-4000-8000-000000000901',
+      requestId: '00000000-0000-4000-8000-000000000902', toolId: 'text.normalize',
+      status: 'pending', createdAt: '2026-11-16T00:00:00.000Z',
+      expiresAt: '2026-11-16T01:00:00.000Z' };
+    const listApprovals = vi.fn().mockResolvedValue({ ok: true, data: [approval] });
+    const resolveApproval = vi.fn().mockResolvedValue({ ok: true,
+      data: { ...approval, status: 'approved' } });
+    bridge(undefined, { listApprovals, resolveApproval });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Security'));
+    expect(await screen.findByText('text.normalize')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(resolveApproval).toHaveBeenCalledWith({ id: approval.id, decision: 'approved' });
+    await waitFor(() => expect(listApprovals).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows the reviewed built-in tool as read-only and offers no execution control', async () => {
     const listTools = vi.fn().mockResolvedValue({ ok: true, data: [{
       id: 'text.normalize', name: 'Normalize text',
       description: 'Trims and collapses whitespace in bounded text.',
@@ -146,7 +166,7 @@ it('shows the reviewed built-in tool as read-only and offers no execution contro
     const { getAppInfo: ipc } = bridge();
     const user = userEvent.setup();
     render(<App />);
-    for (const [page, action] of [['Tools', 'Register tool'], ['Security', 'Review approvals']]) {
+    for (const [page, action] of [['Tools', 'Register tool']]) {
       await user.click(nav(page));
       const button = screen.getByRole('button', { name: action });
       expect(button).toBeDisabled();

@@ -12,6 +12,7 @@ import { ToolInvocationRegistry, type ToolCancelStatus } from './tool-invocation
 import { ToolRegistry } from './tool-registry.js';
 import { ContextAuthority, type InternalGrant } from './trusted-context.js';
 import type { ToolCatalogEntry } from '../../../shared/ipc.js';
+import { approvalPublicSchema, type ApprovalListRequest, type ApprovalPublic } from '../../../shared/approval.js';
 
 /**
  * Main-only composition root for tool execution.
@@ -53,6 +54,14 @@ const RECONCILIATION_GRANT: InternalGrant = Object.freeze({
   approvalRisks: Object.freeze([]) as unknown as ('low' | 'medium')[],
 });
 
+type ApprovalSession = { readonly kind: 'approval'; readonly toolId: string; readonly risk: 'low' | 'medium' };
+function isApprovalSession(value: unknown): value is ApprovalSession {
+  return Boolean(value && typeof value === 'object'
+    && (value as ApprovalSession).kind === 'approval'
+    && typeof (value as ApprovalSession).toolId === 'string'
+    && ((value as ApprovalSession).risk === 'low' || (value as ApprovalSession).risk === 'medium'));
+}
+
 const C1_EFFECT_GRANT: InternalGrant = Object.freeze({
   subjectId: 'main-c1-effect',
   permissions: Object.freeze(['c1:effect']) as unknown as string[],
@@ -71,12 +80,17 @@ export class ToolRuntime {
   readonly invocations = new ToolInvocationRegistry();
   readonly reconciliation: ReconciliationService;
   readonly c1EffectDirectory?: string;
+  readonly #ownerContexts = new WeakMap<object, object>();
 
   constructor(manager: DatabaseManager, options: ToolRuntimeOptions = {}) {
     this.authority = options.authority ?? new ContextAuthority(
       (session) => session === 'renderer' ? RENDERER_GRANT
         : session === 'reconciliation' ? RECONCILIATION_GRANT
-          : session === 'c1-effect' ? C1_EFFECT_GRANT : undefined,
+          : session === 'c1-effect' ? C1_EFFECT_GRANT
+            : isApprovalSession(session) ? {
+              subjectId: 'main-approval',
+              permissions: [], approvalTools: [session.toolId], approvalRisks: [session.risk],
+            } : undefined,
     );
     this.policy = new PolicyEngine(this.registry, this.authority);
     if (options.builtins === true) {
@@ -108,13 +122,50 @@ export class ToolRuntime {
     }));
   }
 
-  issueRendererContext(): object {
-    return this.authority.issue('renderer', 60_000);
+  issueRendererContext(ttlMs = 600_000): object {
+    return this.authority.issue('renderer', ttlMs);
+  }
+
+  private rendererContext(owner?: object): object {
+    if (!owner) return this.issueRendererContext();
+    let context = this.#ownerContexts.get(owner);
+    if (!context) {
+      context = this.issueRendererContext();
+      this.#ownerContexts.set(owner, context);
+    }
+    return context;
   }
 
   /** Main-only capability; never exposed through preload or IPC. */
   issueReconciliationContext(ttlMs = 60_000): object {
     return this.authority.issue('reconciliation', ttlMs);
+  }
+
+  /** Main-only approval capability for one low/medium tool; never renderer-supplied. */
+  issueApprovalContext(toolId: string, risk: 'low' | 'medium'): object {
+    return this.authority.issue({ kind: 'approval', toolId, risk }, 60_000);
+  }
+
+  listApprovals(request: ApprovalListRequest): ApprovalPublic[] {
+    return this.approvals.list(request).map((record) => approvalPublicSchema.parse({
+      id: record.id, requestId: record.requestId, toolId: record.toolId,
+      status: record.status, createdAt: record.createdAt, expiresAt: record.expiresAt,
+    }));
+  }
+
+  /** Main-only approval decision; the renderer supplies only id + approved/denied. */
+  resolveApproval(id: string, decision: 'approved' | 'denied'): ApprovalPublic | undefined {
+    const record = this.approvals.get(id);
+    if (!record) return undefined;
+    const tool = this.registry.get(record.toolId);
+    if (tool.riskLevel !== 'low' && tool.riskLevel !== 'medium') return undefined;
+    const context = this.issueApprovalContext(record.toolId, tool.riskLevel);
+    if (!this.approvals.resolve(id, decision, context)) return undefined;
+    const updated = this.approvals.get(id);
+    return updated ? approvalPublicSchema.parse({
+      id: updated.id, requestId: updated.requestId, toolId: updated.toolId,
+      status: updated.status, createdAt: updated.createdAt, expiresAt: updated.expiresAt,
+    }) : undefined;
   }
 
   /** Main-only C1 effect capability; never exposed through preload or IPC. */
@@ -128,7 +179,7 @@ export class ToolRuntime {
   }
 
   async execute(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
-    return this.executeWithContext(invocation, this.issueRendererContext(), owner);
+    return this.executeWithContext(invocation, this.rendererContext(owner), owner);
   }
 
   /** Main-only C1 effect execution; never called by IPC/preload. */

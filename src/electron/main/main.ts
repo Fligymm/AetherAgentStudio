@@ -20,6 +20,7 @@ import {
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
   TOOL_LIST, TOOL_EXECUTE, TOOL_CANCEL, toolListIpcRequestSchema, toolCatalogSchema,
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
+  APPROVAL_LIST, APPROVAL_RESOLVE, approvalListIpcRequestSchema, approvalResolveIpcRequestSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
@@ -35,6 +36,7 @@ import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
 import { runPageSchema, runDetailSchema } from '../../shared/run.js';
+import { approvalPublicSchema } from '../../shared/approval.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
 import { CredentialService } from './services/credential-service.js';
@@ -382,6 +384,28 @@ function runFailure(error: unknown): never {
   if (error instanceof RunError) throw new IpcFailure(error.code);
   throw error;
 }
+ipcMain.handle(APPROVAL_LIST, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: approvalListIpcRequestSchema,
+  responseSchema: z.array(approvalPublicSchema).max(50),
+  execute: ([request]) => {
+    if (!toolRuntime) throw new IpcFailure('DATABASE_ERROR');
+    return toolRuntime.listApprovals(request);
+  },
+  diagnose: (diagnostic) => console.warn('approval:list failed', diagnostic),
+}));
+ipcMain.handle(APPROVAL_RESOLVE, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: approvalResolveIpcRequestSchema,
+  responseSchema: approvalPublicSchema,
+  execute: ([request]) => {
+    if (!toolRuntime) throw new IpcFailure('DATABASE_ERROR');
+    const result = toolRuntime.resolveApproval(request.id, request.decision);
+    if (!result) throw new IpcFailure('CONFLICT');
+    return result;
+  },
+  diagnose: (diagnostic) => console.warn('approval:resolve failed', diagnostic),
+}));
 ipcMain.handle(RUN_LIST, createRequestHandler({
   ...runRequestCommon,
   requestSchema: runListIpcRequestSchema,
