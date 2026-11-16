@@ -55,6 +55,34 @@ test('job object supervisor holds, queries and terminates an assigned process', 
   }
 });
 
+test('job object launches a suspended process and assigns before resume', {
+  skip: process.platform !== 'win32',
+}, async () => {
+  const root = tempRoot();
+  const supervisor = await createJobObjectSupervisor({ directory: root, timeoutMs: 15000 });
+  let pid = null;
+  try {
+    const launched = await supervisor.launch({
+      executable: process.execPath,
+      args: ['-e', 'setInterval(() => {}, 1000)'],
+      cwd: root,
+    });
+    pid = launched.pid;
+    assert.ok(Number.isSafeInteger(pid) && pid > 0, JSON.stringify(launched));
+    assert.equal(launched.active >= 1, true, JSON.stringify(launched));
+    assert.equal((await supervisor.query()).active >= 1, true);
+    await supervisor.terminate();
+    const after = await supervisor.query();
+    assert.equal(after.active, 0, JSON.stringify(after));
+    assert.equal(supervisor.evidence().assigned, true);
+  } finally {
+    if (pid !== null) {
+      try { process.kill(pid); } catch { /* already terminated by job */ }
+    }
+    await supervisor.close();
+  }
+});
+
 test('job object termination covers a descendant spawned after assignment', {
   skip: process.platform !== 'win32',
 }, async () => {

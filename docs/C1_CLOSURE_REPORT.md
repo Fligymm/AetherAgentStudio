@@ -35,12 +35,19 @@
   8. 真实子进程写入 effect 后 `process.exit(7)`，父进程恢复 `intent` 并用文件证据对账。
 - 这是 **C1 控制面证据**，不是生产工具准入；C1 仍需要真实生产 effect 工具/独立复核等。
 
+## 1.3 Job Object 预分配探针
+
+- helper 新增 `launch()`：`CREATE_SUSPENDED` 创建进程，先分配 Job Object，再 `ResumeThread`；
+- 新增真实 `node.exe` 长驻进程测试：预分配、active≥1、terminate 后 active=0；
+- 限制：完整 Electron lifecycle runner 仍使用 spawn 后 `assign(pid)`，尚未切换到 `launch()`；因此不能据此关闭“分配前无逃逸”缺口。
+
 ## 2. 验证
 
 | 检查 | 结果 |
 |---|---|
 | `npx vitest run tests/c1-effect-closure.test.ts` | **8/8 通过** |
 | `npm run test:unit` | **52 文件 / 978 项通过** |
+| Job Object helper | **4/4 通过**（含 launch 预分配） |
 | `npm run typecheck` | 退出 0 |
 | `npx tsc -p tsconfig.electron.json --noEmit` | 退出 0 |
 | `npm run lint` | 退出 0 |
@@ -55,12 +62,12 @@
 | 幂等 | 两个独立 effect 并发执行、journal 不串扰；仍缺 Electron/审批竞态 | 部分（增强） |
 | 未注册异步工作 | 测试夹具任务受 registry；生产不可见工作仍未解决 | 部分 |
 | 超时/取消 | 真实文件 effect 的取消/超时测试；生产仅 `text.normalize` 同步 | 部分 |
-| 停止确认 | 未新增分配前 Job Object/breakaway 证明、真实并发 2 矩阵 | 部分 |
+| 停止确认 | Job Object `launch()` 预分配探针通过；完整 Electron lifecycle 仍未切换到 launch，真实并发 2 未做 | 部分（增强） |
 
 ## 4. 仍未完成 / C1 不能关闭
 
 1. **生产真实 effect 工具**：本轮是测试专用文件 effect；没有第二生产工具，B3 Runtime Gate 仍关闭。
-2. **分配前 Job Object/无 breakaway**：现有 helper 仍是 spawn 后按 PID 分配。
+2. **分配前 Job Object/无 breakaway**：helper 已提供 `launch()` 预分配并有真实进程探针，但完整 Electron lifecycle runner 仍使用 spawn 后 `assign(pid)`。
 3. **真实并发 2 完整生命周期**：现有矩阵并发只到 worker 级。
 4. **生产显式残留清理**：未新增生产清理实现。
 5. **独立复核/人工验收**：未进行。
