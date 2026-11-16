@@ -1,0 +1,45 @@
+{
+  "schema": "aas-w2-0-matrix/1",
+  "matrixId": "w20m-mwixdma6-bn7f",
+  "startedAt": "2026-11-16T07:11:38.766Z",
+  "completedAt": "2026-11-16T07:20:51.849Z",
+  "repeats": 1,
+  "normalRuns": 1,
+  "forceRuns": 0,
+  "concurrency": 1,
+  "overlap": false,
+  "preassign": true,
+  "status": "PASS",
+  "runs": [
+    {
+      "runId": "w20m-mwixdma6-bn7f-r1",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-eMVCol\\w20m-mwixdma6-bn7f-r1\\rawEvidence\\lifecycle-summary.json"
+      }
+    }
+  ],
+  "limitations": [
+    "single-machine-fixture",
+    "not-a-c1-or-a3-acceptance",
+    "same-admin-low-integrity-environment",
+    "job-object-assigned-before-resume",
+    "serial-runs-only",
+    "matrix-does-not-cover-database-corruption-or-straggler-injection",
+    "raw-run-directories-retained-under-the-system-temp-directory"
+  ]
+}

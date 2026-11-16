@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 env:
   AAS_CODE_SIGNING: "0"
@@ -34,3 +35,40 @@ jobs:
         run: npm run lint
       - name: Unit and integration tests
         run: npm run test:unit
+      - name: Build renderer, preload and Electron main
+        run: npm run build
+
+  isolation:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Isolation contract tests
+        run: npm run test:isolation:ci
+
+  package-dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build unsigned installer and checksums
+        run: npm run build:installer
+      - name: Verify checksums
+        run: npm run verify:checksums
