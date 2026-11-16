@@ -21,6 +21,7 @@ import {
 } from './electron-windows-process-observer.mjs';
 import { evaluateWorkspaceProtection } from './electron-workspace-protection.mjs';
 import { createJobObjectSupervisor } from './electron-windows-job-object.mjs';
+import { adaptLaunchedProcess } from './electron-launched-process.mjs';
 import {
   appendJournalEvent, createJournal, recoverJournal,
 } from './lifecycle-journal.mjs';
@@ -170,15 +171,17 @@ export async function runLifecycleExperiment(options = {}) {
   if (process.platform !== 'win32') throw new Error('WINDOWS_REQUIRED');
   if (options === null || typeof options !== 'object' || Array.isArray(options))
     throw new Error('LIFECYCLE_OPTIONS_INVALID');
-  const allowed = new Set(['runId', 'root', 'useJobObject', 'stopMode', 'matrixRun',
+  const allowed = new Set(['runId', 'root', 'useJobObject', 'preassign', 'stopMode', 'matrixRun',
     'prepareFixture', 'onReady', 'holdOpen']);
   if (Object.keys(options).some((key) => !allowed.has(key)))
     throw new Error('LIFECYCLE_OPTION_UNKNOWN');
   const useJobObject = options.useJobObject ?? true;
+  const preassign = options.preassign ?? false;
   const stopMode = options.stopMode ?? 'devtools';
   const matrixRun = options.matrixRun ?? false;
-  if (typeof useJobObject !== 'boolean' || !['devtools', 'force'].includes(stopMode)
-    || typeof matrixRun !== 'boolean')
+  if (preassign && !useJobObject) throw new Error('LIFECYCLE_PREASSIGN_REQUIRES_JOB');
+  if (typeof useJobObject !== 'boolean' || typeof preassign !== 'boolean'
+    || !['devtools', 'force'].includes(stopMode) || typeof matrixRun !== 'boolean')
     throw new Error('LIFECYCLE_OPTION_INVALID');
   for (const key of ['prepareFixture', 'onReady', 'holdOpen']) {
     if (options[key] !== undefined && typeof options[key] !== 'function')
@@ -262,18 +265,33 @@ export async function runLifecycleExperiment(options = {}) {
 
   let child;
   let cleanupPid = null;
+  let preassigned = false;
   try {
     appendJournalEvent(journal.directory, {
       phase: 'effect-intent', key: 'spawn',
-      data: { executable: path.basename(processPlan.executable), argc: launchArgs.length },
+      data: { executable: path.basename(processPlan.executable), argc: launchArgs.length,
+        preassign },
     });
     try {
-      child = spawn(processPlan.executable, launchArgs, processPlan.options);
+      if (job && preassign) {
+        const launched = await job.launch({
+          executable: processPlan.executable,
+          args: launchArgs,
+          ...(processPlan.options.cwd === undefined ? {} : { cwd: processPlan.options.cwd }),
+          ...(processPlan.options.env === undefined ? {} : { env: processPlan.options.env }),
+        });
+        child = adaptLaunchedProcess({ job, pid: launched.pid });
+        preassigned = true;
+        cleanupPid = launched.pid;
+      } else {
+        child = spawn(processPlan.executable, launchArgs, processPlan.options);
+      }
       if (Number.isSafeInteger(child.pid) && child.pid > 0) cleanupPid = child.pid;
       appendJournalEvent(journal.directory, {
-        phase: 'effect-committed', key: 'spawn', data: { pid: child.pid ?? null },
+        phase: 'effect-committed', key: 'spawn',
+        data: { pid: child.pid ?? null, preassigned },
       });
-      trace(`spawned pid=${child.pid}`);
+      trace(`spawned pid=${child.pid} preassigned=${preassigned}`);
     } catch (error) {
       try {
         appendJournalEvent(journal.directory, {
@@ -315,27 +333,42 @@ export async function runLifecycleExperiment(options = {}) {
   let jobAssignment = { status: useJobObject ? 'NOT_ASSIGNED' : 'NOT_REQUESTED',
     active: null, reason: null };
   if (job) {
-    appendJournalEvent(journal.directory, {
-      phase: 'effect-intent', key: 'job-assign', data: { pid },
-    });
-    try {
-      const assigned = await job.assign(pid);
-      jobAssignment = { status: 'ASSIGNED', active: assigned.active, reason: null };
+    if (preassigned) {
+      appendJournalEvent(journal.directory, {
+        phase: 'effect-intent', key: 'job-assign',
+        data: { mode: 'create-suspended-then-resume' },
+      });
+      jobAssignment = { status: 'ASSIGNED_BEFORE_RESUME', active: job.active, reason: null };
       appendJournalEvent(journal.directory, {
         phase: 'effect-committed', key: 'job-assign',
-        data: { active: assigned.active },
+        data: { active: job.active, mode: 'create-suspended-then-resume' },
       });
-      trace(`job-assigned active=${assigned.active}`);
-    } catch (error) {
-      const reason = jobFailure(error);
-      jobAssignment = { status: 'ASSIGN_FAILED', active: null, reason };
+      trace(`job-preassigned active=${job.active}`);
+    } else {
       appendJournalEvent(journal.directory, {
-        phase: 'effect-failed', key: 'job-assign', data: { reason },
+        phase: 'effect-intent', key: 'job-assign', data: { pid },
       });
-      trace(`job-assign-failed reason=${reason}`);
+      try {
+        const assigned = await job.assign(pid);
+        jobAssignment = { status: 'ASSIGNED', active: assigned.active, reason: null };
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-committed', key: 'job-assign',
+          data: { active: assigned.active },
+        });
+        trace(`job-assigned active=${assigned.active}`);
+      } catch (error) {
+        const reason = jobFailure(error);
+        jobAssignment = { status: 'ASSIGN_FAILED', active: null, reason };
+        appendJournalEvent(journal.directory, {
+          phase: 'effect-failed', key: 'job-assign', data: { reason },
+        });
+        trace(`job-assign-failed reason=${reason}`);
+      }
     }
   }
 
+  const jobAssigned = jobAssignment.status === 'ASSIGNED'
+    || jobAssignment.status === 'ASSIGNED_BEFORE_RESUME';
   const earlyExit = await Promise.race([exitPromise, sleep(3000).then(() => null)]);
   trace(`early-exit=${JSON.stringify(earlyExit)}`);
   // Overlap callers need the shared barrier before the expensive WMI snapshot.
@@ -377,7 +410,7 @@ export async function runLifecycleExperiment(options = {}) {
       appendJournalEvent(journal.directory, {
         phase: 'effect-intent', key: 'terminate', data: { target: 'job-or-root-tree' },
       });
-      termination = jobAssignment.status === 'ASSIGNED'
+      termination = jobAssigned
         ? await job.terminate().then((result) => ({
           method: 'job-object', active: result.active,
         })).catch((error) => ({ method: 'job-object', failed: true,
@@ -432,7 +465,7 @@ export async function runLifecycleExperiment(options = {}) {
         appendJournalEvent(journal.directory, {
           phase: 'effect-intent', key: 'terminate', data: { target: 'job-or-root-tree' },
         });
-        termination = jobAssignment.status === 'ASSIGNED'
+        termination = jobAssigned
           ? await job.terminate().then((result) => ({
             method: 'job-object', active: result.active,
           })).catch((error) => ({ method: 'job-object', failed: true,
@@ -481,10 +514,10 @@ export async function runLifecycleExperiment(options = {}) {
   const database = dbEvidence(prepared.layout.directories.userData);
   const jobObject = job ? {
     status: jobAssignment.status,
-    assigned: jobAssignment.status === 'ASSIGNED',
+    assigned: jobAssigned,
     beforeStop: jobBefore,
     afterStop: jobAfter,
-    verdict: jobAssignment.status !== 'ASSIGNED' ? 'ASSIGN_FAILED'
+    verdict: !jobAssigned ? 'ASSIGN_FAILED'
       : jobAfter?.failed ? 'QUERY_FAILED'
         : jobAfter?.active === 0 ? 'EMPTY_AFTER_STOP' : 'ACTIVE_PROCESS_REMAINS',
     evidence: job.evidence(),
@@ -495,7 +528,8 @@ export async function runLifecycleExperiment(options = {}) {
     'process-snapshot-not-atomic',
     'wmi-creation-time-resolution',
     jobObject.verdict === 'EMPTY_AFTER_STOP'
-      ? 'job-object-active-count-is-zero-but-assignment-was-after-spawn'
+      ? preassigned ? 'job-object-assigned-before-resume-active-zero'
+        : 'job-object-active-count-is-zero-but-assignment-was-after-spawn'
       : 'job-object-not-empty-or-unavailable',
     'job-object-cannot-prove-a-breakaway-child-did-not-escape',
     'natural-close-requested-via-devtools-target-close',
@@ -509,7 +543,7 @@ export async function runLifecycleExperiment(options = {}) {
     build: { manifestPath: build.manifestPath, status: build.status,
       manifestDigest: prepared.manifest.integrity.digest },
     launch: { executableSha256: executableBinding.payload.sha256,
-      executableSize: executableBinding.payload.size,
+      executableSize: executableBinding.payload.size, preassigned,
       outputBindingDigest: outputBinding.integrity.digest,
       status: 'LAUNCHED_FIXTURE', preparationStatus: processPlan.status,
       args: launchArgs, noSandbox: true, remoteDebugging: 'ephemeral' },

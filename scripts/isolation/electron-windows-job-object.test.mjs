@@ -71,9 +71,11 @@ test('job object launches a suspended process and assigns before resume', {
     assert.ok(Number.isSafeInteger(pid) && pid > 0, JSON.stringify(launched));
     assert.equal(launched.active >= 1, true, JSON.stringify(launched));
     assert.equal((await supervisor.query()).active >= 1, true);
+    assert.equal((await supervisor.status(pid)).running, true);
     await supervisor.terminate();
     const after = await supervisor.query();
     assert.equal(after.active, 0, JSON.stringify(after));
+    assert.equal((await supervisor.status(pid)).running, false);
     assert.equal(supervisor.evidence().assigned, true);
   } finally {
     if (pid !== null) {

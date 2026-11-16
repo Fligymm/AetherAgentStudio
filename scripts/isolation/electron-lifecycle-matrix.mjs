@@ -51,7 +51,7 @@ export function evaluateMatrixRun(run, { stopMode = 'devtools' } = {}) {
 }
 
 export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency = 1,
-  startedAt, completedAt, overlap = false, overlapProof = null }) {
+  startedAt, completedAt, overlap = false, overlapProof = null, preassign = false }) {
   if (typeof matrixId !== 'string' || !RUN_ID.test(matrixId)) throw new Error('MATRIX_ID_INVALID');
   if (!Array.isArray(runs) || runs.length < 1 || runs.length > MAX_RUNS)
     throw new Error('MATRIX_RUNS_INVALID');
@@ -60,6 +60,7 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency =
   if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > runs.length)
     throw new Error('MATRIX_CONCURRENCY_INVALID');
   if (typeof overlap !== 'boolean') throw new Error('MATRIX_OVERLAP_INVALID');
+  if (typeof preassign !== 'boolean') throw new Error('MATRIX_PREASSIGN_INVALID');
   if (overlap && (!overlapProof || overlapProof.bothObserved !== true))
     throw new Error('MATRIX_OVERLAP_NOT_OBSERVED');
   const ids = new Set();
@@ -83,13 +84,14 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency =
     forceRuns,
     concurrency,
     overlap,
+    preassign,
     status: evaluated.every((run) => run.verdict === 'PASS') ? 'PASS' : 'FAIL',
     runs: evaluated,
     limitations: [
       'single-machine-fixture',
       'not-a-c1-or-a3-acceptance',
       'same-admin-low-integrity-environment',
-      'job-object-assigned-after-spawn',
+      preassign ? 'job-object-assigned-before-resume' : 'job-object-assigned-after-spawn',
       ...(concurrency > 1 ? (overlap
         ? ['concurrent-runs-share-one-host', 'two-instance-overlap-barrier-observed-before-stop']
         : ['concurrent-runs-share-one-host',
@@ -180,7 +182,7 @@ export function reevaluateMatrix(output) {
 
 export async function runLifecycleMatrix({
   repeats = 3, concurrency = 1, forceRuns = 1, output, matrixId,
-  experiment = runLifecycleExperiment, overlap = false,
+  experiment = runLifecycleExperiment, overlap = false, preassign = false,
 } = {}) {
   if (process.platform !== 'win32') throw new Error('WINDOWS_REQUIRED');
   if (!Number.isSafeInteger(repeats) || repeats < 1 || repeats > MAX_RUNS)
@@ -190,6 +192,7 @@ export async function runLifecycleMatrix({
   if (!Number.isSafeInteger(forceRuns) || forceRuns < 0 || forceRuns > repeats - 1)
     throw new Error('MATRIX_FORCE_RUNS_INVALID');
   if (typeof overlap !== 'boolean') throw new Error('MATRIX_OVERLAP_INVALID');
+  if (typeof preassign !== 'boolean') throw new Error('MATRIX_PREASSIGN_INVALID');
   if (overlap && concurrency < 2) throw new Error('MATRIX_OVERLAP_REQUIRES_CONCURRENCY_2');
   if (typeof output !== 'string' || output.length === 0) throw new Error('MATRIX_OUTPUT_REQUIRED');
   const target = inspectPath(path.resolve(output));
@@ -247,6 +250,7 @@ export async function runLifecycleMatrix({
           useJobObject: true,
           stopMode: index < repeats - forceRuns ? 'devtools' : 'force',
           matrixRun: true,
+          preassign,
           ...(onReady === undefined ? {} : { onReady }),
         });
       } catch (error) {
@@ -271,7 +275,7 @@ export async function runLifecycleMatrix({
       { cause: new Error(failures[0].code) });
   }
   const result = buildMatrixResult({
-    matrixId: id, runs, forceRuns, concurrency, overlap, overlapProof,
+    matrixId: id, runs, forceRuns, concurrency, overlap, overlapProof, preassign,
     startedAt, completedAt: new Date().toISOString(),
   });
   fs.mkdirSync(target, { mode: 0o700 });
@@ -317,10 +321,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       forceRuns: numeric('force-runs', 1),
       output: args.get('output'),
       overlap: args.get('overlap') === '1' || args.get('overlap') === 'true',
+      preassign: args.get('preassign') === '1' || args.get('preassign') === 'true',
     });
     process.stdout.write(`${JSON.stringify({
       matrixId: result.matrixId, status: result.status,
       repeats: result.repeats, forceRuns: result.forceRuns, overlap: result.overlap,
+      preassign: result.preassign,
       output: result.output, runs: result.runs.map((run) => ({
         runId: run.runId, verdict: run.verdict, stop: run.actualStop,
         jobObject: run.jobObject, journal: run.journal,

@@ -34,7 +34,7 @@
 
 | 门禁 | 状态 | 说明 |
 |---|---|---|
-| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐及 C1-only `c1.effect` 生产工具。新增 effect 前/完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/崩溃/对账测试（生产 7/7 + 夹具 8/8；真实并发 2 矩阵 2/2 PASS）；仍缺完整 lifecycle `launch()` 接入、生产显式清理、独立复核/人工验收 |
+| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐及 C1-only `c1.effect` 生产工具。新增 effect 前/完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/崩溃/对账测试（生产 7/7 + 夹具 8/8；真实并发 2 矩阵 2/2 PASS）；仍缺生产显式清理、独立复核/人工验收 |
 | A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；**C1 仍 IN PROGRESS** |
 | B3 产品配置闭环 | **ACCEPTED（历史结论）** | W1-1..W1-3 已人工验收并合并；不等于 Runtime 开放 |
 | B3 Runtime Gate | **CLOSED（默认仅 `text.normalize`；C1-only `c1.effect` 默认关闭）** | 未解除；C1-only effect 仅在显式环境/测试目录下注册，默认不进入正常生产启动 |
@@ -623,7 +623,7 @@ flowchart TD
   - `ToolExecutor` 新增 `atomicAudit` 模式，完成审计失败时回滚 journal；`ToolRuntime` 启用；
   - 新增 `tests/c1-effect-closure.test.ts`：真实文件 effect 的成功、取消、超时、崩溃恢复/文件证据对账、审计失败回滚。
 - 验证：C1 生产 effect **6/6**、夹具 **8/8**；真实并发 2 矩阵 `w20m-mwitnw76-2ksq` **2/2 PASS**（共享快照双根）；全量单元 **53 文件 / 985 项**；typecheck/Lint 通过。
-- 仍未完成：完整 lifecycle `launch()` 接入、生产显式清理、独立复核与人工验收。
+- 仍未完成：生产显式清理、独立复核与人工验收。
 - 门禁：C1 IN PROGRESS；B3 Runtime Gate 仍 CLOSED（仅 `text.normalize`）；B4 未开放。
 - 证据：[C1 补齐进展](C1_CLOSURE_REPORT.md)。
 

@@ -50,7 +50,7 @@
 
 - helper 新增 `launch()`：`CREATE_SUSPENDED` → 分配 Job Object → `ResumeThread`；
 - 真实 `node.exe` 长驻进程测试通过；
-- **限制：** 完整 Electron lifecycle runner 仍使用 spawn 后 `assign(pid)`。
+- **完整 lifecycle 预分配：** 新增 `preassign` 模式，使用 `job.launch()`（CreateProcess suspended → assign → resume）；真实矩阵 `w20m-mwivncxf-i2bh` **1/1 PASS**（`STOPPED`、`EMPTY_AFTER_STOP`、journal `COMPLETE`、`job-object-assigned-before-resume`）。
 - 2026-11-16 真实并发 2 矩阵 `w20m-mwitnw76-2ksq` **PASS**：
   - 2/2 `STOPPED`、Job Object `EMPTY_AFTER_STOP`、journal `COMPLETE`、workspace `MATCHED`；
   - `overlap-proof.json` 在同一快照中同时观察到两个 Electron 根（PID 24008/10220）；
@@ -63,7 +63,8 @@
 | `npx vitest run tests/c1-production-effect.test.ts` | **7/7 通过** |
 | `npx vitest run tests/c1-effect-closure.test.ts` | **8/8 通过** |
 | `npm run test:unit` | **53 文件 / 985 项通过** |
-| Job Object helper | **4/4 通过**（含 launch 预分配） |
+| Job Object helper | **4/4 通过**（含 launch 预分配/status） |
+| lifecycle 预分配 | **1/1 PASS**（`ASSIGNED_BEFORE_RESUME`） |
 | 真实并发 2 矩阵 | **2/2 PASS**（共享快照证明双根同时存活） |
 | `npm run typecheck` | 退出 0 |
 | `npx tsc -p tsconfig.electron.json --noEmit` | 退出 0 |
@@ -80,13 +81,12 @@
 | 幂等 | 两个独立 effect 并发、renderer 拒绝路径 | 部分（增强） |
 | 未注册异步工作 | C1 工具受 task scope；生产不可见工作仍未解决 | 部分 |
 | 超时/取消 | 生产 C1 工具已覆盖取消/超时/迟到完成 | **部分（生产工具证据）** |
-| 停止确认 | Job Object `launch()` 预分配探针通过；真实并发 2 已 PASS（共享快照双根）；完整 lifecycle 仍未切换到 launch | **部分（并发 2 已证）** |
+| 停止确认 | Job Object `launch()` 预分配探针通过；完整 lifecycle `preassign` 模式 1/1 PASS；真实并发 2 已 PASS | **部分（预分配+并发已证）** |
 
 ## 4. 仍未完成 / C1 不能关闭
 
-1. **完整 Electron lifecycle 使用 `launch()`**：helper 已具备，runner 仍 spawn 后 assign；
-2. **生产显式残留清理**：未新增生产清理实现；
-3. **独立复核/人工验收**：未进行。
+1. **生产显式残留清理**：未新增生产清理实现；
+2. **独立复核/人工验收**：未进行。
 
 ## 5. 门禁
 
@@ -96,7 +96,7 @@
 - **B4 未开放**
 - **v0.1.0 发布不受影响**
 
-下一步：完成 lifecycle `launch()` 接入、真实并发 2、生产清理矩阵，并进行独立复核/人工验收。
+下一步：完成生产显式清理矩阵，并进行独立复核/人工验收。
 ## 6. 人工复核
 
 - 验收清单：[C1 人工复核清单](C1_ACCEPTANCE_CHECKLIST.md)

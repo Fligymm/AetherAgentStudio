@@ -1,0 +1,52 @@
+{
+  "schema": "aas-w2-0-matrix/1",
+  "matrixId": "w20m-mwivncxf-i2bh",
+  "startedAt": "2026-11-16T06:23:13.971Z",
+  "completedAt": "2026-11-16T06:31:34.822Z",
+  "repeats": 1,
+  "normalRuns": 1,
+  "forceRuns": 0,
+  "concurrency": 1,
+  "overlap": false,
+  "preassign": true,
+  "status": "PASS",
+  "runs": [
+    {
+      "runId": "w20m-mwivncxf-i2bh-r1",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-Zzjzca\\w20m-mwivncxf-i2bh-r1\\rawEvidence\\lifecycle-summary.json"
+      }
+    }
+  ],
+  "limitations": [
+    "single-machine-fixture",
+    "not-a-c1-or-a3-acceptance",
+    "same-admin-low-integrity-environment",
+    "job-object-assigned-before-resume",
+    "serial-runs-only",
+    "matrix-does-not-cover-database-corruption-or-straggler-injection",
+    "raw-run-directories-retained-under-the-system-temp-directory"
+  ],
+  "evidence": [
+    {
+      "runId": "w20m-mwivncxf-i2bh-r1",
+      "directory": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-preassign-20261116d\\run-1",
+      "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-preassign-20261116d\\run-1\\lifecycle-summary.json"
+    }
+  ]
+}

@@ -44,7 +44,8 @@
 ## F. Job Object / 停止确认
 
 - [x] helper `launch()`：`CREATE_SUSPENDED` → assign Job → `ResumeThread`；真实 `node.exe` 4/4。
-- [ ] 完整 Electron lifecycle runner 仍 spawn 后 `assign(pid)`；未使用 `launch()`。
+- [x] 完整 Electron lifecycle `preassign` 模式使用 `launch()`（SUSPENDED → assign → resume），1/1 PASS（`ASSIGNED_BEFORE_RESUME`）。
+- 证据：`docs/evidence/w2-0/w20m-preassign-20261116d/`。
 - [x] 真实并发 2 矩阵 2/2 PASS；共享快照同时观察到两个 Electron 根。
 - [x] 2/2 Job Object `EMPTY_AFTER_STOP`、journal `COMPLETE`、workspace `MATCHED`。
 - 证据：`docs/evidence/w2-0/w20m-overlap-concurrent-20261116e/`。
@@ -52,7 +53,7 @@
 ## G. 人工验收
 
 - [ ] 独立复核上述证据。
-- [ ] 确认 C1 关闭范围（尤其是否接受“helper 级 pre-assign、lifecycle 仍 post-spawn”）。
+- [ ] 确认 C1 关闭范围（preassign 与并发证据已具备；仍需生产清理与人工结论）。
 - [ ] 人工签署 C1 结论；未签署前不得写 `C1 = PASSED`。
 
 ## 当前结论

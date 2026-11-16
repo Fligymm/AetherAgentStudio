@@ -121,6 +121,9 @@ public static class AasJobApi {
   [DllImport("kernel32.dll", SetLastError = true)]
   public static extern bool TerminateProcess(IntPtr process, uint exitCode);
 
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
+
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
   public static extern IntPtr CreateJobObject(IntPtr attributes, string name);
 
@@ -166,9 +169,10 @@ if ($job -eq [IntPtr]::Zero) {
   [Console]::Out.WriteLine(('{"id":0,"op":"ready","ok":false,"active":0,"error":"JOB_CREATE_FAILED_' + $lastError + '"}'))
   exit 1
 }
-function Reply([int]$id, [string]$op, [bool]$ok, [int]$active, [string]$error, [int]$processId = 0) {
+function Reply([int]$id, [string]$op, [bool]$ok, [int]$active, [string]$error, [int]$processId = 0, [int]$exitCode = -1) {
   $payload = [ordered]@{ id = $id; op = $op; ok = $ok; active = $active }
   if ($processId -gt 0) { $payload.pid = $processId }
+  if ($exitCode -ge 0) { $payload.exitCode = $exitCode }
   if ($error) { $payload.error = $error }
   [Console]::Out.WriteLine(($payload | ConvertTo-Json -Compress))
   [Console]::Out.Flush()
@@ -196,11 +200,21 @@ function Quote([string]$value) {
         if ($null -ne $spec.args) { $args = @($spec.args) }
         $commandLine = (Quote ([string]$spec.executable)) + ' ' + (($args | ForEach-Object { Quote ([string]$_) }) -join ' ')
         $cwd = if ($spec.cwd) { [string]$spec.cwd } else { $null }
+        $envBlock = [IntPtr]::Zero
+        if ($null -ne $spec.env) {
+          $pairs = @()
+          foreach ($property in $spec.env.PSObject.Properties) {
+            $pairs += ([string]$property.Name + '=' + [string]$property.Value)
+          }
+          $envBytes = [Text.Encoding]::Unicode.GetBytes((($pairs -join ([string][char]0)) + [char]0 + [char]0))
+          $envBlock = [Runtime.InteropServices.Marshal]::AllocHGlobal($envBytes.Length)
+          [Runtime.InteropServices.Marshal]::Copy($envBytes, 0, $envBlock, $envBytes.Length)
+        }
         $startup = New-Object AasJobApi+StartupInfo
         $startup.cb = [uint32][Runtime.InteropServices.Marshal]::SizeOf($startup)
         $processInfo = New-Object AasJobApi+ProcessInformation
         $created = [AasJobApi]::CreateProcess([string]$spec.executable, $commandLine, [IntPtr]::Zero,
-          [IntPtr]::Zero, $false, 4, [IntPtr]::Zero, $cwd, [ref]$startup, [ref]$processInfo)
+          [IntPtr]::Zero, $false, 0x404, $envBlock, $cwd, [ref]$startup, [ref]$processInfo)
         if (-not $created) {
           Reply $id 'launch' $false 0 ('JOB_LAUNCH_FAILED_' + [Runtime.InteropServices.Marshal]::GetLastWin32Error())
           continue
@@ -230,10 +244,30 @@ function Quote([string]$value) {
         } finally {
           [void][AasJobApi]::CloseHandle($processInfo.hThread)
           [void][AasJobApi]::CloseHandle($processInfo.hProcess)
+          if ($envBlock -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::FreeHGlobal($envBlock)
+          }
         }
       } catch {
         Reply $id 'launch' $false 0 'JOB_LAUNCH_SPEC_INVALID'
       }
+    }
+    'STATUS' {
+      if ($parts.Count -ne 3) { Reply $id 'status' $false 0 'JOB_STATUS_PID_INVALID'; continue }
+      $pidValue = 0
+      if (-not [int]::TryParse($parts[2], [ref]$pidValue) -or $pidValue -le 0) {
+        Reply $id 'status' $false 0 'JOB_STATUS_PID_INVALID'; continue
+      }
+      $process = [AasJobApi]::OpenProcess(0x1000, $false, [uint32]$pidValue)
+      if ($process -eq [IntPtr]::Zero) {
+        Reply $id 'status' $true 0 $null 0 0; continue
+      }
+      $exitCode = 0
+      $ok = [AasJobApi]::GetExitCodeProcess($process, [ref]$exitCode)
+      [void][AasJobApi]::CloseHandle($process)
+      if (-not $ok) { Reply $id 'status' $false 0 'JOB_STATUS_QUERY_FAILED'; continue }
+      $active = if ($exitCode -eq 259) { 1 } else { 0 }
+      Reply $id 'status' $true $active $null 0 ([int]$exitCode)
     }
     'ASSIGN' {
       $pidValue = 0
@@ -286,14 +320,17 @@ export function parseJobObjectReply(line) {
   try { value = JSON.parse(line); } catch { return null; }
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || !Number.isSafeInteger(value.id) || value.id < 0
-    || !['ready', 'assign', 'query', 'terminate', 'launch', 'close', 'invalid'].includes(value.op)
+    || !['ready', 'assign', 'query', 'terminate', 'launch', 'status', 'close', 'invalid'].includes(value.op)
     || typeof value.ok !== 'boolean'
     || !Number.isSafeInteger(value.active) || value.active < 0) return null;
   if (value.pid !== undefined && (!Number.isSafeInteger(value.pid) || value.pid <= 0)) return null;
+  if (value.exitCode !== undefined
+    && (!Number.isSafeInteger(value.exitCode) || value.exitCode < 0 || value.exitCode > 0xffffffff)) return null;
   if (value.error !== undefined && typeof value.error !== 'string') return null;
   return Object.freeze({
     id: value.id, op: value.op, ok: value.ok, active: value.active,
     ...(value.pid === undefined ? {} : { pid: value.pid }),
+    ...(value.exitCode === undefined ? {} : { exitCode: value.exitCode }),
     error: value.error === undefined ? null : fixed(value.error, /^[A-Z0-9_]{1,80}$/u, 'JOB_ERROR'),
   });
 }
@@ -382,21 +419,32 @@ export async function createJobObjectSupervisor({ directory, timeoutMs = 10000 }
     assigned = true;
     return { active };
   };
-  const launch = async ({ executable, args = [], cwd } = {}) => {
+  const launch = async ({ executable, args = [], cwd, env } = {}) => {
     if (typeof executable !== 'string' || executable.length === 0 || executable.length > 1024
       || !path.isAbsolute(executable) || !Array.isArray(args) || args.length > 32
       || args.some((arg) => typeof arg !== 'string' || arg.length > 512)
-      || (cwd !== undefined && (typeof cwd !== 'string' || !path.isAbsolute(cwd)))) {
+      || (cwd !== undefined && (typeof cwd !== 'string' || !path.isAbsolute(cwd)))
+      || (env !== undefined && (env === null || typeof env !== 'object' || Array.isArray(env)
+        || Object.entries(env).some(([key, value]) => typeof key !== 'string'
+          || key.length === 0 || key.length > 256
+          || typeof value !== 'string' || value.length > 8192)))) {
       throw new Error('JOB_OBJECT_LAUNCH_SPEC_INVALID');
     }
     const payload = Buffer.from(JSON.stringify({
       executable, args, ...(cwd === undefined ? {} : { cwd }),
+      ...(env === undefined ? {} : { env }),
     })).toString('base64');
     const reply = await send(`LAUNCH ${payload}`);
     if (!reply.ok || !reply.pid) throw new Error(reply.error ?? 'JOB_OBJECT_LAUNCH_FAILED');
     active = reply.active;
     assigned = true;
     return { pid: reply.pid, active };
+  };
+  const status = async (pid) => {
+    if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('JOB_OBJECT_PID_INVALID');
+    const reply = await send(`STATUS ${pid}`);
+    if (!reply.ok || reply.exitCode === undefined) throw new Error(reply.error ?? 'JOB_OBJECT_STATUS_FAILED');
+    return { active: reply.active, exitCode: reply.exitCode, running: reply.exitCode === 259 };
   };
   const terminate = async () => {
     const reply = await send('TERMINATE');
@@ -433,7 +481,7 @@ export async function createJobObjectSupervisor({ directory, timeoutMs = 10000 }
     throw error;
   }
   return Object.freeze({
-    assign, launch, query, terminate, close, evidence,
+    assign, launch, status, query, terminate, close, evidence,
     get active() { return active; },
     get assigned() { return assigned; },
   });
