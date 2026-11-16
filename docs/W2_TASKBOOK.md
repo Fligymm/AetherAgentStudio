@@ -648,6 +648,7 @@ flowchart TD
 
 - [任务推进书（总览）](任务推进书.md)
 - [C1 控制面](C1_CONTROL_PLANE.md)
+- [C1 人工复核清单](C1_ACCEPTANCE_CHECKLIST.md)
 - [W2-0 C1/A3 专项报告](W2-0_C1_A3_REPORT.md)
 - [W2-0 C1/A3 计划](W2-0_C1_A3_PLAN.md)
 - [PROJECT_STATUS.json](PROJECT_STATUS.json)
