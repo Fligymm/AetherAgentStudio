@@ -122,7 +122,7 @@ describe('workspace prototype', () => {
     expect(screen.getByText(/internal registry and policy services/u)).toBeVisible();
   });
 
-  it('shows the reviewed built-in tool as read-only and offers no execution control', async () => {
+it('shows the reviewed built-in tool as read-only and offers no execution control', async () => {
     const listTools = vi.fn().mockResolvedValue({ ok: true, data: [{
       id: 'text.normalize', name: 'Normalize text',
       description: 'Trims and collapses whitespace in bounded text.',
