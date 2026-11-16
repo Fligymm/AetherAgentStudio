@@ -34,7 +34,7 @@
 
 | 门禁 | 状态 | 说明 |
 |---|---|---|
-| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐。新增完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/恢复/对账测试；仍缺生产真实 effect 工具、effect 前审计原子性、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、进程级崩溃注入和独立复核 |
+| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐。新增完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/恢复/对账测试；仍缺生产真实 effect 工具、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、进程级崩溃注入和独立复核 |
 | A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；**C1 仍 IN PROGRESS** |
 | B3 产品配置闭环 | **ACCEPTED（历史结论）** | W1-1..W1-3 已人工验收并合并；不等于 Runtime 开放 |
 | B3 Runtime Gate | **CLOSED（仅 `text.normalize` 单工具例外）** | 未解除；除 P2-1 的零权限纯函数外，不得注册/放行其他生产工具 |
@@ -623,7 +623,7 @@ flowchart TD
   - `ToolExecutor` 新增 `atomicAudit` 模式，完成审计失败时回滚 journal；`ToolRuntime` 启用；
   - 新增 `tests/c1-effect-closure.test.ts`：真实文件 effect 的成功、取消、超时、崩溃恢复/文件证据对账、审计失败回滚。
 - 验证：C1 测试 **5/5**；全量单元 **52 文件 / 975 项**；typecheck/Lint 通过。
-- 仍未完成：生产真实 effect 工具、effect 前审计原子性、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、进程级崩溃注入、独立复核与人工验收。
+- 仍未完成：生产真实 effect 工具、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、进程级崩溃注入、独立复核与人工验收。
 - 门禁：C1 IN PROGRESS；B3 Runtime Gate 仍 CLOSED（仅 `text.normalize`）；B4 未开放。
 - 证据：[C1 补齐进展](C1_CLOSURE_REPORT.md)。
 

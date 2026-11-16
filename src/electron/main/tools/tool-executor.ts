@@ -170,7 +170,11 @@ export class ToolExecutor {
       };
     }
     // Every risk level is fail-closed before execution; no in-memory fallback.
-    if (!this.record(event)) return this.auditFailure(requestId, false);
+    // With a durable journal, the pre-effect audit is written in the same
+    // transaction as the intent (beginWithAudit), not as a detached write.
+    if (!(this.atomicAudit && this.journal)) {
+      if (!this.record(event)) return this.auditFailure(requestId, false);
+    }
     const recheckedIdentity = this.policy.identity(request.context);
     if (!recheckedIdentity) {
       const recorded = this.record({ ...event, decision: 'invalid', reason: 'INVALID_REQUEST',
@@ -282,7 +286,9 @@ export class ToolExecutor {
     if (this.journal) {
       let began: ReturnType<ExecutionJournalRepository['begin']>;
       try {
-        began = this.journal.begin(requestId, tool.id, executionHash);
+        began = this.atomicAudit
+          ? this.journal.beginWithAudit(requestId, tool.id, executionHash, event, this.audit)
+          : this.journal.begin(requestId, tool.id, executionHash);
       } catch {
         deadline.dispose();
         const recorded = this.record({ ...event, decision: 'allow', reason: 'JOURNAL_UNAVAILABLE',

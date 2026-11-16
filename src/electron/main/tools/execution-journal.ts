@@ -81,6 +81,19 @@ export class ExecutionJournalRepository extends DatabaseRepository {
     return { status: 'started' };
   }
 
+  /**
+   * Atomically create the effect intent and its pre-effect audit row. If the
+   * audit insert fails, the intent is rolled back and no effect may start.
+   */
+  beginWithAudit(requestId: string, toolId: string, requestHash: string,
+    event: AuditEvent, audit: AuditSink): ExecutionJournalBegin {
+    return this.transaction(() => {
+      const began = this.begin(requestId, toolId, requestHash);
+      if (began.status === 'started') audit.record(event);
+      return began;
+    });
+  }
+
   /** Read-only check for a durable result before approval consumption or a new intent. */
   preview(requestId: string, toolId: string, requestHash: string): ExecutionJournalPreview {
     requestIdSchema.parse(requestId);

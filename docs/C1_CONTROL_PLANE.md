@@ -4,7 +4,7 @@
 **范围：** 隔离实验控制面、`ToolExecutor` 类级 durable 路径，以及刚接入的 Main/IPC 默认拒绝 composition root；不是生产 Runtime、不是生产工具目录、不是 C1 验收、不是 A3 通过。
 **结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试与 10 次数据库层矩阵；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，数据库损坏矩阵取得 **10/10 PASS**；另以预构建产物副本完成 10 对双实例重叠探针 **10/10 PASS**，两个 Electron 根在同一进程快照中同时存活。Main 现已实例化 `ToolRuntime`（默认空注册表、零权限 renderer 身份、`tool:list`/`tool:execute` 默认拒绝、启动 open-intent 只报告不重放），生产 Startup 仅在 P2-1 单工具例外下注册 `text.normalize`（零权限/零副作用纯函数）；并新增 1 对完整隔离生命周期双实例重叠（`w20m-overlap-lifecycle-mwghfijt`，构建串行、无 Job Object，同一快照双 PID、两端 `STOPPED`/`MATCHED`/journal `COMPLETE`）；但生产工具面仍只有一个同步纯函数，审计/effect 仍非原子，故仍不构成 C1 关闭。
 
-> **解冻（2026-11-16）：** 用户授权 **C1 解冻并补齐**；当前为 **IN PROGRESS**，不是 PASSED。已完成完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/恢复/对账测试；仍缺生产真实 effect 工具、effect 前审计原子性、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、进程级崩溃注入和独立复核。详见 [C1 补齐进展](C1_CLOSURE_REPORT.md)。
+> **解冻（2026-11-16）：** 用户授权 **C1 解冻并补齐**；当前为 **IN PROGRESS**，不是 PASSED。已完成 effect 前 ALLOWED、完成/失败审计与 journal 同事务，以及真实文件 effect 的取消/超时/恢复/对账测试；仍缺生产真实 effect 工具、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、进程级崩溃注入和独立复核。详见 [C1 补齐进展](C1_CLOSURE_REPORT.md)。
 
 ---
 

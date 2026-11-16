@@ -8,6 +8,7 @@
 ### 1.1 完成审计/日志原子提交（部分）
 
 - `ExecutionJournalRepository` 新增：
+  - `beginWithAudit(...)`：同一 SQLite 事务内创建 effect intent 与 effect 前 ALLOWED 审计；
   - `commitWithAudit(requestId, result, auditEvent, auditSink)`：同一 SQLite 事务内提交 journal 与完成审计；
   - `failWithAudit(...)`：同一事务内失败 journal 与失败审计。
 - `ToolExecutor` 新增 `atomicAudit` 模式：
@@ -15,7 +16,6 @@
   - 审计插入失败时回滚 journal，保留 `intent`，不返回成功；
   - `ToolRuntime` 生产组合根已启用该模式。
 - 仍未原子化的窗口：
-  - effect 前的 `ALLOWED` 审计仍是独立写入；
   - effect 本身是外部操作，无法与 SQLite 事务原子；
   - 因此仍需外部对账/补偿。
 
@@ -47,7 +47,7 @@
 | 条目 | 本轮 | 状态 |
 |---|---|---|
 | 异常 thenable | 未新增真实 Main 矩阵 | 部分 |
-| 持久审计与 effect 原子性 | 完成/失败审计与 journal 同事务；effect 前审计仍未同事务；外部 effect 仍需对账 | **部分（增强）** |
+| 持久审计与 effect 原子性 | effect 前 ALLOWED、完成/失败审计均与 journal 同事务；外部 effect 仍需对账 | **部分（显著增强）** |
 | 崩溃恢复与对账 | 真实文件 effect + 关闭/重开 + 文件证据对账测试 | **部分（真实文件证据）** |
 | 幂等 | 既有 requestId/journal；本轮未扩展并发竞态 | 部分 |
 | 未注册异步工作 | 测试夹具任务受 registry；生产不可见工作仍未解决 | 部分 |
@@ -57,7 +57,6 @@
 ## 4. 仍未完成 / C1 不能关闭
 
 1. **生产真实 effect 工具**：本轮是测试专用文件 effect；没有第二生产工具，B3 Runtime Gate 仍关闭。
-2. **effect 前审计原子性**：ALLOWED 审计仍先于 effect intent 独立写入。
 3. **分配前 Job Object/无 breakaway**：现有 helper 仍是 spawn 后按 PID 分配。
 4. **真实并发 2 完整生命周期**：现有矩阵并发只到 worker 级。
 5. **生产显式残留清理**：未新增生产清理实现。
