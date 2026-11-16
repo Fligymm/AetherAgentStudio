@@ -1,0 +1,67 @@
+{
+  "runId": "w20m-mwiyghcb-6cwb-r2",
+  "identity": null,
+  "observedPid": 21140,
+  "events": [
+    {
+      "sequence": 0,
+      "type": "spawn"
+    },
+    {
+      "sequence": 1,
+      "type": "exit"
+    },
+    {
+      "sequence": 2,
+      "type": "close"
+    }
+  ],
+  "spawn": true,
+  "error": false,
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "close": {
+    "code": 0,
+    "signal": null
+  },
+  "watchdog": false,
+  "parentTermination": false,
+  "insufficient": false,
+  "classification": "NATURAL_EXIT",
+  "streamSummary": {
+    "stdout": {
+      "bytes": 0,
+      "lines": 0,
+      "partialLine": false,
+      "ended": true,
+      "exceeded": false,
+      "protocolClaims": {
+        "QUIESCENT": 0,
+        "DRAINED": 0,
+        "STOPPED": 0
+      }
+    },
+    "stderr": {
+      "bytes": 0,
+      "lines": 0,
+      "partialLine": false,
+      "ended": true,
+      "exceeded": false,
+      "protocolClaims": {
+        "QUIESCENT": 0,
+        "DRAINED": 0,
+        "STOPPED": 0
+      }
+    }
+  },
+  "processTree": "UNKNOWN",
+  "externalStop": "EVIDENCE_INSUFFICIENT",
+  "cleanupAuthorized": false,
+  "limitations": [
+    "no-descendant-observer",
+    "identity-is-supplied-not-independently-verified",
+    "exit-close-and-protocol-claims-are-not-tree-stop-proof"
+  ]
+}

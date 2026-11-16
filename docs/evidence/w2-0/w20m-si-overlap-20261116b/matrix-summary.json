@@ -1,0 +1,67 @@
+{
+  "schema": "aas-w2-0-matrix/1",
+  "matrixId": "w20m-mwiyghcb-6cwb",
+  "startedAt": "2026-11-16T07:41:51.947Z",
+  "completedAt": "2026-11-16T07:53:46.813Z",
+  "repeats": 2,
+  "normalRuns": 2,
+  "forceRuns": 0,
+  "concurrency": 2,
+  "overlap": true,
+  "preassign": true,
+  "status": "PASS",
+  "runs": [
+    {
+      "runId": "w20m-mwiyghcb-6cwb-r1",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-OrDuO4\\w20m-mwiyghcb-6cwb-r1\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwiyghcb-6cwb-r2",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-icTfcT\\w20m-mwiyghcb-6cwb-r2\\rawEvidence\\lifecycle-summary.json"
+      }
+    }
+  ],
+  "limitations": [
+    "single-machine-fixture",
+    "not-a-c1-or-a3-acceptance",
+    "same-admin-low-integrity-environment",
+    "job-object-assigned-before-resume",
+    "concurrent-runs-share-one-host",
+    "two-instance-overlap-barrier-observed-before-stop",
+    "matrix-does-not-cover-database-corruption-or-straggler-injection",
+    "raw-run-directories-retained-under-the-system-temp-directory"
+  ]
+}

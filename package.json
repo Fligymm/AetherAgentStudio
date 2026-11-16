@@ -13,6 +13,7 @@
     "test": "npm run test:unit && npm run test:isolation",
     "test:unit": "vitest run",
     "test:isolation": "node --test --test-timeout=600000 scripts/isolation/*.test.mjs",
+    "test:isolation:ci": "node --test --test-timeout=600000 scripts/isolation/infrastructure.test.mjs scripts/isolation/lifecycle-journal.test.mjs scripts/isolation/electron-lifecycle-matrix.test.mjs scripts/isolation/electron-windows-job-object.test.mjs scripts/isolation/electron-process-observer.test.mjs",
     "test:electron-database": "npm run build:electron && node scripts/electron-database-smoke.mjs",
     "test:electron-safe-storage": "npm run build:electron && node scripts/electron-safe-storage-smoke.mjs",
     "test:model-invocation:local": "npm run build:electron && node scripts/model-invocation-smoke.mjs",
@@ -30,7 +31,9 @@
   "build": {
     "appId": "studio.aether.agent",
     "productName": "Aether Agent Studio",
-    "directories": { "output": "release" },
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
@@ -39,7 +42,9 @@
     ],
     "asar": true,
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "signAndEditExecutable": false
     },
     "nsis": {

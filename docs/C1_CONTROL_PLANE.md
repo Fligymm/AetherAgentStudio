@@ -2,13 +2,13 @@
 
 **日期：** 2026-11-14（Asia/Shanghai；16:00 后补充）
 **范围：** 隔离实验控制面、`ToolExecutor` 类级 durable 路径，以及刚接入的 Main/IPC 默认拒绝 composition root；不是生产 Runtime、不是生产工具目录、不是 C1 验收、不是 A3 通过。
-**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试与 10 次数据库层矩阵；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，数据库损坏矩阵取得 **10/10 PASS**；另以预构建产物副本完成 10 对双实例重叠探针 **10/10 PASS**，两个 Electron 根在同一进程快照中同时存活。Main 现已实例化 `ToolRuntime`（默认空注册表、零权限 renderer 身份、`tool:list`/`tool:execute` 默认拒绝、启动 open-intent 只报告不重放），生产 Startup 仅在 P2-1 单工具例外下注册 `text.normalize`（零权限/零副作用纯函数）；并新增 1 对完整隔离生命周期双实例重叠（`w20m-overlap-lifecycle-mwghfijt`，构建串行、无 Job Object，同一快照双 PID、两端 `STOPPED`/`MATCHED`/journal `COMPLETE`）；但生产工具面仍只有一个同步纯函数，审计/effect 仍非原子，故仍不构成 C1 关闭。
+**历史基线（2026-11-16 前）：** C1 六项当时为部分实现，`C1 = FAIL`。当前结论见第 7 行验收注记；以下保留为缺口与证据历史。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试与 10 次数据库层矩阵；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，数据库损坏矩阵取得 **10/10 PASS**；另以预构建产物副本完成 10 对双实例重叠探针 **10/10 PASS**，两个 Electron 根在同一进程快照中同时存活。Main 现已实例化 `ToolRuntime`（默认空注册表、零权限 renderer 身份、`tool:list`/`tool:execute` 默认拒绝、启动 open-intent 只报告不重放），生产 Startup 仅在 P2-1 单工具例外下注册 `text.normalize`（零权限/零副作用纯函数）；并新增 1 对完整隔离生命周期双实例重叠（`w20m-overlap-lifecycle-mwghfijt`，构建串行、无 Job Object，同一快照双 PID、两端 `STOPPED`/`MATCHED`/journal `COMPLETE`）；但生产工具面仍只有一个同步纯函数，审计/effect 仍非原子，故仍不构成 C1 关闭。
 
 > **验收（2026-11-16）：** 用户核对并确认 **C1 = PASSED / ACCEPTED**；接受 app-owned 资源清理 + 进程边界证据。`c1.effect` 仍默认关闭、仅 C1 环境显式启用；B3 Runtime Gate 未整体解除，B4 未开放。验收记录见 [C1 人工验收记录](C1_ACCEPTANCE.md)，技术进展见 [C1 补齐进展](C1_CLOSURE_REPORT.md)。
 
 ---
 
-## 1. 为什么不是“C1 已补齐”
+## 1. 历史缺口（C1 验收前）
 
 C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、独立 OS 证据和人工验收同时成立。本次工作只完成：
 
@@ -271,4 +271,4 @@ Electron 启动数据库损坏矩阵新增 `scripts/isolation/electron-database-
 
 ### 8.8 判定
 
-`C1 = FAIL`、`A3 = 未通过` 不变。Main 已装配 `ToolRuntime` 和默认拒绝 IPC，启动恢复只报告不重放；10 次矩阵、Job Object 残留注入、数据库层损坏矩阵、Electron 启动数据库损坏矩阵、双实例重叠探针与完整生命周期双实例 1 对分别增强了重复停止、后代清理、损坏拒绝、Electron 启动 fail-closed 和**同一快照双实例存活**的证据；P1-1 补了单次临时标准用户/ACL 证据；P1-2 补了残留检测/退出矩阵；P2-1 补了首个零权限纯函数工具及 handler/audit/journal 证据；P2-2 补了便携 ASAR/数据行为；但 10 次矩阵仍只到 worker 级，完整生命周期双实例仅 1 对且构建串行/无 Job，预构建探针无 Job/journal，Job Object/数据库矩阵不在完整 Electron 生命周期内，生产工具面只有一个 sync 纯函数，审计/effect 仍非原子，P1-2 的四类残留未被生产显式清理，且仍缺系统安装器/真实用户/失败注入和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。
+**历史记录（C1 验收前）：** `C1 = FAIL`、`A3 = 未通过`。Main 已装配 `ToolRuntime` 和默认拒绝 IPC，启动恢复只报告不重放；10 次矩阵、Job Object 残留注入、数据库层损坏矩阵、Electron 启动数据库损坏矩阵、双实例重叠探针与完整生命周期双实例 1 对分别增强了重复停止、后代清理、损坏拒绝、Electron 启动 fail-closed 和**同一快照双实例存活**的证据；P1-1 补了单次临时标准用户/ACL 证据；P1-2 补了残留检测/退出矩阵；P2-1 补了首个零权限纯函数工具及 handler/audit/journal 证据；P2-2 补了便携 ASAR/数据行为；但 10 次矩阵仍只到 worker 级，完整生命周期双实例仅 1 对且构建串行/无 Job，预构建探针无 Job/journal，Job Object/数据库矩阵不在完整 Electron 生命周期内，生产工具面只有一个 sync 纯函数，审计/effect 仍非原子，P1-2 的四类残留未被生产显式清理，且仍缺系统安装器/真实用户/失败注入和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。

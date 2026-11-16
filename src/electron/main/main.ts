@@ -28,6 +28,7 @@ import { IpcFailure } from './ipc/handle-request.js';
 import { createToolCancelHandler, createToolExecuteHandler } from './ipc/tool-ipc.js';
 import { isTrustedSource, type IpcSource } from './ipc/trusted-source.js';
 import { installPagePolicy } from './page-policy.js';
+import { acquireSingleInstanceLock } from './single-instance.js';
 import { DatabaseManager } from './database/database-manager.js';
 import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
@@ -132,6 +133,21 @@ const rendererFile = isolation?.rendererEntry ?? join(__dirname, '../../../dist/
 const preloadFile = isolation?.preloadEntry ?? join(__dirname, '../preload/preload.cjs');
 const trustedTarget = isDevelopment ? 'http://127.0.0.1:5173/' : pathToFileURL(rendererFile).href;
 const managedWindows = new Set<BrowserWindow>();
+function focusPrimaryWindow(): void {
+  const [window] = managedWindows;
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+// Isolation fixtures intentionally run independent roots in the same host, so
+// they bypass the profile singleton; normal packaged/development startup keeps it.
+const hasSingleInstance = isolation !== undefined
+  ? true
+  : acquireSingleInstanceLock(
+    app as unknown as Parameters<typeof acquireSingleInstanceLock>[0],
+    focusPrimaryWindow,
+  );
 let databaseManager: DatabaseManager | undefined;
 let agentService: AgentService | undefined;
 let configurationService: ConfigurationService | undefined;
@@ -376,7 +392,8 @@ ipcMain.handle(TOOL_CANCEL, createToolCancelHandler({
   diagnose: (diagnostic) => console.warn('tool:cancel failed', diagnostic),
 }));
 
-app.whenReady().then(async () => {
+if (hasSingleInstance) {
+  app.whenReady().then(async () => {
   const manager = new DatabaseManager(app.getPath('userData'));
   databaseManager = manager;
   const startup = await runStartup(manager, {
@@ -405,7 +422,8 @@ app.whenReady().then(async () => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-});
+  });
+}
 
 app.on('before-quit', () => {
   // Cooperative stop before the database closes; in-flight effects remain unknown.
