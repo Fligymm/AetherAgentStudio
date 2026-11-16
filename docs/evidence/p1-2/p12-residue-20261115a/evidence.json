@@ -1,0 +1,479 @@
+{
+  "schema": "aas-p1-2-residue-matrix/1",
+  "generatedAt": "2026-11-15T05:09:25.636Z",
+  "result": "PASS_WITH_OBSERVED_CLEANUP_GAP",
+  "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p1-2-ruUKFs",
+  "retainedScene": true,
+  "control": {
+    "status": "CONTROL_CLEAN",
+    "detected": false,
+    "cleanExit": true
+  },
+  "detectionPass": true,
+  "cleanupPass": false,
+  "blocker": {
+    "status": "BLOCKED_QUIT_SCENE_RETAINED",
+    "detected": true,
+    "cleanExit": false
+  },
+  "variants": [
+    {
+      "variant": "control",
+      "port": 58399,
+      "close": {
+        "pageSeen": true,
+        "requested": true,
+        "reason": "DEVTOOLS_CLOSE_200"
+      },
+      "armed": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "control",
+        "phase": "armed",
+        "observedAt": "2026-11-15T05:09:02.844Z",
+        "pid": 15808,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": false
+        }
+      },
+      "beforeQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "control",
+        "phase": "before-quit",
+        "observedAt": "2026-11-15T05:09:03.600Z",
+        "pid": 15808,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": false
+        },
+        "blockerPrevented": false
+      },
+      "willQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "control",
+        "phase": "will-quit",
+        "observedAt": "2026-11-15T05:09:03.601Z",
+        "pid": 15808,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": false
+        }
+      },
+      "exit": {
+        "exitCode": 0,
+        "signal": null
+      },
+      "forced": false,
+      "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:58399/devtools/browser/3ab703f7-257a-4497-afeb-7c30e254b034\r\n",
+      "residual": {
+        "timer": null,
+        "listener": null,
+        "promise": null,
+        "task": null,
+        "blocker": false
+      },
+      "classification": {
+        "status": "CONTROL_CLEAN",
+        "detected": false,
+        "cleanExit": true
+      }
+    },
+    {
+      "variant": "timer",
+      "port": 60663,
+      "close": {
+        "pageSeen": true,
+        "requested": true,
+        "reason": "DEVTOOLS_CLOSE_200"
+      },
+      "armed": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "timer",
+        "phase": "armed",
+        "observedAt": "2026-11-15T05:09:04.804Z",
+        "pid": 1352,
+        "content": {
+          "timer": {
+            "active": true
+          },
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": false
+        }
+      },
+      "beforeQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "timer",
+        "phase": "before-quit",
+        "observedAt": "2026-11-15T05:09:04.992Z",
+        "pid": 1352,
+        "content": {
+          "timer": {
+            "active": true
+          },
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": false
+        },
+        "blockerPrevented": false
+      },
+      "willQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "timer",
+        "phase": "will-quit",
+        "observedAt": "2026-11-15T05:09:04.993Z",
+        "pid": 1352,
+        "content": {
+          "timer": {
+            "active": true
+          },
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": false
+        }
+      },
+      "exit": {
+        "exitCode": 0,
+        "signal": null
+      },
+      "forced": false,
+      "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:60663/devtools/browser/cb77aceb-5885-423b-9b58-afcd9f7a19d7\r\n",
+      "residual": {
+        "timer": {
+          "active": true
+        },
+        "listener": null,
+        "promise": null,
+        "task": null,
+        "blocker": false
+      },
+      "classification": {
+        "status": "RESIDUAL_DETECTED_AT_QUIT",
+        "detected": true,
+        "cleanExit": true,
+        "cleanedByApp": false
+      }
+    },
+    {
+      "variant": "listener",
+      "port": 56339,
+      "close": {
+        "pageSeen": true,
+        "requested": true,
+        "reason": "DEVTOOLS_CLOSE_200"
+      },
+      "armed": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "listener",
+        "phase": "armed",
+        "observedAt": "2026-11-15T05:09:06.193Z",
+        "pid": 22172,
+        "content": {
+          "timer": null,
+          "listener": {
+            "emitter": "process",
+            "event": "p1-2-residual",
+            "count": 1
+          },
+          "promise": null,
+          "task": null,
+          "blocker": false
+        }
+      },
+      "beforeQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "listener",
+        "phase": "before-quit",
+        "observedAt": "2026-11-15T05:09:06.364Z",
+        "pid": 22172,
+        "content": {
+          "timer": null,
+          "listener": {
+            "emitter": "process",
+            "event": "p1-2-residual",
+            "count": 1
+          },
+          "promise": null,
+          "task": null,
+          "blocker": false
+        },
+        "blockerPrevented": false
+      },
+      "willQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "listener",
+        "phase": "will-quit",
+        "observedAt": "2026-11-15T05:09:06.364Z",
+        "pid": 22172,
+        "content": {
+          "timer": null,
+          "listener": {
+            "emitter": "process",
+            "event": "p1-2-residual",
+            "count": 1
+          },
+          "promise": null,
+          "task": null,
+          "blocker": false
+        }
+      },
+      "exit": {
+        "exitCode": 0,
+        "signal": null
+      },
+      "forced": false,
+      "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:56339/devtools/browser/c5d4dc89-fcde-41be-99d0-c9b57748ce9e\r\n",
+      "residual": {
+        "timer": null,
+        "listener": {
+          "emitter": "process",
+          "event": "p1-2-residual",
+          "count": 1
+        },
+        "promise": null,
+        "task": null,
+        "blocker": false
+      },
+      "classification": {
+        "status": "RESIDUAL_DETECTED_AT_QUIT",
+        "detected": true,
+        "cleanExit": true,
+        "cleanedByApp": false
+      }
+    },
+    {
+      "variant": "promise",
+      "port": 55459,
+      "close": {
+        "pageSeen": true,
+        "requested": true,
+        "reason": "DEVTOOLS_CLOSE_200"
+      },
+      "armed": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "promise",
+        "phase": "armed",
+        "observedAt": "2026-11-15T05:09:07.562Z",
+        "pid": 17776,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": {
+            "pending": true
+          },
+          "task": null,
+          "blocker": false
+        }
+      },
+      "beforeQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "promise",
+        "phase": "before-quit",
+        "observedAt": "2026-11-15T05:09:07.749Z",
+        "pid": 17776,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": {
+            "pending": true
+          },
+          "task": null,
+          "blocker": false
+        },
+        "blockerPrevented": false
+      },
+      "willQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "promise",
+        "phase": "will-quit",
+        "observedAt": "2026-11-15T05:09:07.750Z",
+        "pid": 17776,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": {
+            "pending": true
+          },
+          "task": null,
+          "blocker": false
+        }
+      },
+      "exit": {
+        "exitCode": 0,
+        "signal": null
+      },
+      "forced": false,
+      "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:55459/devtools/browser/04993ab1-dde5-4254-a250-7d388df2fa49\r\n",
+      "residual": {
+        "timer": null,
+        "listener": null,
+        "promise": {
+          "pending": true
+        },
+        "task": null,
+        "blocker": false
+      },
+      "classification": {
+        "status": "RESIDUAL_DETECTED_AT_QUIT",
+        "detected": true,
+        "cleanExit": true,
+        "cleanedByApp": false
+      }
+    },
+    {
+      "variant": "task",
+      "port": 62803,
+      "close": {
+        "pageSeen": true,
+        "requested": true,
+        "reason": "DEVTOOLS_CLOSE_200"
+      },
+      "armed": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "task",
+        "phase": "armed",
+        "observedAt": "2026-11-15T05:09:08.951Z",
+        "pid": 17736,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": {
+            "active": true
+          },
+          "blocker": false
+        }
+      },
+      "beforeQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "task",
+        "phase": "before-quit",
+        "observedAt": "2026-11-15T05:09:09.102Z",
+        "pid": 17736,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": {
+            "active": true
+          },
+          "blocker": false
+        },
+        "blockerPrevented": false
+      },
+      "willQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "task",
+        "phase": "will-quit",
+        "observedAt": "2026-11-15T05:09:09.102Z",
+        "pid": 17736,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": {
+            "active": true
+          },
+          "blocker": false
+        }
+      },
+      "exit": {
+        "exitCode": 0,
+        "signal": null
+      },
+      "forced": false,
+      "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:62803/devtools/browser/16ec260d-dd59-4241-90a1-adbd9b708482\r\n",
+      "residual": {
+        "timer": null,
+        "listener": null,
+        "promise": null,
+        "task": {
+          "active": true
+        },
+        "blocker": false
+      },
+      "classification": {
+        "status": "RESIDUAL_DETECTED_AT_QUIT",
+        "detected": true,
+        "cleanExit": true,
+        "cleanedByApp": false
+      }
+    },
+    {
+      "variant": "blocker",
+      "port": 64579,
+      "close": {
+        "pageSeen": true,
+        "requested": true,
+        "reason": "DEVTOOLS_CLOSE_200"
+      },
+      "armed": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "blocker",
+        "phase": "armed",
+        "observedAt": "2026-11-15T05:09:10.368Z",
+        "pid": 22488,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": true
+        }
+      },
+      "beforeQuit": {
+        "schema": "aas-p1-2-residue-probe/1",
+        "variant": "blocker",
+        "phase": "before-quit",
+        "observedAt": "2026-11-15T05:09:10.527Z",
+        "pid": 22488,
+        "content": {
+          "timer": null,
+          "listener": null,
+          "promise": null,
+          "task": null,
+          "blocker": true
+        },
+        "blockerPrevented": true
+      },
+      "exit": {
+        "exitCode": 1,
+        "signal": null
+      },
+      "forced": true,
+      "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:64579/devtools/browser/daffb7ee-49ae-43c6-93f6-374defec0434\r\n",
+      "residual": {
+        "timer": null,
+        "listener": null,
+        "promise": null,
+        "task": null,
+        "blocker": true
+      },
+      "classification": {
+        "status": "BLOCKED_QUIT_SCENE_RETAINED",
+        "detected": true,
+        "cleanExit": false
+      }
+    }
+  ],
+  "limitations": [
+    "isolated copied app/probe; not production cleanup code",
+    "probe detection only; production does not expose a global residual registry",
+    "active handles at before-quit do not prove they survive process exit",
+    "blocker variant intentionally prevents before-quit and requires force termination",
+    "single run per variant; not a crash/reboot matrix",
+    "no real side-effect tool is registered"
+  ]
+}

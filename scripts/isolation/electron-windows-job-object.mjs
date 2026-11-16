@@ -1,0 +1,322 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { inspectPath } from './infrastructure.mjs';
+
+/**
+ * Windows Job Object supervisor for lifecycle experiments.
+ *
+ * A long-lived PowerShell helper creates a job object before the target is
+ * spawned, then assigns the target by PID. Once assigned, descendants inherit
+ * the job unless they explicitly break away. The helper exposes active-process
+ * accounting and can terminate the whole job by handle.
+ *
+ * Limitations:
+ *  - assignment is by PID after spawn, so a descendant created before the
+ *    assignment can escape; the caller must compare the process snapshot;
+ *  - a process can create a breakaway child if the job allows it;
+ *  - this is isolation evidence, not production launch authorization.
+ */
+
+const HELPER_NAME = 'job-object-helper.ps1';
+const MAX_LINE = 16 * 1024;
+
+const HELPER = String.raw`$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+public static class AasJobApi {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct BasicAccounting {
+    public long TotalUserTime;
+    public long TotalKernelTime;
+    public long ThisPeriodTotalUserTime;
+    public long ThisPeriodTotalKernelTime;
+    public uint TotalPageFaultCount;
+    public uint TotalProcesses;
+    public uint ActiveProcesses;
+    public uint TotalTerminatedProcesses;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct BasicLimit {
+    public long PerProcessUserTimeLimit;
+    public long PerJobUserTimeLimit;
+    public uint LimitFlags;
+    public UIntPtr MinimumWorkingSetSize;
+    public UIntPtr MaximumWorkingSetSize;
+    public uint ActiveProcessLimit;
+    public UIntPtr Affinity;
+    public uint PriorityClass;
+    public uint SchedulingClass;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct IoCounters {
+    public ulong ReadOperationCount;
+    public ulong WriteOperationCount;
+    public ulong OtherOperationCount;
+    public ulong ReadTransferCount;
+    public ulong WriteTransferCount;
+    public ulong OtherTransferCount;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  public struct ExtendedLimit {
+    public BasicLimit BasicLimitInformation;
+    public IoCounters IoInfo;
+    public UIntPtr ProcessMemoryLimit;
+    public UIntPtr JobMemoryLimit;
+    public UIntPtr PeakProcessMemoryUsed;
+    public UIntPtr PeakJobMemoryUsed;
+  }
+
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  public static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool SetInformationJobObject(IntPtr job, int infoClass,
+    ref ExtendedLimit info, uint length);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool QueryInformationJobObject(IntPtr job, int infoClass,
+    out BasicAccounting info, uint length, IntPtr returned);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+
+  [DllImport("kernel32.dll", SetLastError = true)]
+  public static extern bool CloseHandle(IntPtr handle);
+
+  public static IntPtr CreateKillOnClose(out int error) {
+    error = 0;
+    IntPtr job = CreateJobObject(IntPtr.Zero, null);
+    if (job == IntPtr.Zero) { error = Marshal.GetLastWin32Error(); return IntPtr.Zero; }
+    var limit = new ExtendedLimit();
+    limit.BasicLimitInformation.LimitFlags = 0x00002000;
+    uint size = (uint)Marshal.SizeOf(typeof(ExtendedLimit));
+    if (!SetInformationJobObject(job, 9, ref limit, size)) {
+      error = Marshal.GetLastWin32Error();
+      CloseHandle(job);
+      return IntPtr.Zero;
+    }
+    return job;
+  }
+}
+'@
+$lastError = 0
+$job = [AasJobApi]::CreateKillOnClose([ref]$lastError)
+if ($job -eq [IntPtr]::Zero) {
+  [Console]::Out.WriteLine(('{"id":0,"op":"ready","ok":false,"active":0,"error":"JOB_CREATE_FAILED_' + $lastError + '"}'))
+  exit 1
+}
+function Reply([int]$id, [string]$op, [bool]$ok, [int]$active, [string]$error) {
+  $payload = [ordered]@{ id = $id; op = $op; ok = $ok; active = $active }
+  if ($error) { $payload.error = $error }
+  [Console]::Out.WriteLine(($payload | ConvertTo-Json -Compress))
+  [Console]::Out.Flush()
+}
+Reply 0 'ready' $true 0 $null
+:loop while ($null -ne ($line = [Console]::In.ReadLine())) {
+  $parts = $line.Trim().Split(' ')
+  if ($parts.Count -lt 2) { Reply 0 'invalid' $false 0 'JOB_COMMAND_INVALID'; continue }
+  $id = 0
+  if (-not [int]::TryParse($parts[0], [ref]$id)) { Reply 0 'invalid' $false 0 'JOB_ID_INVALID'; continue }
+  switch ($parts[1]) {
+    'ASSIGN' {
+      $pidValue = 0
+      if ($parts.Count -ne 3 -or -not [int]::TryParse($parts[2], [ref]$pidValue) -or $pidValue -le 0) {
+        Reply $id 'assign' $false 0 'JOB_PID_INVALID'; continue
+      }
+      $process = [AasJobApi]::OpenProcess(0x0101, $false, [uint32]$pidValue)
+      if ($process -eq [IntPtr]::Zero) {
+        Reply $id 'assign' $false 0 'JOB_OPEN_PROCESS_FAILED'; continue
+      }
+      try {
+        $ok = [AasJobApi]::AssignProcessToJobObject($job, $process)
+        if (-not $ok) { Reply $id 'assign' $false 0 'JOB_ASSIGN_FAILED'; continue }
+      } finally {
+        [void][AasJobApi]::CloseHandle($process)
+      }
+      $info = New-Object AasJobApi+BasicAccounting
+      $size = [uint32][Runtime.InteropServices.Marshal]::SizeOf($info)
+      $queried = [AasJobApi]::QueryInformationJobObject($job, 1, [ref]$info, $size, [IntPtr]::Zero)
+      if (-not $queried) { Reply $id 'assign' $false 0 'JOB_QUERY_FAILED'; continue }
+      Reply $id 'assign' $true ([int]$info.ActiveProcesses) $null
+    }
+    'QUERY' {
+      $info = New-Object AasJobApi+BasicAccounting
+      $size = [uint32][Runtime.InteropServices.Marshal]::SizeOf($info)
+      $queried = [AasJobApi]::QueryInformationJobObject($job, 1, [ref]$info, $size, [IntPtr]::Zero)
+      if (-not $queried) { Reply $id 'query' $false 0 'JOB_QUERY_FAILED'; continue }
+      Reply $id 'query' $true ([int]$info.ActiveProcesses) $null
+    }
+    'TERMINATE' {
+      $ok = [AasJobApi]::TerminateJobObject($job, 1)
+      if (-not $ok) { Reply $id 'terminate' $false 0 'JOB_TERMINATE_FAILED'; continue }
+      Reply $id 'terminate' $true 0 $null
+    }
+    'CLOSE' {
+      Reply $id 'close' $true 0 $null
+      break loop
+    }
+    default { Reply $id 'invalid' $false 0 'JOB_COMMAND_UNKNOWN' }
+  }
+}
+[void][AasJobApi]::CloseHandle($job)
+`;
+
+const fixed = (value, pattern, fallback) =>
+  (typeof value === 'string' && pattern.test(value) ? value : fallback);
+
+export function parseJobObjectReply(line) {
+  let value;
+  try { value = JSON.parse(line); } catch { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || !Number.isSafeInteger(value.id) || value.id < 0
+    || !['ready', 'assign', 'query', 'terminate', 'close', 'invalid'].includes(value.op)
+    || typeof value.ok !== 'boolean'
+    || !Number.isSafeInteger(value.active) || value.active < 0) return null;
+  if (value.error !== undefined && typeof value.error !== 'string') return null;
+  return Object.freeze({
+    id: value.id, op: value.op, ok: value.ok, active: value.active,
+    error: value.error === undefined ? null : fixed(value.error, /^[A-Z0-9_]{1,80}$/u, 'JOB_ERROR'),
+  });
+}
+
+export async function createJobObjectSupervisor({ directory, timeoutMs = 10000 } = {}) {
+  if (process.platform !== 'win32') throw new Error('JOB_OBJECT_WINDOWS_REQUIRED');
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000)
+    throw new Error('JOB_OBJECT_TIMEOUT_INVALID');
+  const root = inspectPath(directory);
+  if (!fs.lstatSync(root).isDirectory()) throw new Error('JOB_OBJECT_DIRECTORY_INVALID');
+  const script = path.join(root, HELPER_NAME);
+  fs.writeFileSync(script, HELPER, { flag: 'wx', mode: 0o600 });
+
+  const child = spawn('powershell.exe', [
+    '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script,
+  ], {
+    cwd: root, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+  const waiters = new Map();
+  let sequence = 0;
+  let stderr = '';
+  let exited = false;
+  let disposed = false;
+  let active = 0;
+  let assigned = false;
+  let readyResolve;
+  let readyReject;
+  const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
+  const timer = setTimeout(() => {
+    readyReject(new Error('JOB_OBJECT_HELPER_TIMEOUT'));
+    if (!exited) child.kill();
+  }, timeoutMs);
+
+  child.stderr.on('data', (chunk) => {
+    if (stderr.length < 8192) stderr += chunk.toString('utf8');
+  });
+  child.once('error', () => readyReject(new Error('JOB_OBJECT_HELPER_SPAWN_FAILED')));
+  child.once('exit', () => {
+    exited = true;
+    readyReject(new Error('JOB_OBJECT_HELPER_EXITED'));
+    for (const waiter of waiters.values()) waiter.reject(new Error('JOB_OBJECT_HELPER_EXITED'));
+    waiters.clear();
+  });
+  lines.on('line', (line) => {
+    if (line.length === 0 || line.length > MAX_LINE) return;
+    const reply = parseJobObjectReply(line);
+    if (!reply) return;
+    if (reply.op === 'ready') {
+      clearTimeout(timer);
+      if (reply.ok) readyResolve();
+      else readyReject(new Error(reply.error ?? 'JOB_OBJECT_READY_FAILED'));
+      return;
+    }
+    const waiter = waiters.get(reply.id);
+    if (!waiter) return;
+    waiters.delete(reply.id);
+    waiter.resolve(reply);
+  });
+
+  const send = (command) => new Promise((resolve, reject) => {
+    if (disposed || exited) { reject(new Error('JOB_OBJECT_HELPER_UNAVAILABLE')); return; }
+    const id = ++sequence;
+    const deadline = setTimeout(() => {
+      waiters.delete(id);
+      reject(new Error('JOB_OBJECT_COMMAND_TIMEOUT'));
+    }, timeoutMs);
+    waiters.set(id, {
+      resolve: (reply) => { clearTimeout(deadline); resolve(reply); },
+      reject: (error) => { clearTimeout(deadline); reject(error); },
+    });
+    child.stdin.write(`${id} ${command}\n`);
+  });
+
+  const query = async () => {
+    const reply = await send('QUERY');
+    if (!reply.ok) throw new Error(reply.error ?? 'JOB_OBJECT_QUERY_FAILED');
+    active = reply.active;
+    return { active };
+  };
+  const assign = async (pid) => {
+    if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('JOB_OBJECT_PID_INVALID');
+    const reply = await send(`ASSIGN ${pid}`);
+    if (!reply.ok) throw new Error(reply.error ?? 'JOB_OBJECT_ASSIGN_FAILED');
+    active = reply.active;
+    assigned = true;
+    return { active };
+  };
+  const terminate = async () => {
+    const reply = await send('TERMINATE');
+    if (!reply.ok) throw new Error(reply.error ?? 'JOB_OBJECT_TERMINATE_FAILED');
+    active = 0;
+    return { active };
+  };
+  const close = async () => {
+    if (disposed) return;
+    try {
+      if (!exited) await send('CLOSE').catch(() => undefined);
+    } finally {
+      disposed = true;
+      child.stdin.end();
+      const closed = await new Promise((resolve) => {
+        if (exited) { resolve(true); return; }
+        const timer = setTimeout(() => resolve(false), 2000);
+        child.once('exit', () => { clearTimeout(timer); resolve(true); });
+      });
+      if (!closed) child.kill();
+    }
+  };
+  const evidence = () => Object.freeze({
+    helper: 'powershell-job-object',
+    active, assigned, exited, disposed,
+    stderr: fixed(stderr.trim(), /^.{0,200}$/u, ''),
+  });
+
+  try {
+    await ready;
+  } catch (error) {
+    clearTimeout(timer);
+    if (!exited) child.kill();
+    throw error;
+  }
+  return Object.freeze({
+    assign, query, terminate, close, evidence,
+    get active() { return active; },
+    get assigned() { return assigned; },
+  });
+}

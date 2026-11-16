@@ -1,0 +1,68 @@
+{
+  "schema": "aas-signing-policy/1",
+  "generatedAt": "2026-11-16T11:06:00+08:00",
+  "policy": {
+    "default": "unsigned",
+    "manualAcceptance": "ACCEPTED_2026-11-15",
+    "signingEnv": "AAS_CODE_SIGNING",
+    "signingEnabledValue": "1",
+    "signingRequires": ["CSC_LINK or WIN_CSC_LINK", "CSC_KEY_PASSWORD", "or CSC_NAME"],
+    "selfSignedUsed": false,
+    "publishExecuted": false
+  },
+  "artifact": {
+    "path": "release/v0.1.0/Aether Agent Studio Setup 0.1.0.exe",
+    "bytes": 123735648,
+    "sha256": "a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565",
+    "installerSignature": "NotSigned",
+    "appExecutable": "release/win-unpacked/Aether Agent Studio.exe",
+    "appSignature": "NotSigned"
+  },
+  "checksumManifest": {
+    "path": "release/v0.1.0/SHA256SUMS.txt",
+    "entries": 2,
+    "format": "sha256sum compatible",
+    "verification": "OK",
+    "independentHashMatch": true,
+    "tamperDetected": true
+  },
+  "optionalSigningGuard": {
+    "test": "AAS_CODE_SIGNING=1 without cert",
+    "result": "FAIL_CLOSED",
+    "exitCode": 1
+  },
+  "vm": {
+    "os": "Windows 11 (VirtualBox 7.2.22)",
+    "user": "aas\\fligymm",
+    "elevated": false,
+    "installDir": "%LOCALAPPDATA%\\A3FINAL",
+    "fileCount": 74,
+    "installerStatus": "NotSigned",
+    "appStatus": "NotSigned",
+    "appStarted": true,
+    "screenshot": "vm-final-app.png"
+  },
+  "checks": {
+    "unsignedBuildSucceeded": true,
+    "installerUnsigned": true,
+    "appUnsigned": true,
+    "manifestGenerated": true,
+    "manifestVerified": true,
+    "tamperDetected": true,
+    "vmInstallSucceeded": true,
+    "vmStartSucceeded": true,
+    "optionalSigningPathPreserved": true,
+    "selfSignedUsed": false
+  },
+  "rawEvidence": [
+    "raw/post-1794798356654.json",
+    "raw/post-1794798409329.json"
+  ],
+  "limitations": [
+    "unsigned installer shows unknown publisher/SmartScreen warnings",
+    "SHA-256 proves integrity, not publisher identity",
+    "no signed artifact was produced or tested in this round",
+    "CI does not build the installer; it only sets unsigned policy env",
+    "VM run is single-user/single-machine"
+  ]
+}

@@ -456,6 +456,43 @@ test('secret values, define literals and function source are hashes, not plainte
   assert.throws(() => normalizeConfiguration(Object.defineProperty({}, 'x', { get() { return 'secret'; } })));
 });
 
+test('Vite 8 alias getters and class plugins are bound; pre-build snapshot stays stable', () => {
+  class BuiltinPlugin {
+    constructor() { this.name = 'builtin'; this.transform = { filter: { id: /fixture/ } }; }
+  }
+  const config = { rolldownOptions: { output: { inlineDynamicImports: true } } };
+  Object.defineProperty(config, 'rollupOptions', {
+    enumerable: true, get() { return this.rolldownOptions; },
+  });
+  const normalized = JSON.parse(canonical(normalizeConfiguration(config)));
+  assert.equal(normalized.type, 'object');
+  const plugin = JSON.parse(canonical(normalizeConfiguration(new BuiltinPlugin())));
+  assert.equal(plugin.type, 'class');
+  assert.equal(plugin.constructor, 'BuiltinPlugin');
+  assert.throws(() => normalizeConfiguration(Object.defineProperty({}, 'x', {
+    enumerable: true, get() { return 'secret'; },
+  })), /CONFIGURATION_ACCESSOR_UNSUPPORTED/u);
+
+  const f = buildFixture();
+  f.sessions.renderer = { ...f.sessions.renderer, config: {
+    ...f.configurations.renderer,
+    plugins: [{ ...f.configurations.renderer.plugins[0] }],
+  } };
+  const resolvedVite = {
+    renderer: resolvedViteEvidence(f.sessions.renderer.config),
+    preload: resolvedViteEvidence(f.sessions.preload.config),
+  };
+  const binding = buildEvidence(f.configurations, f.sessions, f.tools, {}, { resolvedVite });
+  const pluginInstance = f.sessions.renderer.config.plugins[0];
+  Object.defineProperty(pluginInstance, 'transform', {
+    enumerable: true, get() { return { filter: { id: /mutated/ }, order: 'pre' }; },
+  });
+  assert.throws(() => buildEvidence(f.configurations, f.sessions, f.tools, {}),
+    /CONFIGURATION_ACCESSOR_UNSUPPORTED/u);
+  const afterBuild = buildEvidence(f.configurations, f.sessions, f.tools, {}, { resolvedVite });
+  assert.equal(canonical(afterBuild), canonical(binding));
+});
+
 test('Manifest build configuration and input changes invalidate verification', () => {
   const f = buildFixture();
   const binding = buildEvidence(f.configurations, f.sessions, f.tools, {});

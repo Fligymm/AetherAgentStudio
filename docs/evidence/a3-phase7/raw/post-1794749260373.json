@@ -1,0 +1,92 @@
+{
+    "data":  {
+                 "dest":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS",
+                 "exe":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\Aether Agent Studio.exe",
+                 "user":  "aas\\fligymm",
+                 "files":  [
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\Aether Agent Studio.exe",
+                                   "Length":  247184896
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\chrome_100_percent.pak",
+                                   "Length":  719654
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\chrome_200_percent.pak",
+                                   "Length":  1269017
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\d3dcompiler_47.dll",
+                                   "Length":  4741488
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\dxcompiler.dll",
+                                   "Length":  25744384
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\dxil.dll",
+                                   "Length":  1509760
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\ffmpeg.dll",
+                                   "Length":  3113472
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\icudtl.dat",
+                                   "Length":  10875024
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\LICENSE.electron.txt",
+                                   "Length":  1096
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\LICENSES.chromium.html",
+                                   "Length":  20477229
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\resources.pak",
+                                   "Length":  12436085
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\snapshot_blob.bin",
+                                   "Length":  369024
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\Uninstall Aether Agent Studio.exe",
+                                   "Length":  171351
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\v8_context_snapshot.bin",
+                                   "Length":  742456
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\vk_swiftshader.dll",
+                                   "Length":  5519872
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\vk_swiftshader_icd.json",
+                                   "Length":  106
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\vulkan-1.dll",
+                                   "Length":  939520
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\locales\\af.pak",
+                                   "Length":  636155
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\locales\\am.pak",
+                                   "Length":  1029450
+                               },
+                               {
+                                   "FullName":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\locales\\ar.pak",
+                                   "Length":  1130928
+                               }
+                           ],
+                 "fileCount":  74
+             },
+    "stage":  "freshinstall",
+    "at":  "2026-11-15T21:27:35.1682993+08:00"
+}

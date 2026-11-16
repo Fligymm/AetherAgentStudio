@@ -1,0 +1,158 @@
+import type { DatabaseManager } from '../database/database-manager.js';
+import { newRequestId } from './audit.js';
+import { ApprovalService } from './approval-service.js';
+import { AuditRepository } from './audit-repository.js';
+import { registerBuiltinTools } from './builtin/text-normalize.js';
+import { ExecutionJournalRepository, type ExecutionJournalEntry } from './execution-journal.js';
+import { PolicyEngine } from './policy-engine.js';
+import { ReconciliationService, RECONCILE_PERMISSION, type ReconciliationResult } from './reconciliation-service.js';
+import { ToolExecutor, type ToolExecutionResult } from './tool-executor.js';
+import { ToolInvocationRegistry, type ToolCancelStatus } from './tool-invocations.js';
+import { ToolRegistry } from './tool-registry.js';
+import { ContextAuthority, type InternalGrant } from './trusted-context.js';
+import type { ToolCatalogEntry } from '../../../shared/ipc.js';
+
+/**
+ * Main-only composition root for tool execution.
+ *
+ * Production starts with an empty registry: no tool is reachable until it is
+ * registered here. The renderer identity intentionally has no permissions, so
+ * every future tool must declare the permission it requires. The executor still
+ * fails closed for unknown tools, missing permissions, high risk and audit
+ * failures. No renderer-supplied identity/context is accepted.
+ */
+export interface ToolRuntimeOptions {
+  readonly authority?: ContextAuthority;
+  /** Production registers the reviewed built-in set; tests remain empty by default. */
+  readonly builtins?: boolean;
+}
+
+export interface ToolInvocation {
+  readonly toolId: string;
+  readonly input: unknown;
+  readonly requestId?: string;
+  readonly approvalId?: string;
+  /** Cooperative deadline; synchronous tools cannot be preempted. */
+  readonly timeoutMs?: number;
+}
+
+const RENDERER_GRANT: InternalGrant = Object.freeze({
+  subjectId: 'renderer',
+  permissions: Object.freeze([]) as unknown as string[],
+  approvalTools: Object.freeze([]) as unknown as string[],
+  approvalRisks: Object.freeze([]) as unknown as ('low' | 'medium')[],
+});
+
+const RECONCILIATION_GRANT: InternalGrant = Object.freeze({
+  subjectId: 'main-reconciliation',
+  permissions: Object.freeze([RECONCILE_PERMISSION]) as unknown as string[],
+  approvalTools: Object.freeze([]) as unknown as string[],
+  approvalRisks: Object.freeze([]) as unknown as ('low' | 'medium')[],
+});
+
+export class ToolRuntime {
+  readonly registry = new ToolRegistry();
+  readonly authority: ContextAuthority;
+  readonly policy: PolicyEngine;
+  readonly audit: AuditRepository;
+  readonly journal: ExecutionJournalRepository;
+  readonly approvals: ApprovalService;
+  readonly executor: ToolExecutor;
+  readonly invocations = new ToolInvocationRegistry();
+  readonly reconciliation: ReconciliationService;
+
+  constructor(manager: DatabaseManager, options: ToolRuntimeOptions = {}) {
+    this.authority = options.authority ?? new ContextAuthority(
+      (session) => session === 'renderer' ? RENDERER_GRANT
+        : session === 'reconciliation' ? RECONCILIATION_GRANT : undefined,
+    );
+    this.policy = new PolicyEngine(this.registry, this.authority);
+    if (options.builtins === true) registerBuiltinTools(this.registry);
+    this.audit = new AuditRepository(manager);
+    this.journal = new ExecutionJournalRepository(manager);
+    this.approvals = new ApprovalService(manager, this.policy);
+    this.executor = new ToolExecutor(this.registry, this.policy, this.audit,
+      this.approvals, this.journal);
+    this.reconciliation = new ReconciliationService(manager, this.authority,
+      this.journal, this.audit);
+  }
+
+  catalog(): ToolCatalogEntry[] {
+    return this.registry.list().map((tool) => ({
+      id: tool.id,
+      name: tool.name,
+      description: tool.description,
+      riskLevel: tool.riskLevel,
+      requiredPermissions: [...tool.requiredPermissions],
+      requiresApproval: tool.requiresApproval,
+      enabled: tool.enabled,
+    }));
+  }
+
+  issueRendererContext(): object {
+    return this.authority.issue('renderer', 60_000);
+  }
+
+  /** Main-only capability; never exposed through preload or IPC. */
+  issueReconciliationContext(ttlMs = 60_000): object {
+    return this.authority.issue('reconciliation', ttlMs);
+  }
+
+  /** Main-only manual reconciliation; never executes a tool or replays an intent. */
+  reconcileOpenIntent(input: unknown, context: object): ReconciliationResult {
+    return this.reconciliation.reconcileOpenIntent(input, context);
+  }
+
+  async execute(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
+    const requestId = invocation.requestId ?? newRequestId();
+    const handle = this.invocations.begin(requestId, owner);
+    if (!handle) {
+      // The same requestId is already active. Reject before a second effect can start;
+      // this is a Main-side conflict, not a replay of the first invocation.
+      try {
+        this.audit.record({
+          requestId, createdAt: new Date().toISOString(), toolId: invocation.toolId,
+          decision: 'invalid', reason: 'REQUEST_CONFLICT', executionStatus: 'not_started',
+        });
+      } catch { /* Audit unavailability cannot turn a duplicate into success. */ }
+      return { status: 'invalid', requestId, reason: 'REQUEST_CONFLICT',
+        externalOutcome: 'not_started' };
+    }
+    try {
+      const { timeoutMs, ...request } = invocation;
+      return await this.executor.execute(
+        { ...request, requestId, context: this.issueRendererContext() },
+        {
+          signal: handle.signal,
+          ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        },
+      );
+    } finally {
+      handle.finish();
+    }
+  }
+
+  /** Cooperative cancellation by Main-side requestId and owning renderer. */
+  cancel(requestId: string, owner?: object): ToolCancelStatus {
+    return this.invocations.cancel(requestId, owner);
+  }
+
+  cancelOwner(owner: object): void {
+    this.invocations.cancelOwner(owner);
+  }
+
+  cancelAll(): void {
+    this.invocations.cancelAll();
+  }
+
+  /** Startup inspection only; open intents are never replayed automatically. */
+  recover(): { status: 'NO_OPEN_INTENTS' } | {
+    status: 'RECONCILE_REQUIRED'; intents: readonly ExecutionJournalEntry[];
+  } {
+    return this.journal.recover();
+  }
+}
+
+export function createToolRuntime(manager: DatabaseManager, options?: ToolRuntimeOptions): ToolRuntime {
+  return new ToolRuntime(manager, options);
+}

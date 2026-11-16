@@ -1,0 +1,232 @@
+{
+  "schema": "aas-w2-0-matrix/1",
+  "matrixId": "w20m-mwg9v0f0-jmxj",
+  "startedAt": "2026-11-14T10:37:47.100Z",
+  "completedAt": "2026-11-14T11:28:08.075Z",
+  "repeats": 10,
+  "normalRuns": 8,
+  "forceRuns": 2,
+  "concurrency": 2,
+  "status": "PASS",
+  "runs": [
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r1",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lTWtIZ\\w20m-mwg9v0f0-jmxj-r1\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r2",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-1r9xJZ\\w20m-mwg9v0f0-jmxj-r2\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r3",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-AzNTpB\\w20m-mwg9v0f0-jmxj-r3\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r4",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aStU5Q\\w20m-mwg9v0f0-jmxj-r4\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r5",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-aAfP7Z\\w20m-mwg9v0f0-jmxj-r5\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r6",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-lzrkJF\\w20m-mwg9v0f0-jmxj-r6\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r7",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-P8Oi5o\\w20m-mwg9v0f0-jmxj-r7\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r8",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-qOVjYp\\w20m-mwg9v0f0-jmxj-r8\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r9",
+      "stopMode": "force",
+      "expectedStop": "TERMINATED_ABSENT",
+      "actualStop": "TERMINATED_ABSENT",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-bK5xPc\\w20m-mwg9v0f0-jmxj-r9\\rawEvidence\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg9v0f0-jmxj-r10",
+      "stopMode": "force",
+      "expectedStop": "TERMINATED_ABSENT",
+      "actualStop": "TERMINATED_ABSENT",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10",
+      "evidence": {
+        "before": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10\\rawEvidence\\windows-before.json",
+        "after": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10\\rawEvidence\\windows-after.json",
+        "observer": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10\\rawEvidence\\observer.json",
+        "workspace": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10\\rawEvidence\\workspace-protection.json",
+        "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10\\rawEvidence\\database.json",
+        "summary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-szIc9P\\w20m-mwg9v0f0-jmxj-r10\\rawEvidence\\lifecycle-summary.json"
+      }
+    }
+  ],
+  "limitations": [
+    "single-machine-fixture",
+    "not-a-c1-or-a3-acceptance",
+    "same-admin-low-integrity-environment",
+    "job-object-assigned-after-spawn",
+    "concurrent-runs-share-one-host",
+    "matrix-does-not-cover-database-corruption-or-straggler-injection",
+    "raw-run-directories-retained-under-the-system-temp-directory"
+  ]
+}

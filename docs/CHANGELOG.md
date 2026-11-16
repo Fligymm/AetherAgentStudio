@@ -2,6 +2,150 @@
 
 ## Unreleased
 
+### 2026-11-15 / v0.1.0 未签名发布准备
+
+- 建立 `release/v0.1.0/` 暂存目录，仅包含 0.1.0 安装器、blockmap、`SHA256SUMS.txt`、`RELEASE_NOTES.md`、`release.json`。
+- 生成并验证 2 项 SHA-256 清单；安装器 `NotSigned`。
+- 新增 [v0.1.0 release notes](releases/v0.1.0.md)。
+- 未提交/推送/创建 tag/发布 Release。
+
+### 2026-11-15 / Windows 构建签名策略：默认未签名 + SHA-256
+
+- 用户决定暂不购买正式代码签名证书；默认生成未签名 NSIS；**2026-11-15 人工验收通过该策略**。
+- `scripts/electron-build-installer.mjs` 新增 `AAS_CODE_SIGNING` 显式开关；请求签名但无证书时 fail-closed。
+- 新增 `generate-sha256.mjs` / `verify-sha256.mjs`；`build:installer` 自动生成并验证 `release/SHA256SUMS.txt`。
+- 安装器/应用均 `NotSigned`；SHA256SUMS 4 项验证通过，篡改检测通过。
+- Win11 VM 标准用户安装 74 文件并启动成功。
+- 正式签名保留为未来可选路径；未提交/推送/发布。
+
+### 2026-11-15 / A3 人工验收通过；签名/发布批准（后由签名策略调整取代）
+
+- 用户人工验收通过 **A3（per-user NSIS 安装形态）**；A3 记为 **ACCEPTED**；C1 仍 **FAIL（冻结）**。
+- 用户批准签名/发布；当前证书库无代码签名证书，`CSC_LINK`/Azure Trusted Signing 未配置，签名/发布尚未执行。
+- 下一任务：签名/发布 RC（需提供 PFX+密码或 Azure Trusted Signing/硬件令牌；建议 `v0.1.0` + GitHub Releases）。
+- 未签名 NSIS 与 VM 安装矩阵证据保留在 [A3/Phase 7 记录](A3_PHASE7_INSTALLER_PLAN.md)。
+
+### 2026-11-15 / C1/A3 冻结、中文显示与 A3/Phase 7 尝试
+
+- 用户接受当前 **C1/A3 失败并冻结**；在明确解冻前不继续 C1/A3 功能、不注册第二工具、不进入 B4。
+- 新增生产默认 **zh-CN 显示适配层**（`src/renderer/i18n-zh.ts`）与 `index.html lang="zh-CN"`；覆盖导航、页面、表单、错误、确认框与可访问性属性；测试环境保持英文以复用既有断言。
+- 新增 5 项适配测试 + 1 项中文渲染测试；单元 **51 文件/970 项**；build/typecheck/lint 通过。
+- A3/Phase 7：通过 npmmirror NSIS 工具缓存完成本地未签名 NSIS 编译；在 VirtualBox 7.2.22/Win11 VM 中以标准用户 `aas\fligymm` 完成每用户目录 74 文件全新安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；安装器 SHA-256 分别为 `1E0FE3…`（0.1.0）与 `7B9058…`（0.1.1）。
+- **未做 Program Files/per-machine、快捷方式、ACL、签名/发布、人工验收；A3 仍 NOT PASSED（冻结）、Phase 7 未验收。**
+
+### 2026-11-15 / P2-2 便携 ASAR 与数据行为（Phase 7 未通过）
+
+- 新增 `@electron/asar@4.3.2`、`scripts/electron-p2-2-packaging.mjs` 与 `test:electron-p2-2`：生成 v1/v2 ASAR 便携目录，验证干净启动、同 profile 升级、删除应用根、重装和全新 profile。
+- 结果 `PASS_PORTABLE_ASAR_DATA_BEHAVIOUR`：ASAR v1 `f24d0e24…b8e83`/4,005,949 B，v2 `341c5731…f2154`/4,005,957 B；ASAR 禁止路径 0；升级版本 `0.1.0-upgrade`；DB 标记跨升级/卸载/重装保留；全新 profile 重新初始化。
+- **未构建/运行系统安装器，未签名、未发布**；无 Program Files/注册表/开始菜单/服务写入。
+- 新增 [P2-2 报告](P2-2_PHASE7_PACKAGING_REPORT.md) 与 [证据](evidence/p2-2/p22-asar-20261115a/evidence.json)；P2-2 helper **3 项**、隔离 **198 项**、单元 **49 文件/964 项**、typecheck/lint 通过。
+- `Phase 7` 仍未通过；`C1/A3` 不变；P2-1 仍是唯一工具例外。
+
+### 2026-11-15 / P2-1 首个零副作用工具（B3 单工具例外）
+
+- 新增 `text.normalize`：零权限、零审批、low risk、同步纯函数；输入 ≤4 KiB、输出 ≤8 KiB；拒绝 C0 控制字符；`projectOutput` 只返回 `{ text }`。
+- 生产 Startup 以 `builtins: true` 注册唯一工具；默认 `createToolRuntime` 仍为空。Tools 页只读展示 catalog，不提供执行按钮。
+- 新增 6 项 P2-1 测试：真实 tool IPC handler、成功 Audit/Journal、重复 requestId 冲突/重放、未知/缺权限/非法输入、timeout 选项；单元 **49 文件/964 项**，隔离 **198 项**回归；两套 typecheck、lint 退出 0。
+- 新增 [P2-1 报告](P2-1_FIRST_TOOL.md)；`C1` 仍 FAIL、`A3` 未通过、B3 Runtime Gate 仍关闭（仅此单工具例外）。
+
+### 2026-11-15 / P1-2 Electron 内残留注入矩阵（门禁未变）
+
+- 新增测试探针与 6 变体隔离矩阵：control、timer、listener、promise、task、blocker；在隔离副本中动态注入，记录 before-quit/will-quit/exit。
+- 结果 **PASS_WITH_OBSERVED_CLEANUP_GAP**：control 无残留/退出 0；四类残留被探针检测到，进程仍退出 0 但 `cleanedByApp=false`；blocker 阻止退出，强制终止并保留现场。
+- 新增 [P1-2 报告](P1-2_ELECTRON_RESIDUE_REPORT.md) 与 [证据](evidence/p1-2/p12-residue-20261115a/evidence.json)；隔离 **198 项**、单元 **48 文件/957 项**、typecheck/lint 通过。
+- 探针检测不等于生产显式清理；`A3` 仍 NOT PASSED、`C1` 仍 FAIL；未改生产代码/IPC/preload/工具。
+
+### 2026-11-15 / P1-1 非管理员与 ACL 证据（门禁未变）
+
+- 新增一次性标准用户/ACL 探针：临时本地用户（Users/Medium，非管理员）启动预构建应用副本，检查 app/electron 只读、userData/sessionData 可写、DB 可写、无 `Everyone` F/M。
+- 结果 **PASS（探针级）**：DevTools file 页面出现并正常关闭，退出码 0；DB 94,208 字节、`integrity_check=ok`；凭据/文件日志未创建。
+- 新增 [P1-1 报告](P1-1_STANDARD_USER_ACL_REPORT.md) 与 [证据](evidence/p1-1/p11-standard-user-20261115c/evidence.json)；隔离 **194 项**、单元 **48 文件/957 项**、typecheck/lint 通过。
+- 临时用户/profile/隔离根已清理；`A3` 仍 NOT PASSED、`C1` 仍 FAIL；未执行失败注入、安装包、真实用户或人工验收。
+
+### 2026-11-14 / P0-3 对账与补偿策略（门禁未变）
+
+- 新增 Main-only `ReconciliationService`：按独立人工证据关闭 open intent，校验 `tool:reconcile` 能力，不新增 IPC/preload。
+- `effect_present`/`effect_absent` 均关闭为 `failed` 固定 reason，禁止把未知对账成可 replay 的 `committed`；`unknown` 保持 `intent`。
+- journal 更新与审计插入在同一 SQLite 事务；审计失败回滚。重复同 outcome 幂等，相反 outcome 冲突，损坏/未授权/不存在均留痕。
+- 新增设计文档 [W2_P0-3_RECONCILIATION.md](W2_P0-3_RECONCILIATION.md)；测试 **48 文件 / 957 项**；`C1` 仍 FAIL，未注册生产工具。
+
+### 2026-11-14 / P0-2 工具取消与超时 IPC 合同（门禁未变）
+
+- 新增 `tool:cancel`、`timeoutMs` 与 `cancelTool` preload API；Main 按 `requestId` + sender 维护 in-flight 注册表，取消/超时透传 `AbortSignal`。
+- 新增 `ToolInvocationRegistry` 与 `tool-ipc` handler；同一 requestId 并发执行 fail-closed；窗口销毁/退出协作取消。
+- 测试：**46 文件 / 943 项**；取消 journal 为 `failed/EXECUTION_CANCELLED`，超时为 `failed/EXECUTION_TIMED_OUT`；late result 不改写终态。
+- 判定：`C1` 仍 **FAIL**；A3/B3 Runtime Gate 不变；未注册工具、未改依赖/迁移；未推送/PR/合并。
+
+### 2026-11-14 / P0-1 Main 启动恢复装配合同（门禁未变）
+
+- 新增 `src/electron/main/startup.ts`：把数据库初始化失败、ToolRuntime 创建、journal recover 失败、open intent 报告提取为可注入的 `runStartup(manager, hooks)`；`main.ts` 改为薄调用，窗口仍只在 `ready` 后创建。
+- 新增 `tests/main-startup.test.ts` 5 项：空目录、open intent 只报告不重放、损坏 journal 退出、数据库初始化失败退出、超过 1000 open intent 截断退出。
+- 验证：定向 5/5；全量 **44 文件 / 925 项**；两套 typecheck、Lint 退出 0；`git diff --check` 0。
+- 判定：`C1 = FAIL`、`A3 未通过`、B3 Runtime Gate 关闭不变；未注册工具、未改 IPC/依赖/迁移；未推送/PR/合并。
+
+### 2026-11-14 / W2 执行版任务推进书建立（门禁未变）
+
+- 新增 `docs/W2_TASKBOOK.md` V1.0：按 2026-11-14 只读审查建立任务状态板、7 张任务卡、依赖图与“每次推进后更新”规则；P0-1 为下一项，其余任务明确 BLOCKED 条件。
+- 更新 `docs/任务推进书.md` V1.6→V1.7（W2 执行版入口、Wave 2 标注 BLOCKED、C1 计数七项）、README 两处入口、`docs/PROJECT_STATUS.json` 的 `next`、开发台账 TRACK-039；修正一处 Job Object 证据链接。
+- 判定：`C1 = FAIL`、`A3 未通过`、B3 Runtime Gate 关闭不变；未注册工具、未改业务代码/测试/依赖/迁移/IPC、未推送/PR/合并。
+- 验证：Vitest 43 文件/920 项、两套 typecheck、Lint 退出 0；`git diff --check` 0；本地链接检查通过。
+
+### 2026-11-14 / 10 次并发矩阵修复为 10/10 PASS（C1 仍 FAIL）
+
+- 修复 `JOB_OBJECT_HELPER_TIMEOUT`：矩阵进程内串行化 Job Object helper 启动，串行化隔离 Vite 构建（Electron 生命周期仍由 2 个 worker 调度），helper 启动上限 60 s；新增矩阵限制 `concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds`。
+- 最终矩阵 `w20m-mwg9v0f0-jmxj`：10 次/并发 2/2 强制，**10/10 PASS**；8 次 `STOPPED` + 2 次 `TERMINATED_ABSENT`；10 次 Job Object `EMPTY_AFTER_STOP`、`active=0`；journal 均 `COMPLETE`；workspace 均 `MATCHED`；正常 DB 94208 字节，强制 DB 4096 字节。
+- **并发限制：** `concurrency=2` 是 worker 池；构建串行化后各 run 的 journal 时间窗基本串行，没有证明两个 Electron 根实例同时存活。该限制写入证据 README 与后续矩阵代码（本目录 summary 生成于限制文案加入前）。
+- 证据：[最终 10 次 PASS](evidence/w2-0/w20m-ten-20261114e/README.md)；历史失败 [第一次](evidence/w2-0/w20m-ten-20261114c/README.md)、[第二次](evidence/w2-0/w20m-ten-20261114d/README.md)。
+- 新增 `job-object-straggler-matrix.mjs`：父进程分配 Job Object 后派生长期运行孙进程，再关闭 job；10 次 `w20m-straggler-mwgc5z8h` 均 `activeBefore=2`、`activeAfter=0`，10/10 PASS；仅 Job Object 层，不在 Electron 生命周期内。证据：[子进程残留注入](evidence/w2-0/w20m-straggler-20261114a/README.md)。
+- 新增 `database-corruption-matrix.mjs`：编译后的生产 `DatabaseManager` 在独立子进程中初始化 10 个损坏数据库（6 种模式：前 4 种各 2 次，截断/目录各 1 次）；10/10 均 `DatabaseError / OPEN_FAILED`、`state=failed`、文件/目录不变（`w20m-db-mwgcur95`）。证据：[数据库层损坏矩阵](evidence/w2-0/w20m-db-20261114a/README.md)；`database-corruption.test.ts` 扩到 2 项（含 10 个 case）。
+- 新增 `electron-overlap-probe.mjs`：从当前构建产物复制两份独立应用根，各自 `userData`/`sessionData`，两个 Electron 同时启动；10 对（20 个进程）均在同一 Windows 进程快照中出现两个根 PID、数据库 4096 字节、DevTools 关闭后退出（`w20m-overlap-mwgdeuss`）。证据：[双实例重叠探针](evidence/w2-0/w20m-overlap-20261114a/README.md)。限制：预构建副本、无 Job Object/journal/停止分类，不是完整隔离生命周期。
+- 新增 `src/electron/main/tools/runtime.ts` 与 Main/IPC 接入：真实 `ToolExecutor` 使用 `AuditRepository`、`ApprovalService`、`ExecutionJournalRepository`；生产注册表为空，renderer 每次获得零权限身份；`tool:list` 返回空目录，`tool:execute` 默认拒绝并审计；启动时只报告 open intent，不自动重放；工具 journal 读取失败则退出。
+- 新增 `electron-database-startup-matrix.mjs`：10 次真实 `electron.exe` 启动，6 类数据库损坏均以 `OPEN_FAILED` 提前退出、无存活 PID、文件/目录不变（`w20m-db-lifecycle-mwger63v`，预构建副本）。
+- 新增 `electron-overlap-lifecycle.mjs`：两个独立隔离构建的重叠生命周期；1/1 对 PASS（`w20m-overlap-lifecycle-mwghfijt`），PID 15912/3704 同一快照，两端 `STOPPED`/`MATCHED`/journal `COMPLETE`；构建串行、无 Job Object、仅 1 对。
+- 验证：Vitest **43 文件 / 920 项**（16.41 s）；隔离 **190/190**（0 失败/跳过，约 330 s）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 已装配但生产工具目录为空；双实例探针/数据库矩阵非完整生命周期；残留注入只到 Job Object 层；未推送/PR/合并/发布，未进入 B4/Runtime/工具。
+
+### 2026-11-14 / ToolExecutor durable 路径与 10 次并发矩阵失败（C1 仍 FAIL，历史）
+
+- 新增 `src/electron/main/tools/execution-journal.ts` 与数据库迁移 v6 `tool_execution_journal`：`requestId + toolId + input + identity context`（subject/actor/permissions/policyVersion）的 intent/commit/fail、replay、open-intent `RECONCILE_REQUIRED`、冲突/损坏 fail-closed；结果上限 16 KiB。
+- `ToolExecutor` 可选注入 journal，新增 `AbortSignal`/`timeoutMs`：超时/调用者取消传递到 async 工具；不协作 work 被隔离，但不声称已停止；审计写入与 effect 仍非原子。
+- 新增测试：`tool-executor-durable` 11 项、`execution-journal` 8 项、`database-corruption` 1 项；`tool-lifecycle` 新增取消/信号 3 项；矩阵测试增至 5 项并支持 10 次上限/并发字段。
+- 验证：Vitest **42 文件 / 913 项**（19.02 s）；隔离 **188/188**（0 失败/跳过，本轮 393.4 s）；tool-executor 79/79；两套类型检查、Lint、构建退出 0。
+- 10 次/并发 2/2 强制矩阵 `w20m-mwg4kg7y-4f9h`：r4 `JOB_OBJECT_HELPER_TIMEOUT`，矩阵 **FAIL**，未生成 `matrix-summary.json`；失败证据保留在 `docs/evidence/w2-0/w20m-ten-20261114c/`。另一次 `w20m-ten-20261115a` 因运行期间编辑工作区被 `WORKSPACE_CHANGED` 拒绝，排除。后续已由 10/10 PASS 的 `w20m-mwg9v0f0-jmxj` 取代，但失败记录不删除。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Main 未装配 ToolExecutor，仍无生产 composition root；数据库损坏仅单测、子进程残留注入未做。未推送、未创建 PR、未合并、未发布，未进入 B4/Runtime/工具。
+
+### 2026-11-14 / Job Object 停止证明与 3 次生命周期矩阵（未验收，C1 仍 FAIL）
+
+- 新增 `scripts/isolation/electron-windows-job-object.mjs`：长驻 PowerShell helper 在目标启动前创建 Job Object（`KILL_ON_JOB_CLOSE`），按 PID 分配，提供 `assign`/`query`/`terminate`/`close` 与固定错误码；新增 2 项测试（协议 + 真实 `node` 子进程分配/终止）。
+- W2-0 运行器接入 Job Object：spawn 后分配并记录活动进程数，停止后再次查询；新增 `job-assign` journal intent/commit；强制模式可按 job 终止并记录 `FORCED_TERMINATION`。
+- 修复停止判定：`descendantsOf` 按创建时间排除早于根进程的 PID 复用“后代”；新增 observer 回归测试，避免旧进程被误判为 `DESCENDANTS_REMAIN`。
+- 新增 `scripts/isolation/electron-lifecycle-matrix.mjs`：真实执行 N 次运行（正常/强制混合）、固定判定、失败保留、证据复制与 SHA-256；新增 4 项测试。矩阵首次把强制退出码 1 误判为失败，修正后以同一批实际证据重评估为 PASS，原 FAIL 保存在 `.previous.json`。
+- 真实运行：Job Object 单次 `w20-mwg18lbb-8ylr`（PID 17644 + 3 后代，active 1→0，`STOPPED`）；矩阵 `w20m-mwg23zan-b5ao`（2 次 `STOPPED` + 1 次 `TERMINATED_ABSENT`，均 `EMPTY_AFTER_STOP`、journal `COMPLETE`、工作区 `MATCHED`）。
+- 证据：[Job Object 单次](evidence/w2-0/w20-mwg18lbb-8ylr/README.md)、[3 次矩阵](evidence/w2-0/w20m-job-20261114b/README.md)。
+- 判定：`C1 = FAIL`、`A3 未通过` 不变；Job Object 分配在 spawn 后，不能证明无 breakaway；矩阵仅 3 次、单机管理员/Low Integrity；生产 `ToolExecutor` 未接入。
+- 验证：Vitest 39 文件 / **890 项**、隔离 **187/187**、journal 9/9、job-object 2/2、matrix 4/4、observer 9/9、tool-executor 79/79、`npm run typecheck` 0；未进入 B4/Runtime/工具，未推送/合并。
+
+### 2026-11-14 / C1 控制面补齐与第二次 W2-0 运行（未验收，C1 仍 FAIL）
+
+- 新增 `scripts/isolation/lifecycle-journal.mjs`：chained write-ahead journal（`.pending` + no-replace `.json`）、`runEffectOnce` 幂等、`recoverJournal`/`reconcileOpenEffect` 崩溃恢复/对账、`withDeadline` 超时/取消、`AsyncWorkRegistry` 注册式异步工作、`settleThenable` 分类；明确不把 durable evidence 当作原子提交。
+- 新增 `scripts/isolation/lifecycle-journal.test.mjs`：9 项测试，覆盖半发布/篡改、重放、崩溃窗口、超时/取消、registry seal/drain、thenable getter/call/异步拒绝/永不 settle。
+- W2-0 运行器在真实 spawn/stop 前后写入 journal；第二次运行 `w20-mwg01w1q-dob3`：根 PID 13872 + 3 个后代，DevTools close HTTP 200，exit 0，`STOPPED`、`MATCHED`、journal `COMPLETE`、DB 81920 字节。
+- `tests/tool-executor.test.ts` 审计确认矩阵新增 `thenable-never`/`thenable-getter`/`thenable-call-throw`，覆盖三个审计阶段。
+- 新增 [C1 控制面记录](C1_CONTROL_PLANE.md)；更新 W2-0 报告、推进书、PROJECT_STATUS、README 与开发台账。
+- 判定：C1 六项为**部分实现**，`C1 = FAIL`、`A3 未通过` 不变；控制面未接入生产 `ToolExecutor`，无 Job Object/handle、重复/并发/异常矩阵、普通用户/安装包验证。
+- 验证：Vitest 39 文件 / **890 项**、隔离 **180/180**、journal 9/9、tool-executor 79/79、`npm run typecheck` 0；未进入 B4/Runtime/工具，未推送/合并。
+
+### 2026-11-14 / W2-0 C1/A3 真实生命周期夹具实验（未验收，C1 仍 FAIL）
+
+- 新增 `electron-windows-process-observer`：系统进程快照（PID + 创建时间 + 名称）、父子链/后代、PID 复用区分、停止分类；新增 8 项纯测试。
+- 新增 `electron-lifecycle-run`：项目外隔离构建 → 真实 Main 启动 → 进程快照 → DevTools 正常关闭 → 停止/工作区/DB/原始证据留存；失败时仅清理本次拥有的进程树并保留现场。
+- 真实运行 `w20-mwfx3835-f365`：根 PID 704 + 3 个后代；DevTools close HTTP 200；根 exit 0；关闭后 4 个身份全部消失；`aether.sqlite` 81920 字节；工作区前后摘要 `MATCHED`。
+- 修复真实构建暴露的 Vite 8 问题：`envDir:false`、配置 alias getter、内部类实例、构建后配置自变异（改为构建前 resolved 快照）；新增对应测试。
+- 证据归档：`docs/evidence/w2-0/w20-mwfx3835-f365/`；计划与报告：`docs/W2-0_C1_A3_PLAN.md`、`docs/W2-0_C1_A3_REPORT.md`。
+- 判定：单次夹具证据 PASS；**C1 = FAIL、A3 未通过**；限制包括单次运行、`--no-sandbox`、管理员/低完整性、复制 `zod`、DevTools 关闭、无 Job Object/handle 证明。
+- 验证：Vitest 39 文件 / 881 项、隔离 **171/171**、定向 observer 8/8、build-entry 15/15 通过。
+- 未进入 B4/Runtime/工具；未合并；完整测试与台账记录见[开发记录](实时任务开发记录.md)。
+
 ### 2026-11-14 / B3 配置闭环验收并合并
 
 - 用户验收通过 W1-1（手工创建+模板）、W1-2（portable 导入/导出）、W1-3（受控自然语言生成），并授权合并。

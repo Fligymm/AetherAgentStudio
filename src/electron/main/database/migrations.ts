@@ -68,5 +68,25 @@ export const trustBoundaryMigration: Migration = {
     PRAGMA user_version = 3;
   `),
 };
+export const executionJournalMigration: Migration = {
+  version: 6,
+  name: 'tool-execution-journal',
+  checksum: 'aether-c1-tool-execution-journal-v1',
+  up: (database) => database.exec(`
+    CREATE TABLE tool_execution_journal (
+      request_id TEXT PRIMARY KEY,
+      tool_id TEXT NOT NULL,
+      request_hash TEXT NOT NULL CHECK(length(request_hash) = 64),
+      state TEXT NOT NULL CHECK(state IN ('intent','committed','failed')),
+      result_json TEXT CHECK(result_json IS NULL OR length(result_json) <= 16384),
+      reason TEXT CHECK(reason IS NULL OR length(reason) <= 100),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX tool_execution_journal_state ON tool_execution_journal(state, updated_at);
+    PRAGMA user_version = 6;
+  `),
+};
+
 export const migrations = [initialMigration, trustedToolsMigration, trustBoundaryMigration,
-  configurationMigration, agentMigration] as const;
+  configurationMigration, agentMigration, executionJournalMigration] as const;

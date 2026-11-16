@@ -7,7 +7,8 @@ import {
   createDirectories, finalizeRun, verifyManifest, assertBuildReady, within, verifyInputSnapshot,
 } from './infrastructure.mjs';
 import { contextFor, failRun, transitionRun, verifyRunManifest } from './run-lifecycle.mjs';
-import { buildEvidence, toolchainEvidence, environmentEvidence } from './build-evidence.mjs';
+import { buildEvidence, toolchainEvidence, environmentEvidence,
+  resolvedViteEvidence } from './build-evidence.mjs';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const samePath = (a, b) => typeof a === 'string' && typeof b === 'string'
@@ -68,10 +69,15 @@ export async function prepareIsolationBuild(options, {
     const sessions = await resolveSessions(configurations, claimed);
     const toolchain = tools(repository);
     const env = environment();
-    const binding = bind(configurations, sessions, toolchain, env);
+    const resolvedVite = {
+      renderer: resolvedViteEvidence(sessions.renderer.config),
+      preload: resolvedViteEvidence(sessions.preload.config),
+    };
+    const binding = bind(configurations, sessions, toolchain, env, { resolvedVite });
     const run = finalize(claimed, options.baseline, { ...manifestOptions, buildConfiguration: binding });
     admit(run.layout, options.baseline, configurations.inputs, binding);
-    return { ...run, configurations, binding, sessions, toolchain, environment: env, baseline: options.baseline };
+    return { ...run, configurations, binding, sessions, toolchain, environment: env,
+      resolvedVite, baseline: options.baseline };
   } catch {
     let reason = 'OWNERSHIP_UNAVAILABLE_SCENE_RETAINED';
     try { reason = failRun(contextFor(claimed, options.runId)); } catch { /* Do not write to unowned paths. */ }
@@ -82,7 +88,8 @@ export async function prepareIsolationBuild(options, {
 export function verifyPrepared(prepared) {
   const { configurations, binding } = prepared;
   assertConfigurationPaths(configurations, prepared.layout);
-  if (canonical(buildEvidence(configurations, prepared.sessions, prepared.toolchain, prepared.environment))
+  if (canonical(buildEvidence(configurations, prepared.sessions, prepared.toolchain, prepared.environment,
+    { resolvedVite: prepared.resolvedVite }))
     !== canonical(binding))
     throw new Error('BUILD_CONFIGURATION_CHANGED');
   verifyManifest(prepared.manifest, prepared.layout, configurations.inputs, binding);
@@ -93,7 +100,8 @@ export function verifyBoundInputs(prepared) {
   verifyInputSnapshot(prepared.layout, prepared.baseline, prepared.manifest, prepared.binding);
   if (canonical(toolchainEvidence(repository)) !== canonical(prepared.toolchain)
     || canonical(environmentEvidence()) !== canonical(prepared.environment)
-    || canonical(buildEvidence(prepared.configurations, prepared.sessions, prepared.toolchain, prepared.environment))
+    || canonical(buildEvidence(prepared.configurations, prepared.sessions, prepared.toolchain,
+      prepared.environment, { resolvedVite: prepared.resolvedVite }))
       !== canonical(prepared.binding)) throw new Error('BUILD_EVIDENCE_CHANGED');
 }
 
@@ -156,7 +164,8 @@ export function assertConfigurationPaths(configurations, plan) {
 
 export function assertViteResolved(config, inline, plan) {
   if (!samePath(config.root, plan.repository) || !samePath(config.build.outDir, inline.build.outDir)
-    || !samePath(config.cacheDir, plan.directories.buildCache) || !samePath(config.envDir, plan.root)
+    || !samePath(config.cacheDir, plan.directories.buildCache)
+    || (config.envDir !== false && !samePath(config.envDir, plan.root))
     || config.build.emptyOutDir !== false || config.build.write !== true
     || config.mode !== 'production' || config.build.watch
     || config.build.sourcemap || config.build.manifest || config.build.ssrManifest)

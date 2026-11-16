@@ -1,0 +1,24 @@
+{
+    "data":  {
+                 "process":  [
+                                 {
+                                     "Id":  1676,
+                                     "MainWindowTitle":  "Aether Agent Studio"
+                                 },
+                                 {
+                                     "Id":  7712,
+                                     "MainWindowTitle":  ""
+                                 },
+                                 {
+                                     "Id":  9904,
+                                     "MainWindowTitle":  ""
+                                 },
+                                 {
+                                     "Id":  10236,
+                                     "MainWindowTitle":  ""
+                                 }
+                             ]
+             },
+    "stage":  "reinstall-started",
+    "at":  "2026-11-15T21:33:22.5135519+08:00"
+}

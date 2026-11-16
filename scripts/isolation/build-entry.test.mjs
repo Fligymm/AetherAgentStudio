@@ -25,10 +25,11 @@ function fixture(failure) {
     .map((role) => [role, path.join(root, role)]));
   const plan = { root, repository, directories };
   const vite = (role) => ({
-    root: repository, mode: 'production', envDir: root,
+    root: repository, mode: 'production', base: './', envDir: root,
     cacheDir: directories.buildCache, configLoader: 'runner',
     configFile: path.join(repository, role === 'renderer' ? 'vite.config.ts' : 'vite.preload.config.ts'),
     build: { outDir: directories[role], emptyOutDir: false, write: true },
+    plugins: [{ name: 'fixture-plugin' }], resolve: {}, css: {},
   });
   const configurations = {
     main: { fileNames: ['fixture.ts'], options: { outDir: directories.main,
@@ -53,7 +54,10 @@ function fixture(failure) {
     configure: phase('configure', configurations),
     createManifest: phase('manifest', {}),
     claim: phase('claim', plan),
-    resolveSessions: phase('resolve', {}),
+    resolveSessions: phase('resolve', {
+      renderer: { config: configurations.renderer },
+      preload: { config: configurations.preload },
+    }),
     tools: phase('tools', {}), environment: phase('environment', {}),
     bind: phase('manifest-check', {}),
     finalize: phase('initialize', () => { writes++; return { layout: plan, manifest: {} }; }),
@@ -142,6 +146,15 @@ test('Vite final configuration rejects output and cleanup overrides', () => {
     assert.throws(() => assertViteResolved(
       { ...inline, build: { ...inline.build, ...changes } }, inline, f.plan));
   }
+});
+
+test('resolved Vite env loading is disabled or confined to the isolated root', () => {
+  const f = fixture();
+  const inline = f.configurations.renderer;
+  assert.doesNotThrow(() => assertViteResolved({ ...inline, envDir: false }, inline, f.plan));
+  assert.throws(() => assertViteResolved({
+    ...inline, envDir: path.join(base, 'outside-env'),
+  }, inline, f.plan), /VITE_RESOLVED/u);
 });
 
 test('configuration binding changes when actual compiler/Vite options change', () => {

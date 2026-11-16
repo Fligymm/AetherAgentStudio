@@ -1,0 +1,87 @@
+{
+  "schema": "aas-w2-0-matrix/1",
+  "matrixId": "w20m-mwg23zan-b5ao",
+  "startedAt": "2026-11-14T07:00:48.623Z",
+  "completedAt": "2026-11-14T07:35:12.813Z",
+  "repeats": 3,
+  "normalRuns": 2,
+  "forceRuns": 1,
+  "status": "PASS",
+  "runs": [
+    {
+      "runId": "w20m-mwg23zan-b5ao-r1",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-1",
+      "evidence": {
+        "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-1\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg23zan-b5ao-r2",
+      "stopMode": "devtools",
+      "expectedStop": "STOPPED",
+      "actualStop": "STOPPED",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-2",
+      "evidence": {
+        "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-2\\lifecycle-summary.json"
+      }
+    },
+    {
+      "runId": "w20m-mwg23zan-b5ao-r3",
+      "stopMode": "force",
+      "expectedStop": "TERMINATED_ABSENT",
+      "actualStop": "TERMINATED_ABSENT",
+      "jobObject": "EMPTY_AFTER_STOP",
+      "jobActiveAfter": 0,
+      "workspace": "MATCHED",
+      "journal": "COMPLETE",
+      "verdict": "PASS",
+      "failed": [],
+      "root": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-3",
+      "evidence": {
+        "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-3\\lifecycle-summary.json"
+      }
+    }
+  ],
+  "limitations": [
+    "single-machine-fixture",
+    "not-a-c1-or-a3-acceptance",
+    "same-admin-low-integrity-environment",
+    "job-object-assigned-after-spawn",
+    "matrix-does-not-cover-database-corruption-or-concurrency",
+    "raw-run-directories-retained-under-the-system-temp-directory"
+  ],
+  "reevaluatedAt": "2026-11-14T07:35:12.815Z",
+  "previousStatus": "FAIL",
+  "evidence": [
+    {
+      "runId": "w20m-mwg23zan-b5ao-r1",
+      "directory": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-1",
+      "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-1\\lifecycle-summary.json"
+    },
+    {
+      "runId": "w20m-mwg23zan-b5ao-r2",
+      "directory": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-2",
+      "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-2\\lifecycle-summary.json"
+    },
+    {
+      "runId": "w20m-mwg23zan-b5ao-r3",
+      "directory": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-3",
+      "summary": "D:\\AetherAgentStudio\\docs\\evidence\\w2-0\\w20m-job-20261114b\\run-3\\lifecycle-summary.json"
+    }
+  ]
+}

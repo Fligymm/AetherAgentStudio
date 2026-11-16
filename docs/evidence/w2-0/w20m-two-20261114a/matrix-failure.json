@@ -1,0 +1,16 @@
+{
+  "schema": "aas-w2-0-matrix-failure/1",
+  "matrixId": "w20m-mwg8qmtg-cl35",
+  "startedAt": "2026-11-14T10:06:23.236Z",
+  "completedAt": "2026-11-14T10:16:05.397Z",
+  "repeats": 2,
+  "concurrency": 2,
+  "failures": [
+    {
+      "index": 1,
+      "runId": "w20m-mwg8qmtg-cl35-r2",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-matrix-ikLEAc\\w20m-mwg8qmtg-cl35-r2",
+      "code": "JOB_OBJECT_HELPER_TIMEOUT"
+    }
+  ]
+}

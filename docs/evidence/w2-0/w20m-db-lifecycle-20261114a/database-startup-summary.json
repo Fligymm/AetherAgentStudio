@@ -1,0 +1,189 @@
+{
+  "schema": "aas-w2-0-database-startup-matrix/1",
+  "matrixId": "w20m-db-lifecycle-mwger63v",
+  "startedAt": "2026-11-14T12:54:39.628Z",
+  "completedAt": "2026-11-14T12:54:45.931Z",
+  "repeats": 10,
+  "status": "PASS",
+  "runs": [
+    {
+      "index": 0,
+      "variant": "text",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-1-sTPvN1\\app",
+      "pid": 8140,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "e1ac699a57ba07728d50dadbbb539cf3a7e75429976d6dd3d59b01006355c4b1",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:54435/devtools/browser/5f3b5de8-e540-4ca7-ab2c-c421273c3738\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 1,
+      "variant": "zero",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-2-x3W1Bw\\app",
+      "pid": 17016,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62312/devtools/browser/94a4b2e9-741b-4d8a-998f-61e032689cd7\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 2,
+      "variant": "header",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-3-3hQgst\\app",
+      "pid": 9516,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "d88c4790dddc6ad15eb8dddfb1029e940c99b2850c0f27190d348ce833ce3d3a",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62363/devtools/browser/b732fe49-7660-4ddb-b147-74ec0cfc33b8\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 3,
+      "variant": "deterministic-random",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-4-k4XgYS\\app",
+      "pid": 23600,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "4e441a3533bb2c10cd5649981d395744213e09a336746b5a3458fee4057205ec",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62365/devtools/browser/0852bb3f-e7c5-40b1-b8b5-0322a3aaf9c7\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 4,
+      "variant": "truncated",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-5-QH5V99\\app",
+      "pid": 20576,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "9a5444a3f739378bd9743c9966885c33f6f085d56eb3f471cfe1194cb4728f0f",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62370/devtools/browser/d3f47546-9e67-413c-a226-6bc5cd1ffa81\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 5,
+      "variant": "directory",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-6-20ygsn\\app",
+      "pid": 14288,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "directory",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62418/devtools/browser/65f32eee-177b-4232-bc6f-6768f70d004b\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 6,
+      "variant": "text",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-7-0koFfb\\app",
+      "pid": 7872,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "e1ac699a57ba07728d50dadbbb539cf3a7e75429976d6dd3d59b01006355c4b1",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62439/devtools/browser/5f8fd63f-4e3b-4ba8-8a44-65b1b208cfa9\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 7,
+      "variant": "zero",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-8-uyajk1\\app",
+      "pid": 5256,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62440/devtools/browser/288a95f6-52a9-41a2-946e-6fb25a8b756b\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 8,
+      "variant": "header",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-9-h0ndWA\\app",
+      "pid": 23012,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "d88c4790dddc6ad15eb8dddfb1029e940c99b2850c0f27190d348ce833ce3d3a",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62441/devtools/browser/58a8aa27-599c-42d6-ae8f-404fb77baabb\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    },
+    {
+      "index": 9,
+      "variant": "deterministic-random",
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-lifecycle-10-U0Ri79\\app",
+      "pid": 23564,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "forced": false,
+      "devtoolsPort": true,
+      "windowState": "NOT_ASSERTED_DEVTOOLS_PORT_IS_BROWSER_LEVEL",
+      "unchanged": true,
+      "after": "4e441a3533bb2c10cd5649981d395744213e09a336746b5a3458fee4057205ec",
+      "stderr": "\r\nDevTools listening on ws://127.0.0.1:62492/devtools/browser/13820af2-e67f-41f1-9930-3a3955f524f8\r\nDatabase initialization failed: OPEN_FAILED\n",
+      "failClosed": true
+    }
+  ],
+  "limitations": [
+    "prebuilt-artifact-copies-not-fresh-isolated-build",
+    "no-job-object-or-isolation-journal-lifecycle",
+    "no-recovery-or-manual-reconciliation",
+    "no-ipc-or-ui-assertion-beyond-no-window",
+    "devtools-port-is-browser-level-and-does-not-prove-window-absence",
+    "administrator-no-sandbox-low-integrity-fixture",
+    "not-a-c1-or-a3-acceptance"
+  ]
+}

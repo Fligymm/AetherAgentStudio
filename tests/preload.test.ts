@@ -45,7 +45,7 @@ describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
     const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
-    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection', 'invokeModel', 'cancelModelInvocation']);
+    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection', 'invokeModel', 'cancelModelInvocation', 'listTools', 'executeTool', 'cancelTool']);
     expect(await api.getAppInfo()).toEqual(payload);
     expect(expose).toHaveBeenCalledTimes(1);
     expect(require).toHaveBeenCalledWith('electron');
@@ -96,6 +96,47 @@ describe('sandbox preload bundle', () => {
     for (const method of ['invoke', 'send', 'ipcRenderer', 'query', 'execute', 'getDatabase']) {
       expect(Reflect.get(api, method)).toBeUndefined();
     }
+  });
+
+  it('lists tools and validates tool execution without accepting renderer context', async () => {
+    const requestId = '00000000-0000-4000-8000-000000000001';
+    const listed = execute({ ok: true, data: [] });
+    expect(await listed.api.listTools()).toEqual({ ok: true, data: [] });
+    expect(listed.invoke).toHaveBeenCalledExactlyOnceWith('tool:list');
+
+    const executed = execute({ ok: true, data: {
+      status: 'invalid', requestId, reason: 'POLICY_ERROR', externalOutcome: 'not_started',
+    } });
+    for (const request of [null, {}, { toolId: 'echo', input: {}, context: {} }]) {
+      expect(await executed.api.executeTool(request)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    expect(executed.invoke).not.toHaveBeenCalled();
+  });
+
+  it('passes a valid tool request to Main and validates its result', async () => {
+    const requestId = '00000000-0000-4000-8000-000000000002';
+    const { api, invoke } = execute({ ok: true, data: {
+      status: 'invalid', requestId, reason: 'POLICY_ERROR', externalOutcome: 'not_started',
+    } });
+    const request = { toolId: 'echo', input: { value: 'ok' }, requestId };
+    expect(await api.executeTool(request)).toEqual({ ok: true, data: {
+      status: 'invalid', requestId, reason: 'POLICY_ERROR', externalOutcome: 'not_started',
+    } });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('tool:execute', request);
+  });
+
+  it('validates tool cancellation and returns only a fixed status', async () => {
+    const requestId = '00000000-0000-4000-8000-000000000003';
+    const { api, invoke } = execute({ ok: true, data: { status: 'cancelled' } });
+    expect(await api.cancelTool({ requestId })).toEqual({ ok: true, data: { status: 'cancelled' } });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('tool:cancel', { requestId });
+    for (const input of [undefined, {}, { requestId: 'bad' }, { requestId, toolId: 'echo' }]) {
+      expect(await api.cancelTool(input)).toEqual(failure('VALIDATION_ERROR'));
+    }
+    const malformed = execute({ ok: true, data: { status: 'ok' } });
+    expect(await malformed.api.cancelTool({ requestId })).toEqual(failure('INVALID_RESPONSE'));
+    const rejected = execute(new Error('private'), true);
+    expect(await rejected.api.cancelTool({ requestId })).toEqual(failure('IPC_UNAVAILABLE'));
   });
 
   it('validates Agent read requests before invoking Main and validates replies', async () => {

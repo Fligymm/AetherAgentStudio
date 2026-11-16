@@ -257,9 +257,9 @@ export function ModelsPage() {
 
         return <article className="model-row" key={model.id}>
           <div className="model-row-body">
-            <h2>{model.name}</h2>
-            <p>{model.providerType} · {model.modelName}</p>
-            <small>{model.baseUrl}</small>
+            <h2 data-no-translate>{model.name}</h2>
+            <p data-no-translate>{model.providerType} · {model.modelName}</p>
+            <small data-no-translate>{model.baseUrl}</small>
             <small className="model-credential-state">
               {model.credentialBound ? 'Credential saved' : 'No credential saved'}
             </small>

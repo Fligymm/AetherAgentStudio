@@ -37,7 +37,7 @@ async function boot(raw, { packaged = false, link = null, missing = null,
     on() {}, quit() { calls.push(['quit']); }, getVersion() { return 'test'; },
   };
   class Window {
-    constructor(options) { calls.push(['window', options.webPreferences]); this.webContents = {}; }
+    constructor(options) { calls.push(['window', options.webPreferences]); this.webContents = { once() {} }; }
     on() {}
     loadURL(value) { calls.push(['url', value]); return Promise.resolve(); }
     loadFile(value) { calls.push(['file', value]); return Promise.resolve(); }
@@ -62,6 +62,11 @@ async function boot(raw, { packaged = false, link = null, missing = null,
     '../../shared/model-config.js': { publicModelConfigSchema: {} },
     '../../shared/model-provider.js': { modelCredentialResultSchema: {} },
     './ipc/handle-request.js': { createRequestHandler: () => () => {} },
+    './ipc/tool-ipc.js': {
+      createToolExecuteHandler: () => () => {},
+      createToolCancelHandler: () => () => {},
+    },
+    './startup.js': { runStartup: () => ({ status: 'continue' }) },
     './ipc/trusted-source.js': {},
     './ipc/provider-connection-ipc.js': {
       createProviderConnectionTestHandler: () => () => {},
@@ -90,6 +95,13 @@ async function boot(raw, { packaged = false, link = null, missing = null,
     './providers/http-transport.js': { NodeHttpTransport: class {} },
     './providers/electron-credential-store.js': { createElectronCredentialStore: () => ({}) },
     './tools/policy-catalog.js': { policyReferenceExists: () => true },
+    './tools/runtime.js': {
+      createToolRuntime: () => ({
+        recover: () => ({ status: 'NO_OPEN_INTENTS' }),
+        catalog: () => [],
+        execute: async () => ({ status: 'invalid', requestId: '00000000-0000-4000-8000-000000000000' }),
+      }),
+    },
   };
   try {
     vm.runInNewContext(code, {

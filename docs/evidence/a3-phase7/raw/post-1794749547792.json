@@ -1,0 +1,10 @@
+{
+    "data":  {
+                 "marker":  "nsis-retained-across-upgrade-uninstall-reinstall",
+                 "destExists":  false,
+                 "exeExists":  false,
+                 "profileExists":  true
+             },
+    "stage":  "after-uninstall",
+    "at":  "2026-11-15T21:32:27.6230626+08:00"
+}

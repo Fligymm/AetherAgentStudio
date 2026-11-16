@@ -16,6 +16,7 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   const getAgent = vi.fn().mockResolvedValue({ ok: false, error: failure('NOT_FOUND').error });
   const listAgentHistory = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
   const listModels = vi.fn().mockResolvedValue({ ok: true, data: { items: [] } });
+  const listTools = vi.fn().mockResolvedValue({ ok: true, data: [] });
   const initializeSettings = vi.fn().mockResolvedValue({ ok: true, data: {
     navigationDensity: 'comfortable', reduceMotion: false, appearance: 'dark',
     version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
@@ -25,9 +26,9 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   }));
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo, listAgents, getAgent, listAgentHistory, listModels, getSettings: initializeSettings,
-    initializeSettings, updateSettings, ...overrides,
+    initializeSettings, updateSettings, listTools, ...overrides,
   } });
-  return { getAppInfo, initializeSettings, updateSettings, ...overrides };
+  return { getAppInfo, initializeSettings, updateSettings, listTools, ...overrides };
 }
 function nav(name: string) {
   return within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('button', { name });
@@ -119,6 +120,24 @@ describe('workspace prototype', () => {
     expect(screen.queryByText('Policy engine not implemented')).not.toBeInTheDocument();
     await user.click(nav('Tools'));
     expect(screen.getByText(/internal registry and policy services/u)).toBeVisible();
+  });
+
+it('shows the reviewed built-in tool as read-only and offers no execution control', async () => {
+    const listTools = vi.fn().mockResolvedValue({ ok: true, data: [{
+      id: 'text.normalize', name: 'Normalize text',
+      description: 'Trims and collapses whitespace in bounded text.',
+      riskLevel: 'low', requiredPermissions: [], requiresApproval: false, enabled: true,
+    }] });
+    bridge(undefined, { listTools });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Tools'));
+
+    expect(await screen.findByText('Normalize text')).toBeVisible();
+    expect(screen.getByText('text.normalize')).toBeVisible();
+    expect(screen.getByText(/Read-only catalog/u)).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Normalize text/u })).not.toBeInTheDocument();
+    expect(listTools).toHaveBeenCalledOnce();
   });
 
   it('keeps unavailable business actions disabled', async () => {

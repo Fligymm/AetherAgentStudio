@@ -1,0 +1,23 @@
+﻿{
+    "exe":  true,
+    "user":  "aas\\fligymm",
+    "stage":  "manual-final-start",
+    "process":  [
+                    {
+                        "Id":  3564,
+                        "MainWindowTitle":  ""
+                    },
+                    {
+                        "Id":  4880,
+                        "MainWindowTitle":  "Aether Agent Studio"
+                    },
+                    {
+                        "Id":  6436,
+                        "MainWindowTitle":  ""
+                    },
+                    {
+                        "Id":  8212,
+                        "MainWindowTitle":  ""
+                    }
+                ]
+}

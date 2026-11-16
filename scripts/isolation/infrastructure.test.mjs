@@ -232,7 +232,7 @@ test('22 initialized build configurations require matching selected inputs and n
   const ready = buildConfigurations(p, current, { initialized: true });
   assert.equal(ready.renderer.build.outDir, p.directories.renderer);
   assert.equal(ready.preload.build.outDir, p.directories.preload);
-  assert.equal(ready.renderer.envDir, p.root);
+  assert.equal(ready.renderer.envDir, false);
   assert.ok(ready.inputs.includes('src/renderer/main.tsx'));
   fs.writeFileSync(path.join(p.directories.main, 'unknown.js'), 'retain', { flag: 'wx' });
   assert.throws(() => assertBuildReady(p, current, configs.inputs), /OUTPUT_UNKNOWN/u);

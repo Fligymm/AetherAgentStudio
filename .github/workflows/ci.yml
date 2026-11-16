@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+env:
+  AAS_CODE_SIGNING: "0"
+  CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
 permissions:
   contents: read
 

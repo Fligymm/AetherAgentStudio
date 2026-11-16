@@ -1,0 +1,107 @@
+{
+  "schema": "aas-w2-0-straggler-matrix/1",
+  "matrixId": "w20m-straggler-mwgc5z8h",
+  "startedAt": "2026-11-14T11:42:18.017Z",
+  "completedAt": "2026-11-14T11:42:24.600Z",
+  "repeats": 10,
+  "status": "PASS",
+  "runs": [
+    {
+      "index": 0,
+      "parentPid": 2800,
+      "grandchildPid": 22160,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 1,
+      "parentPid": 21980,
+      "grandchildPid": 19416,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 2,
+      "parentPid": 22488,
+      "grandchildPid": 21872,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 3,
+      "parentPid": 18692,
+      "grandchildPid": 20052,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 4,
+      "parentPid": 18512,
+      "grandchildPid": 21292,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 5,
+      "parentPid": 13164,
+      "grandchildPid": 9404,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 6,
+      "parentPid": 21040,
+      "grandchildPid": 18100,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 7,
+      "parentPid": 20884,
+      "grandchildPid": 22840,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 8,
+      "parentPid": 656,
+      "grandchildPid": 22236,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    },
+    {
+      "index": 9,
+      "parentPid": 21588,
+      "grandchildPid": 23052,
+      "assignmentActive": 1,
+      "activeBefore": 2,
+      "activeAfter": 0,
+      "verdict": "PASS"
+    }
+  ],
+  "limitations": [
+    "isolation-job-object-only",
+    "not-electron-lifecycle",
+    "not-a-c1-or-a3-acceptance",
+    "same-admin-environment",
+    "descendant-spawned-after-assignment-not-before"
+  ]
+}

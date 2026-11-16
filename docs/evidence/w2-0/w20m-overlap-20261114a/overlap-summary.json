@@ -1,0 +1,428 @@
+{
+  "schema": "aas-w2-0-electron-overlap-probe/1",
+  "matrixId": "w20m-overlap-mwgdeuss",
+  "startedAt": "2026-11-14T12:16:48.468Z",
+  "completedAt": "2026-11-14T12:17:11.788Z",
+  "repeats": 10,
+  "status": "PASS",
+  "runs": [
+    {
+      "index": 0,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 8200,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-1-JkmjbN\\instance-a",
+          "devtoolsPort": 50836,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 6892,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-1-JkmjbN\\instance-b",
+          "devtoolsPort": 49152,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:49152/devtools/browser/c0333870-3736-49db-b0bf-732777f4ca59\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:16:50.404Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 1,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 11600,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-2-yGYUVK\\instance-a",
+          "devtoolsPort": 60476,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 22588,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-2-yGYUVK\\instance-b",
+          "devtoolsPort": 65352,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:65352/devtools/browser/81f9d4c6-2d26-4510-aa33-9e1c3c37bc85\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:16:52.829Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 2,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 22504,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-3-7pAIxc\\instance-a",
+          "devtoolsPort": 52339,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 1596,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-3-7pAIxc\\instance-b",
+          "devtoolsPort": 55546,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:55546/devtools/browser/549d245b-3bd7-45c2-b464-896dd3ee4ea5\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:16:55.105Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 3,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 21412,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-4-t3Yb8V\\instance-a",
+          "devtoolsPort": 63810,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 18628,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-4-t3Yb8V\\instance-b",
+          "devtoolsPort": 58236,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:58236/devtools/browser/817151d0-b215-45f5-8837-41851ba2440e\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:16:57.365Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 4,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 13548,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-5-LXxsL2\\instance-a",
+          "devtoolsPort": 49217,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 12568,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-5-LXxsL2\\instance-b",
+          "devtoolsPort": 49498,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:49498/devtools/browser/279bae2b-1317-4fe1-808a-ee25178518d0\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:16:59.694Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 5,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 8140,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-6-9eGo5m\\instance-a",
+          "devtoolsPort": 55905,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 21248,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-6-9eGo5m\\instance-b",
+          "devtoolsPort": 55126,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:55126/devtools/browser/5e37c4b9-ec21-4631-94b2-81ff97a6de64\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:17:01.963Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 6,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 17448,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-7-HbiUHU\\instance-a",
+          "devtoolsPort": 64727,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 16520,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-7-HbiUHU\\instance-b",
+          "devtoolsPort": 50870,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:50870/devtools/browser/d3b2032d-9393-4bb8-aa54-2ae1de74cae8\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:17:04.255Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 7,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 22764,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-8-i5GlWl\\instance-a",
+          "devtoolsPort": 65463,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 12276,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-8-i5GlWl\\instance-b",
+          "devtoolsPort": 57331,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:57331/devtools/browser/7745e37a-1768-45a2-a118-0924ecea7949\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:17:06.677Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 8,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 21648,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-9-R5rIVP\\instance-a",
+          "devtoolsPort": 56330,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 1168,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-9-R5rIVP\\instance-b",
+          "devtoolsPort": 55128,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:55128/devtools/browser/c980103f-01c0-4a6a-8e0c-3cd334bf4f66\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:17:08.977Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    },
+    {
+      "index": 9,
+      "pair": [
+        {
+          "label": "instance-a",
+          "pid": 15588,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-10-8MyeQD\\instance-a",
+          "devtoolsPort": 64226,
+          "databaseSize": 4096,
+          "stderr": "",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        },
+        {
+          "label": "instance-b",
+          "pid": 13332,
+          "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-overlap-10-8MyeQD\\instance-b",
+          "devtoolsPort": 52321,
+          "databaseSize": 4096,
+          "stderr": "\r\nDevTools listening on ws://127.0.0.1:52321/devtools/browser/7717c7b1-aaa9-4f41-b0e7-a19401a0f332\r\n",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "close": {
+            "requested": true,
+            "status": 200
+          }
+        }
+      ],
+      "overlap": true,
+      "overlapSnapshotAt": "2026-11-14T12:17:11.246Z",
+      "bothAliveInSameSnapshot": true,
+      "closed": true
+    }
+  ],
+  "limitations": [
+    "prebuilt-artifact-copies-not-fresh-isolated-build",
+    "two-electron-roots-not-main-composition-root",
+    "no-job-object-or-journal-stop-classification",
+    "devtools-close-only",
+    "same-admin-environment",
+    "not-a-c1-or-a3-acceptance"
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "schema": "aas-w2-0-database-corruption-matrix/1",
+  "matrixId": "w20m-db-mwgcur95",
+  "startedAt": "2026-11-14T12:01:33.415Z",
+  "completedAt": "2026-11-14T12:01:34.073Z",
+  "repeats": 10,
+  "status": "PASS",
+  "runs": [
+    {
+      "variant": "text",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 0,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-1-Y6ndzd"
+    },
+    {
+      "variant": "zero",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 1,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-2-MTMByS"
+    },
+    {
+      "variant": "header",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 2,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-3-w7Kpax"
+    },
+    {
+      "variant": "deterministic-random",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 3,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-4-1BKS13"
+    },
+    {
+      "variant": "truncated",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 4,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-5-bgE8Yk"
+    },
+    {
+      "variant": "directory",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "directory",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 5,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-6-YBhrKy"
+    },
+    {
+      "variant": "text",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 6,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-7-ZoEWlj"
+    },
+    {
+      "variant": "zero",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 7,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-8-3yYW2K"
+    },
+    {
+      "variant": "header",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 8,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-9-Ze67xY"
+    },
+    {
+      "variant": "deterministic-random",
+      "failClosed": true,
+      "unchanged": true,
+      "kind": "file",
+      "state": "failed",
+      "error": {
+        "name": "DatabaseError",
+        "reason": "OPEN_FAILED"
+      },
+      "index": 9,
+      "root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-db-matrix-10-ovNNNB"
+    }
+  ],
+  "limitations": [
+    "compiled-database-manager-only",
+    "not-electron-startup",
+    "not-a-c1-or-a3-acceptance",
+    "same-user-environment",
+    "corruption-patterns-limited",
+    "does-not-prove-recovery"
+  ]
+}

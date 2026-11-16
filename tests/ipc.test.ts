@@ -7,6 +7,7 @@ import {
   credentialSaveIpcRequestSchema, credentialDeleteIpcRequestSchema, credentialResultSchema,
   providerConnectionCancelIpcRequestSchema, providerConnectionCancelIpcResultSchema,
   providerConnectionTestIpcRequestSchema, providerConnectionTestIpcResultSchema,
+  toolExecuteIpcRequestSchema, toolCancelIpcRequestSchema, toolCancelIpcResultSchema,
   type AppInfo,
 } from '../src/shared/ipc';
 import { errorCodeSchema, failure, type Result } from '../src/shared/result';
@@ -266,5 +267,54 @@ describe('provider connection IPC contract', () => {
       .toEqual({ ok: true, data: null });
     expect(providerConnectionCancelIpcResultSchema.safeParse({ ok: true, data: {} }).success)
       .toBe(false);
+  });
+});
+
+describe('tool execute and cancel contract', () => {
+  const requestId = '00000000-0000-4000-8000-000000000010';
+
+  it('bounds timeoutMs and rejects renderer-supplied context or approval fields', () => {
+    expect(toolExecuteIpcRequestSchema.parse([
+      { toolId: 'echo', input: { value: 'ok' }, requestId, timeoutMs: 300_000 },
+    ])).toEqual([{ toolId: 'echo', input: { value: 'ok' }, requestId, timeoutMs: 300_000 }]);
+    for (const timeoutMs of [0, -1, 1.5, 300_001, '10', null]) {
+      expect(toolExecuteIpcRequestSchema.safeParse([
+        { toolId: 'echo', input: {}, timeoutMs },
+      ]).success).toBe(false);
+    }
+    for (const request of [
+      { toolId: 'echo', input: {}, context: {} },
+      { toolId: 'echo', input: {}, approvalId: requestId },
+      { toolId: 'echo', input: {}, signal: {} },
+      { toolId: 'Echo', input: {} },
+    ]) {
+      expect(toolExecuteIpcRequestSchema.safeParse([request]).success).toBe(false);
+    }
+  });
+
+  it('accepts only a requestId for cancellation', () => {
+    expect(toolCancelIpcRequestSchema.parse([{ requestId }])).toEqual([{ requestId }]);
+    for (const args of [
+      [{}],
+      [{ requestId: 'bad' }],
+      [{ requestId, toolId: 'echo' }],
+      [{ requestId, context: {} }],
+    ]) {
+      expect(toolCancelIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+  });
+
+  it('accepts only the fixed cancel statuses', () => {
+    for (const status of ['cancelled', 'already_cancelled', 'not_found']) {
+      expect(toolCancelIpcResultSchema.parse({ ok: true, data: { status } }))
+        .toEqual({ ok: true, data: { status } });
+    }
+    for (const invalid of [
+      { ok: true, data: { status: 'ok' } },
+      { ok: true, data: { status: 'cancelled', toolId: 'echo' } },
+      { ok: false, error: { code: 'INTERNAL_ERROR', message: 'raw detail' } },
+    ]) {
+      expect(toolCancelIpcResultSchema.safeParse(invalid).success).toBe(false);
+    }
   });
 });
