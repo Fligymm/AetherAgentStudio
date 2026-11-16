@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseManager } from '../src/electron/main/database/database-manager';
@@ -56,7 +56,7 @@ describe('default-disabled C1 production effect tool', () => {
     });
     expect(result).toMatchObject({ status: 'succeeded', journalStatus: 'committed',
       externalOutcome: 'unknown', executionCompleted: true });
-    await expect(observeC1FileEffect(effects, effectId)).resolves.toBe('present');
+    await expect(observeC1FileEffect(effects, requestId)).resolves.toBe('present');
     expect(runtime.journal.find(requestId)?.state).toBe('committed');
     expect(runtime.audit.findByRequestId(requestId)).toEqual(expect.arrayContaining([
       expect.objectContaining({ toolId: 'c1.effect', reason: 'EXECUTED' }),
@@ -70,7 +70,7 @@ describe('default-disabled C1 production effect tool', () => {
     });
     expect(result).toMatchObject({ status: 'denied', reason: 'MISSING_PERMISSION',
       externalOutcome: 'not_started' });
-    await expect(observeC1FileEffect(effects, secondEffectId)).resolves.toBe('absent');
+    await expect(observeC1FileEffect(effects, secondRequestId)).resolves.toBe('absent');
   });
 
   it('does not write before a cooperative cancellation', async () => {
@@ -82,7 +82,7 @@ describe('default-disabled C1 production effect tool', () => {
     const result = await pending;
     expect(result).toMatchObject({ status: 'failed', reason: 'EXECUTION_CANCELLED',
       journalStatus: 'failed' });
-    await expect(observeC1FileEffect(effects, effectId)).resolves.toBe('absent');
+    await expect(observeC1FileEffect(effects, requestId)).resolves.toBe('absent');
   });
 
   it('does not return success when the effect completes after the deadline', async () => {
@@ -92,6 +92,20 @@ describe('default-disabled C1 production effect tool', () => {
     });
     expect(result).toMatchObject({ status: 'failed', reason: 'EXECUTION_TIMED_OUT',
       externalOutcome: 'unknown', journalStatus: 'failed' });
-    await expect(observeC1FileEffect(effects, effectId)).resolves.toBe('present');
+    await expect(observeC1FileEffect(effects, requestId)).resolves.toBe('present');
+  });
+
+  it('auto-reconciles an open C1 intent from the filesystem at Main startup', async () => {
+    expect(runtime.journal.begin(requestId, 'c1.effect', 'a'.repeat(64)))
+      .toEqual({ status: 'started' });
+    await writeFile(join(effects, `${requestId}.json`),
+      JSON.stringify({ effectId: requestId, value: 'recovered' }), 'utf8');
+    const recovered = await runtime.recoverC1Effects();
+    expect(recovered).toMatchObject({ status: 'C1_RECOVERED' });
+    expect(recovered.status === 'C1_RECOVERED' ? recovered.results[0] : null)
+      .toMatchObject({ status: 'reconciled', outcome: 'effect_present',
+        journalState: 'failed', reason: 'RECONCILED_EFFECT_PRESENT' });
+    expect(runtime.journal.find(requestId)).toMatchObject({ state: 'failed',
+      reason: 'RECONCILED_EFFECT_PRESENT' });
   });
 });

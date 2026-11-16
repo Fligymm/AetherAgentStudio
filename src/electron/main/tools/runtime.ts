@@ -3,7 +3,7 @@ import { newRequestId } from './audit.js';
 import { ApprovalService } from './approval-service.js';
 import { AuditRepository } from './audit-repository.js';
 import { registerBuiltinTools } from './builtin/text-normalize.js';
-import { c1EffectDirectory, registerC1FileEffectTool } from './builtin/c1-file-effect.js';
+import { c1EffectDirectory, observeC1FileEffect, registerC1FileEffectTool } from './builtin/c1-file-effect.js';
 import { ExecutionJournalRepository, type ExecutionJournalEntry } from './execution-journal.js';
 import { PolicyEngine } from './policy-engine.js';
 import { ReconciliationService, RECONCILE_PERMISSION, type ReconciliationResult } from './reconciliation-service.js';
@@ -70,6 +70,7 @@ export class ToolRuntime {
   readonly executor: ToolExecutor;
   readonly invocations = new ToolInvocationRegistry();
   readonly reconciliation: ReconciliationService;
+  readonly c1EffectDirectory?: string;
 
   constructor(manager: DatabaseManager, options: ToolRuntimeOptions = {}) {
     this.authority = options.authority ?? new ContextAuthority(
@@ -84,6 +85,7 @@ export class ToolRuntime {
         ?? (process.env.AAS_C1_EFFECT_TOOL === '1'
           ? c1EffectDirectory(manager.userDataRoot) : undefined);
       if (c1Directory) registerC1FileEffectTool(this.registry, c1Directory);
+    this.c1EffectDirectory = c1Directory;
     }
     this.audit = new AuditRepository(manager);
     this.journal = new ExecutionJournalRepository(manager);
@@ -131,7 +133,49 @@ export class ToolRuntime {
 
   /** Main-only C1 effect execution; never called by IPC/preload. */
   async executeC1(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
-    return this.executeWithContext(invocation, this.issueC1Context(), owner);
+    const requestId = invocation.requestId ?? newRequestId();
+    const input = invocation.toolId === 'c1.effect'
+      && invocation.input !== null && typeof invocation.input === 'object'
+      && !Array.isArray(invocation.input)
+      ? { ...(invocation.input as Record<string, unknown>), effectId: requestId }
+      : invocation.input;
+    return this.executeWithContext({ ...invocation, requestId, input },
+      this.issueC1Context(), owner);
+  }
+
+  /**
+   * Main-only reconciliation for open C1 effects. It never replays an effect:
+   * it observes the fixed filesystem location and closes the intent as present
+   * or absent. Unknown/corrupt observations remain open.
+   */
+  async recoverC1Effects(): Promise<
+    | { status: 'NO_OPEN_INTENTS' }
+    | { status: 'RECONCILE_REQUIRED'; intents: readonly ExecutionJournalEntry[] }
+    | { status: 'C1_RECOVERED'; results: readonly ReconciliationResult[] }
+  > {
+    const recovery = this.journal.recover();
+    if (recovery.status !== 'RECONCILE_REQUIRED' || this.c1EffectDirectory === undefined) {
+      return recovery;
+    }
+    const results: ReconciliationResult[] = [];
+    for (const entry of recovery.intents) {
+      if (entry.toolId !== 'c1.effect') continue;
+      const observed = await observeC1FileEffect(this.c1EffectDirectory, entry.requestId);
+      if (observed === 'invalid') {
+        results.push({ status: 'inconclusive', requestId: entry.requestId,
+          journalState: 'intent', reason: 'RECONCILIATION_INCONCLUSIVE' });
+        continue;
+      }
+      results.push(this.reconciliation.reconcileOpenIntent({
+        requestId: entry.requestId,
+        outcome: observed === 'present' ? 'effect_present' : 'effect_absent',
+        source: 'filesystem_manifest',
+        reference: entry.requestId,
+        observedAt: new Date().toISOString(),
+        operator: 'main_c1_recovery',
+      }, this.issueReconciliationContext()));
+    }
+    return { status: 'C1_RECOVERED', results };
   }
 
   private async executeWithContext(invocation: ToolInvocation, context: object,

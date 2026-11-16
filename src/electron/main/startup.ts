@@ -53,6 +53,16 @@ export async function runStartup(
     return { status: 'quit', reason: 'JOURNAL_RECOVERY_FAILED' };
   }
   if (recovery.status === 'RECONCILE_REQUIRED') {
+    // C1 effects have an independent filesystem observation path. Reconcile
+    // only those intents; no effect is replayed and all other intents remain open.
+    try {
+      const c1Recovery = await toolRuntime.recoverC1Effects();
+      if (c1Recovery.status === 'C1_RECOVERED') {
+        hooks.warn(`C1 effect recovery closed ${c1Recovery.results.length} intent(s)`);
+      }
+    } catch {
+      hooks.warn('C1 effect recovery failed; intents remain open');
+    }
     // Open intents may have produced external effects; never replay automatically.
     hooks.warn(`Tool journal has ${recovery.intents.length} open intent(s); manual reconciliation required`);
   }

@@ -27,15 +27,18 @@
 - 默认**不注册**；仅在 `AAS_C1_EFFECT_TOOL=1` 或测试显式传入目录时注册；
 - 效果：有界 JSON 文件，临时文件 + `rename`，0600 文件；
 - 取消/超时：signal 检查、迟到完成不返回成功；
-- 独立观察：`observeC1FileEffect` 供崩溃/人工对账。
+- 独立观察：`observeC1FileEffect` 供崩溃/人工对账；
+- 自动对账：`ToolRuntime.recoverC1Effects` 在启动恢复时按 requestId 观察固定文件并关闭 present/absent intent；不重放 effect。
 
 测试 `tests/c1-production-effect.test.ts`（5 项）：
 
 1. 默认不注册；
-2. Main-only 真实文件 effect + journal/audit；
-3. renderer 零权限路径拒绝；
-4. 取消前不写文件；
-5. effect 完成后超时不返回成功，文件保留。
+2. `AAS_C1_EFFECT_TOOL=1` 显式注册；
+3. Main-only 真实文件 effect + journal/audit；
+4. renderer 零权限路径拒绝；
+5. 取消前不写文件；
+6. effect 完成后超时不返回成功，文件保留；
+7. 启动恢复按文件自动对账 open intent。
 
 ### 1.3 真实文件 effect 崩溃/并发测试
 
@@ -57,9 +60,9 @@
 
 | 检查 | 结果 |
 |---|---|
-| `npx vitest run tests/c1-production-effect.test.ts` | **6/6 通过** |
+| `npx vitest run tests/c1-production-effect.test.ts` | **7/7 通过** |
 | `npx vitest run tests/c1-effect-closure.test.ts` | **8/8 通过** |
-| `npm run test:unit` | **53 文件 / 984 项通过** |
+| `npm run test:unit` | **53 文件 / 985 项通过** |
 | Job Object helper | **4/4 通过**（含 launch 预分配） |
 | 真实并发 2 矩阵 | **2/2 PASS**（共享快照证明双根同时存活） |
 | `npm run typecheck` | 退出 0 |
@@ -73,7 +76,7 @@
 |---|---|---|
 | 异常 thenable | 未新增真实 Main 矩阵 | 部分 |
 | 持久审计与 effect 原子性 | effect 前 ALLOWED、完成/失败审计均与 journal 同事务；外部 effect 仍需对账 | **部分（显著增强）** |
-| 崩溃恢复与对账 | 真实文件 effect + 关闭/重开 + 真实子进程崩溃 + 文件证据对账 | **部分（真实文件证据）** |
+| 崩溃恢复与对账 | 真实文件 effect + 关闭/重开 + 真实子进程崩溃 + 文件证据对账 + 启动自动 c1 对账 | **部分（真实文件证据）** |
 | 幂等 | 两个独立 effect 并发、renderer 拒绝路径 | 部分（增强） |
 | 未注册异步工作 | C1 工具受 task scope；生产不可见工作仍未解决 | 部分 |
 | 超时/取消 | 生产 C1 工具已覆盖取消/超时/迟到完成 | **部分（生产工具证据）** |
