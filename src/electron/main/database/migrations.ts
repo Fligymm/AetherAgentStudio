@@ -3,6 +3,7 @@ import { configurationMigration } from './configuration-migration.js';
 import { agentMigration } from './agent-migration.js';
 import { runMigration } from './run-migration.js';
 import { runApprovalBindingMigration } from './run-approval-migration.js';
+import { pendingTurnCipherMigration } from './pending-turn-cipher-migration.js';
 import { pendingTurnMigration } from './pending-turn-migration.js';
 
 export const initialMigration: Migration = {
@@ -93,4 +94,4 @@ export const executionJournalMigration: Migration = {
 
 export const migrations = [initialMigration, trustedToolsMigration, trustBoundaryMigration,
   configurationMigration, agentMigration, executionJournalMigration, runMigration,
-  runApprovalBindingMigration, pendingTurnMigration] as const;
+  runApprovalBindingMigration, pendingTurnMigration, pendingTurnCipherMigration] as const;

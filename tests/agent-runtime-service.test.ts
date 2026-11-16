@@ -9,6 +9,12 @@ import { RunRepository } from '../src/electron/main/database/run-repository';
 import { PendingTurnRepository } from '../src/electron/main/database/pending-turn-repository';
 import { AgentRuntimeService } from '../src/electron/main/services/agent-runtime-service';
 import type { AgentDefinition } from '../src/shared/agent-definition';
+import type { PendingTurnCipher } from '../src/electron/main/database/electron-pending-turn-cipher';
+const cipher: PendingTurnCipher = {
+  version: 'test-v1',
+  encrypt: (value) => Buffer.from(`test:${value}`).toString('base64'),
+  decrypt: (value) => Buffer.from(value, 'base64').toString('utf8').replace(/^test:/u, ''),
+};
 
 let directory: string;
 let manager: DatabaseManager;
@@ -21,7 +27,7 @@ beforeEach(async () => {
   manager = new DatabaseManager(directory);
   await manager.initialize();
   runs = new RunRepository(manager);
-  pending = new PendingTurnRepository(manager);
+  pending = new PendingTurnRepository(manager, cipher);
   const now = new Date().toISOString();
   const modelId = randomUUID();
   new ConfigurationRepository(manager).createModel({
@@ -220,7 +226,7 @@ describe('AgentRuntimeService', () => {
     manager = new DatabaseManager(directory);
     await manager.initialize();
     runs = new RunRepository(manager);
-    pending = new PendingTurnRepository(manager);
+    pending = new PendingTurnRepository(manager, cipher);
     expect(pending.get(runId)).toMatchObject({ runId, approvalId, toolId: 'echo' });
 
     const model = vi.fn().mockResolvedValueOnce(success(JSON.stringify({

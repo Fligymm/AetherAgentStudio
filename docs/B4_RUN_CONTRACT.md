@@ -1,6 +1,6 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化模型工具循环、审批后模型续跑、pending turn 持久化/重启恢复、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。
+**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化模型工具循环、审批后模型续跑、pending turn 加密持久化/重启恢复、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。
 
 **范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化/Provider 原生工具循环、零权限工具调用/审批绑定、单个 pending model turn 的持久化恢复；不包含生产权限授予、并行多工具或 B4 通用工具门禁开放。
 
@@ -84,7 +84,7 @@ queued
 ## 5. 安全边界
 
 - 不存模型响应或工具原始输出；pending turn 只保存续跑所必需的有界 prompt/protocol/tool 输入；
-- **本地明文风险**：`agent_run_pending_turns.prompt` / `tool_input_json` 是该 Run 系统提示、用户输入和模型工具输入的本地明文副本，位于应用 SQLite 数据库；不加密、不脱敏，仅在 Run 未终结期间存在，终态即删除；
+- **v10 加密**：pending payload 由 `safeStorage` 加密后写入 `payload_ciphertext`；v9 旧明文行在首次读取时重新加密；旧占位列保持占位，不保存 prompt/tool 原文；终态删除；
 - 事件 summary 有界，仍可能包含敏感信息，调用方必须传摘要而非原文；
 - Run 仓储只由 Main 使用；Renderer 只能通过 `run:list`/`run:get` 读取有界投影；
 - pending turn 仓储只由 Main 使用，不接受 renderer 提供的上下文或续跑内容；
