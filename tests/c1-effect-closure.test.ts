@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -157,6 +158,41 @@ describe('C1 real-effect closure fixture', () => {
     expect(audit.findByRequestId(requestId)).toContainEqual(expect.objectContaining({
       reason: 'RECONCILED_EFFECT_PRESENT', executionStatus: 'failed',
     }));
+  });
+
+  it('recovers an intent left by a real abrupt child process after the effect', async () => {
+    const hash = executionRequestHash('c1.effect', { effectId, value: 'bounded effect' },
+      authority.verify(context)!);
+    const file = effectPath(effects, effectId);
+    manager.close();
+    const childCode = `
+      import { DatabaseSync } from 'node:sqlite';
+      import fs from 'node:fs';
+      const [dbPath, effectFile, id, requestHash] = process.argv.slice(1);
+      const db = new DatabaseSync(dbPath);
+      const now = new Date().toISOString();
+      db.prepare(\`INSERT INTO tool_execution_journal
+        (request_id, tool_id, request_hash, state, result_json, reason, created_at, updated_at)
+        VALUES (?, 'c1.effect', ?, 'intent', NULL, NULL, ?, ?)\`).run(id, requestHash, now, now);
+      fs.writeFileSync(effectFile, JSON.stringify({ effectId: id, value: 'bounded effect' }));
+      process.exit(7);
+    `;
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', childCode,
+      manager.databasePath, file, requestId, hash], { encoding: 'utf8' });
+    expect(child.status).toBe(7);
+
+    manager = new DatabaseManager(directory);
+    await manager.initialize();
+    const journal = new ExecutionJournalRepository(manager);
+    expect(journal.recover()).toMatchObject({ status: 'RECONCILE_REQUIRED' });
+    await expect(readFile(file, 'utf8')).resolves.toContain('bounded effect');
+    const audit = new AuditRepository(manager);
+    const reconciliation = new ReconciliationService(manager, authority, journal, audit);
+    const result = reconciliation.reconcileOpenIntent({
+      requestId, outcome: 'effect_present', source: 'filesystem_manifest',
+      reference: effectId, observedAt: new Date().toISOString(), operator: 'c1-test',
+    }, authority.issue(reconcileSession));
+    expect(result).toMatchObject({ status: 'reconciled', reason: 'RECONCILED_EFFECT_PRESENT' });
   });
 
   it('rolls back the journal commit when the completion audit fails', async () => {

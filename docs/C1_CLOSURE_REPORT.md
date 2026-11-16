@@ -29,15 +29,16 @@
   2. 取消在 effect 前发生 → 无文件；
   3. 超时发生在 effect 后 → 文件存在但结果失败，不返回成功；
   4. 关闭/重开数据库模拟“effect 后崩溃”，恢复 `intent`，用真实文件证据对账并关闭；
-  5. 完成审计失败 → journal 事务回滚，文件存在但 journal 保持 `intent`。
+  5. 完成审计失败 → journal 事务回滚，文件存在但 journal 保持 `intent`；
+  6. 真实子进程写入 effect 后 `process.exit(7)`，父进程恢复 `intent` 并用文件证据对账。
 - 这是 **C1 控制面证据**，不是生产工具准入；C1 仍需要真实生产 effect 工具/独立复核等。
 
 ## 2. 验证
 
 | 检查 | 结果 |
 |---|---|
-| `npx vitest run tests/c1-effect-closure.test.ts` | **5/5 通过** |
-| `npm run test:unit` | **52 文件 / 975 项通过** |
+| `npx vitest run tests/c1-effect-closure.test.ts` | **6/6 通过** |
+| `npm run test:unit` | **52 文件 / 976 项通过** |
 | `npm run typecheck` | 退出 0 |
 | `npx tsc -p tsconfig.electron.json --noEmit` | 退出 0 |
 | `npm run lint` | 退出 0 |
@@ -57,11 +58,10 @@
 ## 4. 仍未完成 / C1 不能关闭
 
 1. **生产真实 effect 工具**：本轮是测试专用文件 effect；没有第二生产工具，B3 Runtime Gate 仍关闭。
-3. **分配前 Job Object/无 breakaway**：现有 helper 仍是 spawn 后按 PID 分配。
-4. **真实并发 2 完整生命周期**：现有矩阵并发只到 worker 级。
-5. **生产显式残留清理**：未新增生产清理实现。
-6. **真实崩溃注入**：本轮用关闭/重开模拟，不是进程级崩溃注入。
-7. **独立复核/人工验收**：未进行。
+2. **分配前 Job Object/无 breakaway**：现有 helper 仍是 spawn 后按 PID 分配。
+3. **真实并发 2 完整生命周期**：现有矩阵并发只到 worker 级。
+4. **生产显式残留清理**：未新增生产清理实现。
+5. **独立复核/人工验收**：未进行。
 
 ## 5. 门禁
 

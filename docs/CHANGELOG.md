@@ -80,7 +80,7 @@
 
 - 新增 `src/electron/main/startup.ts`：把数据库初始化失败、ToolRuntime 创建、journal recover 失败、open intent 报告提取为可注入的 `runStartup(manager, hooks)`；`main.ts` 改为薄调用，窗口仍只在 `ready` 后创建。
 - 新增 `tests/main-startup.test.ts` 5 项：空目录、open intent 只报告不重放、损坏 journal 退出、数据库初始化失败退出、超过 1000 open intent 截断退出。
-- 验证：定向 5/5；全量 **44 文件 / 925 项**；两套 typecheck、Lint 退出 0；`git diff --check` 0。
+- 验证：定向 6/6；全量 **44 文件 / 925 项**；两套 typecheck、Lint 退出 0；`git diff --check` 0。
 - 判定：`C1 = FAIL`、`A3 未通过`、B3 Runtime Gate 关闭不变；未注册工具、未改 IPC/依赖/迁移；未推送/PR/合并。
 
 ### 2026-11-14 / W2 执行版任务推进书建立（门禁未变）
