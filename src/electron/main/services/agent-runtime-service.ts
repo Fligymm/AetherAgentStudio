@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  runStartRequestSchema, runToolRequestSchema, runResumeRequestSchema,
+  runStartRequestSchema, runToolRequestSchema, runResumeRequestSchema, runResumeModelRequestSchema,
   type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
 } from '../../../shared/run.js';
 import type { AgentDefinition } from '../../../shared/agent-definition.js';
@@ -56,6 +56,11 @@ function runtimeFailure(error: unknown): Result<RunRuntimeResult> {
  */
 export class AgentRuntimeService {
   readonly #active = new Map<string, AbortController>();
+  readonly #pending = new Map<string, {
+    agent: AgentDefinition; basePrompt: string; protocol: string; prompt: string;
+    turnCount: number; toolCallCount: number; toolId: string; toolInput: unknown;
+    approvalId: string;
+  }>();
 
   constructor(
     private readonly runs: RunRepository,
@@ -96,57 +101,8 @@ export class AgentRuntimeService {
       signal?.addEventListener('abort', onAbort, { once: true });
       try {
         this.runs.start(run.id);
-        let prompt = basePrompt + protocol;
-        let turnCount = 0;
-        let toolCallCount = 0;
-        const maxTurns = Math.min(agent.executionConfig.maxIterations, MAX_MODEL_TURNS);
-        while (turnCount < maxTurns) {
-          if (controller.signal.aborted) return this.cancelled(run.id, turnCount, toolCallCount);
-          turnCount += 1;
-          this.runs.appendEvent(run.id, 'model_requested', 'model');
-          const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt },
-            controller.signal);
-          if (controller.signal.aborted) return this.cancelled(run.id, turnCount, toolCallCount);
-          if (!model.ok) return this.failed(run.id, model.error.code, turnCount, toolCallCount);
-          this.runs.appendEvent(run.id, 'model_completed', 'completed');
-          const step = parseStep(model.data.text);
-          if (step === undefined || step.type === 'final') {
-            const text = step?.type === 'final' ? step.text : model.data.text;
-            this.runs.updateProgress(run.id, turnCount, toolCallCount);
-            const finished = this.runs.finish(run.id, {
-              status: 'succeeded', stopReason: 'completed', turnCount, toolCallCount,
-            });
-            const detail = this.runs.detail(run.id);
-            return { ok: true, data: { run: finished, events: detail.events, outputText: text } };
-          }
-          if (!agent.toolIds.includes(step.toolId)) {
-            return this.failed(run.id, 'POLICY_DENIED', turnCount, toolCallCount);
-          }
-          if (!this.tools) return this.failed(run.id, 'TOOL_UNAVAILABLE', turnCount, toolCallCount);
-          if (toolCallCount >= agent.executionConfig.maxToolCalls) {
-            return this.failed(run.id, 'MAX_TOOL_CALLS', turnCount, toolCallCount);
-          }
-          this.runs.appendEvent(run.id, 'tool_requested', step.toolId);
-          const tool = await this.tools.execute({ toolId: step.toolId, input: step.input,
-            requestId: run.id }, owner);
-          if (tool.status === 'awaiting_approval') {
-            if (!tool.approvalId) return this.failed(run.id, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
-            this.runs.updateProgress(run.id, turnCount, toolCallCount);
-            const waiting = this.runs.awaitApproval(run.id, tool.approvalId, run.id);
-            const detail = this.runs.detail(run.id);
-            return { ok: true, data: { run: waiting, events: detail.events, outputText: null } };
-          }
-          if (tool.status !== 'succeeded') {
-            return this.failed(run.id, tool.reason ?? 'TOOL_FAILED', turnCount, toolCallCount + 1);
-          }
-          toolCallCount += 1;
-          this.runs.appendEvent(run.id, 'tool_completed', 'completed');
-          const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
-          const next = `${basePrompt}${protocol}\nTool result (${step.toolId}): ${resultText}`;
-          prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
-        }
-        this.runs.updateProgress(run.id, turnCount, toolCallCount);
-        return this.failed(run.id, 'MAX_ITERATIONS', turnCount, toolCallCount, 'max_iterations');
+        return await this.modelTurns(run.id, agent, basePrompt, protocol,
+          basePrompt + protocol, 0, 0, owner, controller);
       } finally {
         signal?.removeEventListener('abort', onAbort);
         this.#active.delete(run.id);
@@ -156,16 +112,79 @@ export class AgentRuntimeService {
     }
   }
 
+  private async modelTurns(runId: string, agent: AgentDefinition, basePrompt: string,
+    protocol: string, initialPrompt: string, initialTurnCount: number,
+    initialToolCallCount: number, owner: object | undefined,
+    controller: AbortController): Promise<Result<RunRuntimeResult>> {
+    let prompt = initialPrompt;
+    let turnCount = initialTurnCount;
+    let toolCallCount = initialToolCallCount;
+    const maxTurns = Math.min(agent.executionConfig.maxIterations, MAX_MODEL_TURNS);
+    while (turnCount < maxTurns) {
+      if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
+      turnCount += 1;
+      this.runs.appendEvent(runId, 'model_requested', 'model');
+      const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt },
+        controller.signal);
+      if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
+      if (!model.ok) return this.failed(runId, model.error.code, turnCount, toolCallCount);
+      this.runs.appendEvent(runId, 'model_completed', 'completed');
+      const step = parseStep(model.data.text);
+      if (step === undefined || step.type === 'final') {
+        const text = step?.type === 'final' ? step.text : model.data.text;
+        this.runs.updateProgress(runId, turnCount, toolCallCount);
+        const finished = this.runs.finish(runId, {
+          status: 'succeeded', stopReason: 'completed', turnCount, toolCallCount,
+        });
+        this.#pending.delete(runId);
+        const detail = this.runs.detail(runId);
+        return { ok: true, data: { run: finished, events: detail.events, outputText: text } };
+      }
+      if (!agent.toolIds.includes(step.toolId)) {
+        return this.failed(runId, 'POLICY_DENIED', turnCount, toolCallCount);
+      }
+      if (!this.tools) return this.failed(runId, 'TOOL_UNAVAILABLE', turnCount, toolCallCount);
+      if (toolCallCount >= agent.executionConfig.maxToolCalls) {
+        return this.failed(runId, 'MAX_TOOL_CALLS', turnCount, toolCallCount);
+      }
+      this.runs.appendEvent(runId, 'tool_requested', step.toolId);
+      const tool = await this.tools.execute({ toolId: step.toolId, input: step.input,
+        requestId: runId }, owner);
+      if (tool.status === 'awaiting_approval') {
+        if (!tool.approvalId) return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
+        this.runs.updateProgress(runId, turnCount, toolCallCount);
+        const waiting = this.runs.awaitApproval(runId, tool.approvalId, runId);
+        this.#pending.set(runId, { agent, basePrompt, protocol, prompt,
+          turnCount, toolCallCount, toolId: step.toolId, toolInput: step.input,
+          approvalId: tool.approvalId });
+        const detail = this.runs.detail(runId);
+        return { ok: true, data: { run: waiting, events: detail.events, outputText: null } };
+      }
+      if (tool.status !== 'succeeded') {
+        return this.failed(runId, tool.reason ?? 'TOOL_FAILED', turnCount, toolCallCount + 1);
+      }
+      toolCallCount += 1;
+      this.runs.appendEvent(runId, 'tool_completed', 'completed');
+      const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
+      const next = `${basePrompt}${protocol}\nTool result (${step.toolId}): ${resultText}`;
+      prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
+    }
+    this.runs.updateProgress(runId, turnCount, toolCallCount);
+    return this.failed(runId, 'MAX_ITERATIONS', turnCount, toolCallCount, 'max_iterations');
+  }
+
   private cancelled(runId: string, turnCount: number, toolCallCount: number): Result<RunRuntimeResult> {
     const finished = this.runs.finish(runId, {
       status: 'cancelled', stopReason: 'cancelled', turnCount, toolCallCount,
     });
+    this.#pending.delete(runId);
     const detail = this.runs.detail(runId);
     return { ok: true, data: { run: finished, events: detail.events, outputText: null } };
   }
 
   private failed(runId: string, reason: string, turnCount: number, toolCallCount: number,
     stopReason: 'failed' | 'max_iterations' = 'failed'): Result<RunRuntimeResult> {
+    this.#pending.delete(runId);
     const finished = this.runs.finish(runId, {
       status: 'failed', stopReason, errorCode: reason, turnCount, toolCallCount,
     });
@@ -178,6 +197,42 @@ export class AgentRuntimeService {
     const parsed = runToolRequestSchema.safeParse(input);
     if (!parsed.success) return failure('VALIDATION_ERROR');
     return this.toolRun(parsed.data, owner);
+  }
+
+  async resumeModel(input: unknown, owner?: object): Promise<Result<RunRuntimeResult>> {
+    const parsed = runResumeModelRequestSchema.safeParse(input);
+    if (!parsed.success) return failure('VALIDATION_ERROR');
+    const pending = this.#pending.get(parsed.data.runId);
+    if (!pending || pending.approvalId !== parsed.data.approvalId) return failure('CONFLICT');
+    const run = this.runs.get(parsed.data.runId);
+    if (run.status !== 'awaiting_approval') return failure('CONFLICT');
+    if (!this.tools) return failure('INTERNAL_ERROR');
+    const controller = new AbortController();
+    this.#active.set(run.id, controller);
+    try {
+      const tool = await this.tools.execute({ toolId: pending.toolId,
+        input: pending.toolInput, requestId: run.id, approvalId: parsed.data.approvalId }, owner);
+      if (tool.status === 'awaiting_approval') {
+        return { ok: true, data: { run: this.runs.get(run.id),
+          events: this.runs.detail(run.id).events, outputText: null } };
+      }
+      if (tool.status !== 'succeeded') {
+        return this.failed(run.id, tool.reason ?? 'TOOL_FAILED',
+          pending.turnCount, pending.toolCallCount + 1);
+      }
+      this.runs.appendEvent(run.id, 'tool_completed', 'completed');
+      this.runs.resolveApproval(run.id, true, 'tool-approved');
+      const toolCallCount = pending.toolCallCount + 1;
+      const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
+      const next = `${pending.basePrompt}${pending.protocol}\nTool result (${pending.toolId}): ${resultText}`;
+      const prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
+      return await this.modelTurns(run.id, pending.agent, pending.basePrompt,
+        pending.protocol, prompt, pending.turnCount, toolCallCount, owner, controller);
+    } catch (error) {
+      return runtimeFailure(error);
+    } finally {
+      this.#active.delete(run.id);
+    }
   }
 
   async resumeTool(input: unknown, owner?: object): Promise<Result<RunRuntimeResult>> {

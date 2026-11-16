@@ -99,6 +99,12 @@ export const runToolRequestSchema = z.strictObject({
 });
 export type RunToolRequest = z.infer<typeof runToolRequestSchema>;
 
+export const runResumeModelRequestSchema = z.strictObject({
+  runId: configurationIdSchema,
+  approvalId: configurationIdSchema,
+});
+export type RunResumeModelRequest = z.infer<typeof runResumeModelRequestSchema>;
+
 export const runResumeRequestSchema = z.strictObject({
   runId: configurationIdSchema,
   toolId: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u).max(100),
