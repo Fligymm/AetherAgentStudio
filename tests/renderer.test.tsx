@@ -25,6 +25,7 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   const cancelRun = vi.fn().mockResolvedValue({ ok: true, data: { cancelled: false } });
   const startToolRun = vi.fn().mockResolvedValue({ ok: false, error: failure('INTERNAL_ERROR').error });
   const resumeToolRun = vi.fn().mockResolvedValue({ ok: false, error: failure('INTERNAL_ERROR').error });
+  const resumeModelRun = vi.fn().mockResolvedValue({ ok: false, error: failure('INTERNAL_ERROR').error });
   const initializeSettings = vi.fn().mockResolvedValue({ ok: true, data: {
     navigationDensity: 'comfortable', reduceMotion: false, appearance: 'dark',
     version: 1, updatedAt: '2026-11-12T01:00:00.000Z',
@@ -34,7 +35,7 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   }));
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo, listAgents, getAgent, listAgentHistory, listModels, getSettings: initializeSettings,
-    initializeSettings, updateSettings, listTools, listRuns, getRun, listApprovals, resolveApproval, startRun, cancelRun, startToolRun, resumeToolRun, ...overrides,
+    initializeSettings, updateSettings, listTools, listRuns, getRun, listApprovals, resolveApproval, startRun, cancelRun, startToolRun, resumeToolRun, resumeModelRun, ...overrides,
   } });
   return { getAppInfo, initializeSettings, updateSettings, listTools, ...overrides };
 }

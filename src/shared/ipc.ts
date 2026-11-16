@@ -28,7 +28,8 @@ import {
 import {
   runListRequestSchema, runPageSchema, runDetailSchema,
   type RunPage, type RunDetail, runStartRequestSchema, runRuntimeResultSchema,
-  runCancelRequestSchema, runToolRequestSchema, runResumeRequestSchema, type RunRuntimeResult,
+  runCancelRequestSchema, runToolRequestSchema, runResumeRequestSchema,
+  runResumeModelRequestSchema, type RunRuntimeResult,
 } from './run.js';
 import {
   approvalListRequestSchema, approvalPublicSchema, approvalResolveRequestSchema,
@@ -136,6 +137,9 @@ export const runToolIpcRequestSchema = z.tuple([runToolRequestSchema]);
 export const runToolIpcResultSchema = resultSchema(runRuntimeResultSchema);
 export const runResumeIpcRequestSchema = z.tuple([runResumeRequestSchema]);
 export const runResumeIpcResultSchema = resultSchema(runRuntimeResultSchema);
+export const RUN_RESUME_MODEL = 'run:resume-model';
+export const runResumeModelIpcRequestSchema = z.tuple([runResumeModelRequestSchema]);
+export const runResumeModelIpcResultSchema = resultSchema(runRuntimeResultSchema);
 export const RUN_LIST = 'run:list';
 export const RUN_GET = 'run:get';
 export const runListIpcRequestSchema = z.tuple([runListRequestSchema]);
@@ -216,6 +220,7 @@ export interface AetherAPI {
   cancelRun: (request: unknown) => Promise<Result<{ cancelled: boolean }>>;
   startToolRun: (request: unknown) => Promise<Result<RunRuntimeResult>>;
   resumeToolRun: (request: unknown) => Promise<Result<RunRuntimeResult>>;
+  resumeModelRun: (request: unknown) => Promise<Result<RunRuntimeResult>>;
   listRuns: (request: unknown) => Promise<Result<RunPage>>;
   getRun: (id: unknown) => Promise<Result<RunDetail>>;
   listApprovals: (request: unknown) => Promise<Result<ApprovalPublic[]>>;

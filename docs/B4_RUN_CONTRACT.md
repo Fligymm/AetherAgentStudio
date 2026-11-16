@@ -1,6 +1,6 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化模型工具循环、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。  
+**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化模型工具循环、审批后模型续跑、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。  
 **范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化模型工具循环、零权限工具调用/审批绑定；不包含 Provider 原生 tool_calls、生产权限授予或 B4 通用工具门禁开放。
 
 ## 1. 目的
@@ -108,13 +108,15 @@ queued
 - 最多 `min(agent.maxIterations,4)` 个模型轮次；
 - 工具受 Agent `toolIds`、`maxToolCalls`、Policy 和 approval 约束；
 - 工具结果作为下一次模型输入，不写入 Run/Event；
-- 需要审批时 Run 进入 `awaiting_approval`；`run:resume` 先完成工具，模型继续循环留待下一片；
+- 需要审批时 Run 进入 `awaiting_approval`；审批通过后 `run:resume-model` 完成工具并继续模型循环；
+- pending prompt/tool-input 仅保存在内存，进程重启后无法续跑；
 - 这是结构化最小协议，不是 Provider 原生 tool_calls。
 
 ## 11. 下一步
 
-1. Provider 原生 tool_calls 与审批后模型续跑；
-2. 生产工具权限授予/审批策略；
-3. 多轮/超时/恢复细化。
+1. Provider 原生 tool_calls；
+2. pending turn 的持久化/恢复策略；
+3. 生产工具权限授予/审批策略；
+4. 多轮/超时/恢复细化。
 
 B4 关闭前不得把上述数据层称为“可运行 Agent”。

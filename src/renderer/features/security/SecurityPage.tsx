@@ -39,7 +39,12 @@ export function SecurityPage() {
     if (!api || typeof api.resolveApproval !== 'function') return;
     setError(false);
     const result = await api.resolveApproval({ id, decision });
-    if (result.ok) await refresh();
+    if (result.ok) {
+      if (decision === 'approved' && typeof api.resumeModelRun === 'function') {
+        await api.resumeModelRun({ runId: result.data.requestId, approvalId: result.data.id });
+      }
+      await refresh();
+    }
     else setError(true);
   };
 

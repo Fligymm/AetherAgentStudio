@@ -146,6 +146,29 @@ describe('AgentRuntimeService', () => {
     ]);
   });
 
+  it('continues the model loop after an approved tool', async () => {
+    const approvalId = randomUUID();
+    const model = vi.fn()
+      .mockResolvedValueOnce(success(JSON.stringify({ type: 'tool', toolId: 'echo',
+        input: { value: 'x' } })))
+      .mockResolvedValueOnce(success(JSON.stringify({ type: 'final', text: 'after tool' })));
+    const tool = vi.fn()
+      .mockResolvedValueOnce({ status: 'awaiting_approval', requestId: 'r',
+        reason: 'APPROVAL_REQUIRED', approvalId })
+      .mockResolvedValueOnce({ status: 'succeeded', requestId: 'r', data: { echoed: 'x' } });
+    const service = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: model } as never, { execute: tool } as never);
+    const first = await service.run({ agentId: agent.id, prompt: 'go' });
+    expect(first).toMatchObject({ ok: true, data: { run: { status: 'awaiting_approval',
+      approvalId } } });
+    if (!first.ok) throw new Error('expected waiting');
+    const resumed = await service.resumeModel({ runId: first.data.run.id, approvalId });
+    expect(resumed).toMatchObject({ ok: true, data: { outputText: 'after tool',
+      run: { status: 'succeeded', turnCount: 2, toolCallCount: 1 } } });
+    expect(tool).toHaveBeenCalledTimes(2);
+    expect(model).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects unknown agents and oversized system prompts', async () => {
     const service = runtime(vi.fn());
     expect(await service.run({ agentId: randomUUID(), prompt: 'hi' }))
