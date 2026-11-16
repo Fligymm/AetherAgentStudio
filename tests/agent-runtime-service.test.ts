@@ -33,7 +33,7 @@ beforeEach(async () => {
   agent = {
     id, version: 1, name: 'Agent', description: '', systemPrompt: 'Be concise.',
     modelConfigId: modelId, toolIds: ['echo'], policyId: randomUUID(),
-    executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
+    executionConfig: { maxIterations: 4, timeoutMs: 1000, maxToolCalls: 1 },
     memoryConfig: { mode: 'none' }, createdAt: now, updatedAt: now,
   };
 });
@@ -63,7 +63,7 @@ describe('AgentRuntimeService', () => {
       run: { status: 'succeeded', stopReason: 'completed', turnCount: 1 } } });
     if (!result.ok) throw new Error('expected success');
     expect(invoke).toHaveBeenCalledWith({ modelConfigId: agent.modelConfigId,
-      prompt: 'Be concise.\n\nUser: Say hello' }, expect.any(AbortSignal));
+      prompt: expect.stringContaining('Be concise.\n\nUser: Say hello') }, expect.any(AbortSignal));
     expect(result.data.events.map((event) => event.type)).toEqual([
       'run_created', 'run_started', 'model_requested', 'model_completed', 'run_finished',
     ]);
@@ -123,6 +123,27 @@ describe('AgentRuntimeService', () => {
     expect(toolInvoker).toHaveBeenLastCalledWith(expect.objectContaining({
       toolId: 'echo', requestId: waiting.id, approvalId,
     }), undefined);
+  });
+
+  it('runs a structured model tool call and then a final answer', async () => {
+    const model = vi.fn()
+      .mockResolvedValueOnce(success(JSON.stringify({ type: 'tool', toolId: 'echo',
+        input: { value: 'x' } })))
+      .mockResolvedValueOnce(success(JSON.stringify({ type: 'final', text: 'done' })));
+    const tool = vi.fn().mockResolvedValue({ status: 'succeeded', requestId: 'x',
+      data: { echoed: 'x' } });
+    const service = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: model } as never, { execute: tool } as never);
+    const result = await service.run({ agentId: agent.id, prompt: 'go' });
+    expect(result).toMatchObject({ ok: true, data: { outputText: 'done',
+      run: { status: 'succeeded', turnCount: 2, toolCallCount: 1 } } });
+    expect(tool).toHaveBeenCalledWith({ toolId: 'echo', input: { value: 'x' },
+      requestId: expect.any(String) }, undefined);
+    if (!result.ok) throw new Error('expected success');
+    expect(result.data.events.map((event) => event.type)).toEqual([
+      'run_created', 'run_started', 'model_requested', 'model_completed',
+      'tool_requested', 'tool_completed', 'model_requested', 'model_completed', 'run_finished',
+    ]);
   });
 
   it('rejects unknown agents and oversized system prompts', async () => {

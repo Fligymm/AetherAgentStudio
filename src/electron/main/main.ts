@@ -393,9 +393,10 @@ ipcMain.handle(RUN_START, createRequestHandler({
   ...runRequestCommon,
   requestSchema: runStartIpcRequestSchema,
   responseSchema: runRuntimeResultSchema,
-  execute: async ([request]) => {
+  execute: async ([request], event) => {
     if (!agentRuntimeService) throw new IpcFailure('DATABASE_ERROR');
-    const result = await agentRuntimeService.run(request);
+    const result = await agentRuntimeService.run(request, undefined,
+      (event as IpcSource | undefined)?.sender);
     if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
     return result.data;
   },

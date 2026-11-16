@@ -1,7 +1,7 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。  
-**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、一次模型调用的最小 Runtime、零权限工具调用/审批绑定；不包含模型驱动的工具循环、多轮预算或 B4 通用工具门禁开放。
+**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化模型工具循环、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。  
+**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化模型工具循环、零权限工具调用/审批绑定；不包含 Provider 原生 tool_calls、生产权限授予或 B4 通用工具门禁开放。
 
 ## 1. 目的
 
@@ -100,9 +100,20 @@ queued
 - 工具原始输出不写 Run/Event，只在本次结果返回；
 - 工具必须同时通过 Agent `toolIds` 白名单、Policy、approval 和权限检查。
 
-## 10. 下一步
+## 10. 模型工具循环
 
-1. 模型驱动的工具循环与多轮预算；
+- 模型输出 strict JSON：
+  - `{"type":"final","text":"..."}`；
+  - `{"type":"tool","toolId":"...","input":{...}}`；
+- 最多 `min(agent.maxIterations,4)` 个模型轮次；
+- 工具受 Agent `toolIds`、`maxToolCalls`、Policy 和 approval 约束；
+- 工具结果作为下一次模型输入，不写入 Run/Event；
+- 需要审批时 Run 进入 `awaiting_approval`；`run:resume` 先完成工具，模型继续循环留待下一片；
+- 这是结构化最小协议，不是 Provider 原生 tool_calls。
+
+## 11. 下一步
+
+1. Provider 原生 tool_calls 与审批后模型续跑；
 2. 生产工具权限授予/审批策略；
 3. 多轮/超时/恢复细化。
 

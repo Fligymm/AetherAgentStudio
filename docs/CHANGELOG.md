@@ -9,7 +9,8 @@
 - 不持久化 prompt、模型响应或工具原始输出；事件 summary 有界。
 - B4 本地审批队列 IPC/UI（`approval:list`/`approval:resolve`）已实现；仅低/中风险、Main 动态签发单工具审批能力。
 - 新增最小 Runtime：一次模型调用、Run/Event、run:start/run:cancel、Runs 启动表单。
-- 新增零权限工具 Run（run:tool/run:resume）与 awaiting_approval 绑定（approval_id/tool_request_id）；模型驱动工具循环仍未开放，B4 通用工具门禁仍未开放。
+- 新增零权限工具 Run（run:tool/run:resume）与 awaiting_approval 绑定（approval_id/tool_request_id）。
+- 新增结构化模型工具循环（final/tool JSON、最多 4 turns、Agent toolIds/maxToolCalls/Policy/approval）；Provider 原生 tool_calls 与审批后模型续跑未实现，B4 通用门禁仍未开放。
 - 新增只读 `run:list`/`run:get` IPC 与 Runs 页；只显示元数据/事件摘要，不显示 prompt/response 原文。
 
 ### 2026-11-16 / 阶段 0：稳定化
