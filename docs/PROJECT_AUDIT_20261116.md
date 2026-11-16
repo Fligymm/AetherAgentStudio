@@ -2,7 +2,7 @@
 
 **审查对象：** `main` 合并 C1（PR #17 / `305d12d`）后的项目状态  
 **审查方式：** 当前源码、测试、CI、发布产物和状态文档核对；不新增功能、不改变门禁。  
-**阶段 0 进度（2026-11-16）：** 已落地单实例锁（隔离夹具显式 bypass）、CI build/isolation/package dry-run、状态文档同步；完整双实例 `preassign + overlap` 回归 **2/2 PASS**。以下原始审查保留为基线。
+**阶段 0 进度（2026-11-16）：** 已落地单实例锁（隔离夹具显式 bypass）、CI build/isolation/package dry-run、状态文档同步；隔离双实例 `preassign + overlap` **2/2 PASS**。同 profile 真实双启动 E2E 在当前沙箱因 AppData/Temp 创建锁被拒绝，尚未验证；不得把隔离 bypass 结果当作同 profile 证明。
 
 **结论：** 基础设施与安全控制面已经较完整，C1/A3 已验收；但产品闭环仍未形成，B4/Runtime/Runs 未实现。当前最大风险是 **产品价值未闭环**、**单实例/发布/CI 运行保障不足**、**状态文档漂移**。
 
@@ -12,7 +12,7 @@
 
 | # | 缺陷 | 证据 | 影响 | 建议 |
 |---|---|---|---|---|
-| P0-1 | ~~没有 `app.requestSingleInstanceLock()`~~ **已修复** | `main.ts` 已加锁；隔离夹具显式 bypass；双实例 preassign+overlap 2/2 PASS | 已阻断同 profile 双启动风险 | 完成 |
+| P0-1 | **代码完成，E2E 待补** | `main.ts` 已加锁并有 2/2 单测；隔离夹具显式 bypass；同 profile 真实双启动因当前沙箱 AppData/Temp 锁创建被拒绝而未验证 | 生产同 profile 双启动仍需在普通用户/安装形态验证 | 在真实安装/标准用户环境补双启动 E2E |
 | P0-2 | ~~CI 只跑类型检查、Lint、单元测试~~ **已修复** | CI 已加 `npm run build`、Windows isolation contract job、手动 package dry-run | 构建/隔离回归进入 PR gate | 完成（完整 matrix 仍按需） |
 | P0-3 | ~~状态文档漂移~~ **已修复** | `PROJECT_STATUS`、README、DEVELOPMENT_PLAN、ARCHITECTURE、C1_CONTROL 已标注当前状态/历史 | 当前结论一致 | 完成 |
 | P0-4 | 未签名发布 + 无自动更新 | v0.1.0 `NotSigned`；`package.json` `publish:null`、无 updater；发布手工上传 | SmartScreen 警告；用户无法安全获得修复；发布不可重复 | 先做 SHA/来源校验和自动更新方案评审；正式签名作为独立采购/决策项 |
