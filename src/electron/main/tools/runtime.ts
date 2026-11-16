@@ -72,7 +72,7 @@ export class ToolRuntime {
     this.journal = new ExecutionJournalRepository(manager);
     this.approvals = new ApprovalService(manager, this.policy);
     this.executor = new ToolExecutor(this.registry, this.policy, this.audit,
-      this.approvals, this.journal);
+      this.approvals, this.journal, true);
     this.reconciliation = new ReconciliationService(manager, this.authority,
       this.journal, this.audit);
   }

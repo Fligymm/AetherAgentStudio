@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { DatabaseManager } from '../database/database-manager.js';
 import { DatabaseRepository } from '../database/repository.js';
 import type { TrustedIdentity } from './trusted-context.js';
+import type { AuditEvent, AuditSink } from './audit.js';
 import { boundedJson } from './bounded-json.js';
 
 export type ExecutionJournalState = 'intent' | 'committed' | 'failed';
@@ -106,6 +107,20 @@ export class ExecutionJournalRepository extends DatabaseRepository {
     return changed.changes === 1;
   }
 
+  /**
+   * Commit the journal row and the completion audit row in one SQLite transaction.
+   * If the audit insert fails, the journal remains an open intent and the effect
+   * must be reconciled from independent evidence; it is never reported as a success.
+   */
+  commitWithAudit(requestId: string, result: unknown, event: AuditEvent, audit: AuditSink): boolean {
+    return this.transaction(() => {
+      const changed = this.commit(requestId, result);
+      if (!changed) throw new Error('JOURNAL_COMMIT_CONFLICT');
+      audit.record(event);
+      return true;
+    });
+  }
+
   fail(requestId: string, reason: string): boolean {
     requestIdSchema.parse(requestId);
     reasonSchema.parse(reason);
@@ -113,6 +128,16 @@ export class ExecutionJournalRepository extends DatabaseRepository {
       SET state = 'failed', result_json = NULL, reason = ?, updated_at = ?
       WHERE request_id = ? AND state = 'intent'`, [reason, new Date().toISOString(), requestId]);
     return changed.changes === 1;
+  }
+
+  /** Atomic counterpart of fail() for a final audit row. */
+  failWithAudit(requestId: string, reason: string, event: AuditEvent, audit: AuditSink): boolean {
+    return this.transaction(() => {
+      const changed = this.fail(requestId, reason);
+      if (!changed) throw new Error('JOURNAL_FAIL_CONFLICT');
+      audit.record(event);
+      return true;
+    });
   }
 
   find(requestId: string): ExecutionJournalEntry | undefined {
