@@ -101,7 +101,7 @@ describe('AuditRepository', () => {
     legacy.close();
     manager = new DatabaseManager(legacyDirectory);
     await manager.initialize();
-    expect(manager.getConnection().prepare('PRAGMA user_version').get()).toEqual({ user_version: 6 });
+    expect(manager.getConnection().prepare('PRAGMA user_version').get()).toEqual({ user_version: 7 });
     expect(manager.getConnection().prepare('SELECT value FROM preserved').all()).toEqual([{ value: 'keep' }]);
     expect(manager.getConnection().prepare('SELECT version, checksum FROM schema_migrations ORDER BY version').all())
       .toEqual(migrations.map(({ version, checksum }) => ({ version, checksum })));
@@ -140,7 +140,7 @@ describe('AuditRepository', () => {
       runMigrations(database, migrations);
       expect(database.prepare('SELECT request_id, subject_id FROM tool_audit_events').all())
         .toEqual([{ request_id: first.requestId, subject_id: null }]);
-      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 6 });
+      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 7 });
     } finally { database.close(); }
   });
 });

@@ -1,6 +1,7 @@
 import type { Migration } from './database-types.js';
 import { configurationMigration } from './configuration-migration.js';
 import { agentMigration } from './agent-migration.js';
+import { runMigration } from './run-migration.js';
 
 export const initialMigration: Migration = {
   version: 1,
@@ -89,4 +90,4 @@ export const executionJournalMigration: Migration = {
 };
 
 export const migrations = [initialMigration, trustedToolsMigration, trustBoundaryMigration,
-  configurationMigration, agentMigration, executionJournalMigration] as const;
+  configurationMigration, agentMigration, executionJournalMigration, runMigration] as const;
