@@ -19,6 +19,7 @@ import {
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
   TOOL_LIST, TOOL_EXECUTE, TOOL_CANCEL, toolListIpcRequestSchema, toolCatalogSchema,
+  RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
@@ -32,6 +33,8 @@ import { acquireSingleInstanceLock } from './single-instance.js';
 import { DatabaseManager } from './database/database-manager.js';
 import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
+import { RunRepository, RunError } from './database/run-repository.js';
+import { runPageSchema, runDetailSchema } from '../../shared/run.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
 import { CredentialService } from './services/credential-service.js';
@@ -150,6 +153,7 @@ const hasSingleInstance = isolation !== undefined
   );
 let databaseManager: DatabaseManager | undefined;
 let agentService: AgentService | undefined;
+let runRepository: RunRepository | undefined;
 let configurationService: ConfigurationService | undefined;
 let credentialService: CredentialService | undefined;
 let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
@@ -371,6 +375,33 @@ ipcMain.handle(MODEL_CANCEL_INVOCATION, createModelInvocationCancelHandler({
   coordinator: () => modelInvocationCoordinator,
   diagnose: (diagnostic) => console.warn('model:cancel-invocation failed', diagnostic),
 }));
+const runRequestCommon = {
+  isAllowed: agentRequestCommon.isAllowed,
+};
+function runFailure(error: unknown): never {
+  if (error instanceof RunError) throw new IpcFailure(error.code);
+  throw error;
+}
+ipcMain.handle(RUN_LIST, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: runListIpcRequestSchema,
+  responseSchema: runPageSchema,
+  execute: ([request]) => {
+    if (!runRepository) throw new IpcFailure('DATABASE_ERROR');
+    try { return runRepository.list(request); } catch (error) { runFailure(error); }
+  },
+  diagnose: (diagnostic) => console.warn('run:list failed', diagnostic),
+}));
+ipcMain.handle(RUN_GET, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: runGetIpcRequestSchema,
+  responseSchema: runDetailSchema,
+  execute: ([id]) => {
+    if (!runRepository) throw new IpcFailure('DATABASE_ERROR');
+    try { return runRepository.detail(id); } catch (error) { runFailure(error); }
+  },
+  diagnose: (diagnostic) => console.warn('run:get failed', diagnostic),
+}));
 ipcMain.handle(TOOL_LIST, createRequestHandler({
   ...agentRequestCommon,
   requestSchema: toolListIpcRequestSchema,
@@ -407,6 +438,7 @@ if (hasSingleInstance) {
   // A quit startup must not create a window; both failure paths return here.
   if (startup.status === 'quit') return;
   toolRuntime = startup.toolRuntime;
+  runRepository = new RunRepository(manager);
   const configurationRepository = new ConfigurationRepository(manager);
   configurationService = new ConfigurationService(configurationRepository);
   const credentialStore = createElectronCredentialStore();
