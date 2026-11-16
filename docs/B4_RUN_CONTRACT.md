@@ -1,7 +1,7 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent 数据层与只读 Run 查询 IPC/UI 已实现；B4 Runtime 审批门禁仍关闭。  
-**范围：** Agent Run + RunEvent 的持久化契约、迁移 v7、只读 Run 查询 IPC 与 Runs UI；不包含模型调用、工具执行、B4 审批 IPC/UI。
+**状态：** Run/RunEvent 数据层、只读 Run 查询 IPC/UI、本地审批队列 IPC/UI 已实现；B4 Runtime 仍关闭。  
+**范围：** Agent Run + RunEvent 的持久化契约、迁移 v7、只读 Run 查询 IPC 与 Runs UI、审批队列 IPC/UI；不包含模型调用、工具执行或 Runtime 主循环。
 
 ## 1. 目的
 
@@ -69,8 +69,10 @@ queued
 
 - `run:list`：有界分页、agent/status 过滤；
 - `run:get`：Run + 最多 1000 个事件；
+- `approval:list`：有界 pending/状态查询；
+- `approval:resolve`：仅接受 id + approved/denied；Main 动态签发单工具、低/中风险审批能力。
 - Runs 页只显示元数据/事件摘要，不显示 prompt/response 原文；
-- 无创建 Run 的 IPC，Runtime 尚未接入。
+- 无创建 Run 的 IPC，Runtime 尚未接入；审批队列目前不会由生产 Runtime 自动产生待办。
 
 ## 7. 测试
 
@@ -83,8 +85,8 @@ queued
 
 ## 8. 下一步
 
-1. B4 审批队列 IPC/UI 与现有 `ApprovalService` 绑定；
-2. 最小 Runtime：模型调用 + RunEvent；
-3. 首个工具调用必须经过 Policy + B4 审批。
+1. 最小 Runtime：模型调用 + RunEvent；
+2. 首个工具调用必须经过 Policy + B4 审批；
+3. 将 Run `awaiting_approval` 与审批队列绑定。
 
 B4 关闭前不得把上述数据层称为“可运行 Agent”。

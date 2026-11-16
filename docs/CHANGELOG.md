@@ -7,7 +7,8 @@
 - 新增共享 Run/RunEvent 契约、迁移 v7 `agent_runs`/`agent_run_events`。
 - 新增 Main-only `RunRepository`：创建/启动/审批等待/批准/拒绝/进度/终态/事件/分页。
 - 不持久化 prompt、模型响应或工具原始输出；事件 summary 有界。
-- B4 审批 IPC/UI 与 Runtime 尚未实现，B4 仍未开放。
+- B4 本地审批队列 IPC/UI（`approval:list`/`approval:resolve`）已实现；仅低/中风险、Main 动态签发单工具审批能力。
+- Runtime 主循环尚未实现，B4 仍未开放。
 - 新增只读 `run:list`/`run:get` IPC 与 Runs 页；只显示元数据/事件摘要，不显示 prompt/response 原文。
 
 ### 2026-11-16 / 阶段 0：稳定化

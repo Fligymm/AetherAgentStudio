@@ -70,6 +70,22 @@ describe('Main tool runtime composition root', () => {
       .toEqual(['ALLOWED', 'EXECUTED']);
   });
 
+  it('lists and resolves a pending approval through Main-only methods', async () => {
+    registerEcho({ requiresApproval: true });
+    const owner = {};
+    const requestId = randomUUID();
+    const first = await runtime.execute({ toolId: 'echo', input: { value: 'approved' }, requestId }, owner);
+    expect(first).toMatchObject({ status: 'awaiting_approval', requestId });
+    if (first.status !== 'awaiting_approval') throw new Error('expected approval');
+    const pending = runtime.listApprovals({ limit: 20, status: 'pending' });
+    expect(pending).toEqual([expect.objectContaining({ requestId, toolId: 'echo', status: 'pending' })]);
+    const resolved = runtime.resolveApproval(pending[0].id, 'approved');
+    expect(resolved).toMatchObject({ requestId, status: 'approved' });
+    const retry = await runtime.execute({ toolId: 'echo', input: { value: 'approved' },
+      requestId, approvalId: first.approvalId }, owner);
+    expect(retry).toMatchObject({ status: 'succeeded', requestId });
+  });
+
   it('denies a tool that requires a permission the renderer identity does not hold', async () => {
     registerEcho({ requiredPermissions: ['filesystem.read'] });
     const requestId = randomUUID();
