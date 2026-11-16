@@ -34,10 +34,10 @@
 
 | 门禁 | 状态 | 说明 |
 |---|---|---|
-| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐。新增完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/恢复/对账测试；仍缺生产真实 effect 工具、分配前 Job Object 预分配探针已过但完整 lifecycle 未接入、真实并发 2、生产显式清理、和独立复核 |
+| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐及 C1-only `c1.effect` 生产工具。新增 effect 前/完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/崩溃/对账测试（生产 6/6 + 夹具 8/8）；仍缺完整 lifecycle `launch()` 接入、真实并发 2、生产显式清理、独立复核/人工验收 |
 | A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；**C1 仍 IN PROGRESS** |
 | B3 产品配置闭环 | **ACCEPTED（历史结论）** | W1-1..W1-3 已人工验收并合并；不等于 Runtime 开放 |
-| B3 Runtime Gate | **CLOSED（仅 `text.normalize` 单工具例外）** | 未解除；除 P2-1 的零权限纯函数外，不得注册/放行其他生产工具 |
+| B3 Runtime Gate | **CLOSED（默认仅 `text.normalize`；C1-only `c1.effect` 默认关闭）** | 未解除；C1-only effect 仅在显式环境/测试目录下注册，默认不进入正常生产启动 |
 | B4 Runtime/工具/审批 | **未开放** | `W2-1..W2-5` 不得启动 |
 | Production Tool IPC | **单工具例外** | `tool:list`/`tool:execute`/`tool:cancel` 已对 `text.normalize` 生效；其余工具不存在/默认拒绝；不提供执行 UI |
 | 真实副作用工具执行 | **未授权** | 包括文件、网络、模型、Shell、凭据、剪贴板、子进程 |
@@ -49,7 +49,7 @@
 用户已授权 **C1 解冻并补齐**；A3 安装形态已人工验收。因此：
 
 - **C1 = IN PROGRESS（已解冻，未通过）**；**A3 = ACCEPTED（用户人工验收；per-user NSIS）**；
-- **B3 Runtime Gate 仍 CLOSED**（仅 `text.normalize` 单工具例外）；**B4 未开放**；
+- **B3 Runtime Gate 默认 CLOSED**（仅 `text.normalize`；C1-only `c1.effect` 默认关闭）；**B4 未开放**；
 - C1 补齐工作面打开，但仍不注册第二个生产工具，除非另有 B3 明确决定；
 - P2-2 仅便携 ASAR；A3 已用实际未签名 NSIS 完成每用户安装/升级/卸载/重装验证；
 - 用户决定暂不购买正式签名证书；默认未签名 + SHA-256 清单，正式签名保留为可选环境变量路径。
@@ -88,7 +88,7 @@
 | P2-1 | P2 | 首个零副作用工具准入 | **DONE（首个 `text.normalize` 已注册；B3 单工具例外；未验收、未提交）** | P0-3/P1 完成；B3 Runtime Gate 单工具例外 | 已授权（“推进P2-1”） | B3R/B4；仅 `text.normalize` | [P2-1 报告](P2-1_FIRST_TOOL.md) / [tool-text-normalize.test.ts](../tests/tool-text-normalize.test.ts) |
 | P2-2 | P2 | Phase 7 安装包/asar | **DONE（便携 ASAR + 数据行为；系统安装器/签名未执行；未验收）** | C1/A3 未通过；用户有限授权 | 已授权（“授权进行P2-2”） | Phase 7 未通过 | [P2-2 报告](P2-2_PHASE7_PACKAGING_REPORT.md) / [ASAR 证据](evidence/p2-2/p22-asar-20261115a/evidence.json) |
 
-**P0-1、P0-2、P0-3、P1-1、P1-2、P2-1、P2-2 已完成代码/测试/证据；阶段均未验收。B3 Runtime Gate 仍关闭（仅 `text.normalize` 例外）；Phase 7 仅便携 ASAR，不是系统安装器/签名。** 当前没有已授权任务；系统安装器/签名/发布需另行授权。
+**P0-1、P0-2、P0-3、P1-1、P1-2、P2-1、P2-2 已完成代码/测试/证据；阶段均未验收。B3 Runtime Gate 默认关闭（仅 `text.normalize`；C1-only `c1.effect` 默认关闭）；Phase 7 仅便携 ASAR，不是系统安装器/签名。** 当前没有已授权任务；系统安装器/签名/发布需另行授权。
 
 ---
 
@@ -622,8 +622,8 @@ flowchart TD
   - `ExecutionJournalRepository` 新增 `commitWithAudit` / `failWithAudit`，完成/失败审计与 journal 同事务；
   - `ToolExecutor` 新增 `atomicAudit` 模式，完成审计失败时回滚 journal；`ToolRuntime` 启用；
   - 新增 `tests/c1-effect-closure.test.ts`：真实文件 effect 的成功、取消、超时、崩溃恢复/文件证据对账、审计失败回滚。
-- 验证：C1 测试 **8/8**；全量单元 **52 文件 / 978 项**；typecheck/Lint 通过。
-- 仍未完成：生产真实 effect 工具、分配前 Job Object 预分配探针已过但完整 lifecycle 未接入、真实并发 2、生产显式清理、独立复核与人工验收。
+- 验证：C1 生产 effect **6/6**、夹具 **8/8**；全量单元 **53 文件 / 984 项**；typecheck/Lint 通过。
+- 仍未完成：完整 lifecycle `launch()` 接入、真实并发 2、生产显式清理、独立复核与人工验收。
 - 门禁：C1 IN PROGRESS；B3 Runtime Gate 仍 CLOSED（仅 `text.normalize`）；B4 未开放。
 - 证据：[C1 补齐进展](C1_CLOSURE_REPORT.md)。
 
