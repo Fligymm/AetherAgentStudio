@@ -2,7 +2,7 @@
 
 **状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化模型工具循环、审批后模型续跑、pending turn 持久化/重启恢复、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。
 
-**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化模型工具循环、零权限工具调用/审批绑定、单个 pending model turn 的持久化恢复；不包含 Provider 原生 tool_calls、生产权限授予或 B4 通用工具门禁开放。
+**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化/Provider 原生工具循环、零权限工具调用/审批绑定、单个 pending model turn 的持久化恢复；不包含生产权限授予、并行多工具或 B4 通用工具门禁开放。
 
 ## 1. 目的
 
@@ -97,7 +97,7 @@ queued
 - `approval:list`：有界 pending/状态查询；
 - `approval:resolve`：仅接受 id + approved/denied；Main 动态签发单工具、低/中风险审批能力。
 - Runs 页只显示元数据/事件摘要，不显示 prompt/response 原文；
-- 无创建 Run 的 IPC，Runtime 尚未接入；审批队列目前不会由生产 Runtime 自动产生待办。
+- 已有 Run 创建/启动 IPC；审批队列由 Runtime 工具调用自动产生待办。
 
 ## 7. 测试
 
@@ -140,7 +140,7 @@ queued
 - 工具受 Agent `toolIds`、`maxToolCalls`、Policy 和 approval 约束；
 - 工具结果作为下一次模型输入，不写入 Run/Event；
 - 需要审批时 Run 进入 `awaiting_approval`；审批通过后 `run:resume-model` 完成工具并继续模型循环；
-- 这是结构化最小协议，不是 Provider 原生 tool_calls。
+- 结构化 JSON 协议仅作为无原生 tool_calls 时的回退；Provider 原生 `toolCalls` 优先。
 
 ## 11. pending turn 持久化与重启恢复
 

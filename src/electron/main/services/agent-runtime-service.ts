@@ -4,7 +4,7 @@ import {
   type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
 } from '../../../shared/run.js';
 import type { AgentDefinition } from '../../../shared/agent-definition.js';
-import type { ModelInvocationResult } from '../../../shared/model-invocation.js';
+import type { ModelInvocationResult, ModelToolDefinition } from '../../../shared/model-invocation.js';
 import type { Result } from '../../../shared/result.js';
 import { failure } from '../../../shared/result.js';
 import type { RunRepository } from '../database/run-repository.js';
@@ -23,8 +23,12 @@ export interface RuntimeToolInvoker {
 }
 
 export interface RuntimeModelInvoker {
-  invoke(input: { modelConfigId: string; prompt: string }, signal?: AbortSignal):
-  Promise<Result<ModelInvocationResult>>;
+  invoke(input: { modelConfigId: string; prompt: string; tools?: readonly ModelToolDefinition[] },
+    signal?: AbortSignal): Promise<Result<ModelInvocationResult>>;
+}
+
+export interface RuntimeToolCatalog {
+  definitions(toolIds: readonly string[]): readonly ModelToolDefinition[];
 }
 
 const PROMPT_LIMIT = 4096;
@@ -75,6 +79,7 @@ export class AgentRuntimeService {
     private readonly models: RuntimeModelInvoker,
     private readonly pending: PendingTurnStore,
     private readonly tools?: RuntimeToolInvoker,
+    private readonly catalog?: RuntimeToolCatalog,
   ) {}
 
   async run(input: unknown, signal?: AbortSignal, owner?: object): Promise<Result<RunRuntimeResult>> {
@@ -132,12 +137,26 @@ export class AgentRuntimeService {
       if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
       turnCount += 1;
       this.runs.appendEvent(runId, 'model_requested', 'model');
-      const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt },
-        controller.signal);
+      const toolDefinitions = this.catalog?.definitions(agent.toolIds) ?? [];
+      const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt,
+        ...(toolDefinitions.length === 0 ? {} : { tools: toolDefinitions }) },
+      controller.signal);
       if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
       if (!model.ok) return this.failed(runId, model.error.code, turnCount, toolCallCount);
       this.runs.appendEvent(runId, 'model_completed', 'completed');
-      const step = parseStep(model.data.text);
+      let step = parseStep(model.data.text);
+      if (model.data.toolCalls !== undefined && model.data.toolCalls.length > 0) {
+        if (model.data.toolCalls.length > 1) {
+          return this.failed(runId, 'MULTIPLE_TOOL_CALLS', turnCount, toolCallCount);
+        }
+        const call = model.data.toolCalls[0];
+        try {
+          const input: unknown = JSON.parse(call.arguments);
+          step = { type: 'tool', toolId: call.name, input };
+        } catch {
+          return this.failed(runId, 'INVALID_TOOL_ARGUMENTS', turnCount, toolCallCount);
+        }
+      }
       if (step === undefined || step.type === 'final') {
         const text = step?.type === 'final' ? step.text : model.data.text;
         this.runs.updateProgress(runId, turnCount, toolCallCount);

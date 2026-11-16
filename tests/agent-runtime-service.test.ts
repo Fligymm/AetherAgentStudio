@@ -149,6 +149,29 @@ describe('AgentRuntimeService', () => {
     ]);
   });
 
+  it('uses a provider-native tool call instead of structured text', async () => {
+    const model = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: { providerType: 'openai-compatible',
+        modelName: 'model', text: '', truncated: false, latencyMs: 1,
+        completedAt: new Date().toISOString(), toolCalls: [{ id: 'call-1', name: 'echo',
+          arguments: JSON.stringify({ value: 'native' }) }] } })
+      .mockResolvedValueOnce(success('native done'));
+    const tool = vi.fn().mockResolvedValue({ status: 'succeeded', requestId: 'x',
+      data: { echoed: 'native' } });
+    const catalog = { definitions: vi.fn(() => [{ name: 'echo', description: 'Echo',
+      inputSchema: { type: 'object', properties: { value: { type: 'string' } } } }]) };
+    const service = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: model } as never, pending, { execute: tool } as never, catalog as never);
+    const result = await service.run({ agentId: agent.id, prompt: 'native' });
+    expect(result).toMatchObject({ ok: true, data: { outputText: 'native done',
+      run: { status: 'succeeded', toolCallCount: 1 } } });
+    expect(model).toHaveBeenNthCalledWith(1, expect.objectContaining({ tools: [
+      expect.objectContaining({ name: 'echo' }),
+    ] }), expect.any(AbortSignal));
+    expect(tool).toHaveBeenCalledWith({ toolId: 'echo', input: { value: 'native' },
+      requestId: expect.any(String) }, undefined);
+  });
+
   it('continues the model loop after an approved tool', async () => {
     const approvalId = randomUUID();
     const model = vi.fn()
