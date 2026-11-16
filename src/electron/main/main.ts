@@ -18,18 +18,17 @@ import {
   settingsUpdateIpcRequestSchema, appSettingsSchema,
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
-  TOOL_LIST, TOOL_EXECUTE, toolListIpcRequestSchema, toolCatalogSchema,
-  toolExecuteIpcRequestSchema, toolExecutionResultSchema,
+  TOOL_LIST, TOOL_EXECUTE, TOOL_CANCEL, toolListIpcRequestSchema, toolCatalogSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
 import { modelCredentialResultSchema } from '../../shared/model-provider.js';
 import { createRequestHandler } from './ipc/handle-request.js';
 import { IpcFailure } from './ipc/handle-request.js';
+import { createToolCancelHandler, createToolExecuteHandler } from './ipc/tool-ipc.js';
 import { isTrustedSource, type IpcSource } from './ipc/trusted-source.js';
 import { installPagePolicy } from './page-policy.js';
 import { DatabaseManager } from './database/database-manager.js';
-import { DatabaseError } from './database/database-errors.js';
 import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
@@ -49,7 +48,8 @@ import { createProviderMap } from './providers/provider-adapters.js';
 import { NodeHttpTransport } from './providers/http-transport.js';
 import { createElectronCredentialStore } from './providers/electron-credential-store.js';
 import { policyReferenceExists } from './tools/policy-catalog.js';
-import { createToolRuntime, type ToolRuntime } from './tools/runtime.js';
+import type { ToolRuntime } from './tools/runtime.js';
+import { runStartup } from './startup.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -163,7 +163,9 @@ function createWindow(): void {
     },
   });
   managedWindows.add(window);
-  installPagePolicy(window.webContents, trustedTarget);
+  const contents = window.webContents;
+  installPagePolicy(contents, trustedTarget);
+  contents.once('destroyed', () => toolRuntime?.cancelOwner(contents));
   window.on('closed', () => managedWindows.delete(window));
 
   if (isDevelopment) {
@@ -363,47 +365,32 @@ ipcMain.handle(TOOL_LIST, createRequestHandler({
   },
   diagnose: (diagnostic) => console.warn('tool:list failed', diagnostic),
 }));
-ipcMain.handle(TOOL_EXECUTE, createRequestHandler({
-  ...agentRequestCommon,
-  requestSchema: toolExecuteIpcRequestSchema,
-  responseSchema: toolExecutionResultSchema,
-  execute: ([request]) => {
-    if (!toolRuntime) throw new IpcFailure('DATABASE_ERROR');
-    // The renderer never supplies context; Main issues a zero-permission identity.
-    return toolRuntime.execute(request);
-  },
+ipcMain.handle(TOOL_EXECUTE, createToolExecuteHandler({
+  isAllowed: agentRequestCommon.isAllowed,
+  runtime: () => toolRuntime,
   diagnose: (diagnostic) => console.warn('tool:execute failed', diagnostic),
+}));
+ipcMain.handle(TOOL_CANCEL, createToolCancelHandler({
+  isAllowed: agentRequestCommon.isAllowed,
+  runtime: () => toolRuntime,
+  diagnose: (diagnostic) => console.warn('tool:cancel failed', diagnostic),
 }));
 
 app.whenReady().then(async () => {
-  databaseManager = new DatabaseManager(app.getPath('userData'));
-  try {
-    await databaseManager.initialize();
-  } catch (error) {
-    const reason = error instanceof DatabaseError ? error.reason : 'UNKNOWN';
-    console.error(`Database initialization failed: ${reason}`);
-    // There is no window to trigger the normal all-windows-closed path.
-    // Explicitly enter Electron's normal quit lifecycle so the connection
-    // cleanup handler still runs and the process cannot remain resident.
-    app.quit();
-    return;
-  }
-  agentService = new AgentService(new AgentRepository(databaseManager, policyReferenceExists));
-  toolRuntime = createToolRuntime(databaseManager);
-  let recovery: ReturnType<ToolRuntime['recover']>;
-  try {
-    recovery = toolRuntime.recover();
-  } catch {
-    // A corrupt journal must not be treated as an empty journal or replayed.
-    console.error('Tool journal recovery failed');
-    app.quit();
-    return;
-  }
-  if (recovery.status === 'RECONCILE_REQUIRED') {
-    // Open intents may have produced external effects; never replay automatically.
-    console.warn(`Tool journal has ${recovery.intents.length} open intent(s); manual reconciliation required`);
-  }
-  const configurationRepository = new ConfigurationRepository(databaseManager);
+  const manager = new DatabaseManager(app.getPath('userData'));
+  databaseManager = manager;
+  const startup = await runStartup(manager, {
+    onDatabaseReady: (readyManager) => {
+      agentService = new AgentService(new AgentRepository(readyManager, policyReferenceExists));
+    },
+    quit: () => app.quit(),
+    warn: (message) => console.warn(message),
+    error: (message) => console.error(message),
+  });
+  // A quit startup must not create a window; both failure paths return here.
+  if (startup.status === 'quit') return;
+  toolRuntime = startup.toolRuntime;
+  const configurationRepository = new ConfigurationRepository(manager);
   configurationService = new ConfigurationService(configurationRepository);
   const credentialStore = createElectronCredentialStore();
   credentialService = new CredentialService(configurationRepository, credentialStore);
@@ -420,7 +407,11 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on('before-quit', () => databaseManager?.close());
+app.on('before-quit', () => {
+  // Cooperative stop before the database closes; in-flight effects remain unknown.
+  toolRuntime?.cancelAll();
+  databaseManager?.close();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

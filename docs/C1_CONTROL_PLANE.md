@@ -2,7 +2,9 @@
 
 **日期：** 2026-11-14（Asia/Shanghai；16:00 后补充）
 **范围：** 隔离实验控制面、`ToolExecutor` 类级 durable 路径，以及刚接入的 Main/IPC 默认拒绝 composition root；不是生产 Runtime、不是生产工具目录、不是 C1 验收、不是 A3 通过。
-**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试与 10 次数据库层矩阵；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，数据库损坏矩阵取得 **10/10 PASS**；另以预构建产物副本完成 10 对双实例重叠探针 **10/10 PASS**，两个 Electron 根在同一进程快照中同时存活。Main 现已实例化 `ToolRuntime`（空注册表、零权限 renderer 身份、`tool:list`/`tool:execute` 默认拒绝、启动 open-intent 只报告不重放），并新增 1 对完整隔离生命周期双实例重叠（`w20m-overlap-lifecycle-mwghfijt`，构建串行、无 Job Object，同一快照双 PID、两端 `STOPPED`/`MATCHED`/journal `COMPLETE`）；但生产工具目录仍为空，审计/effect 仍非原子，故仍不构成 C1 关闭。
+**结论：** C1 六项仍为 **部分实现**，`C1 = FAIL` 不变。后续把 `ExecutionJournalRepository` 可选注入 `ToolExecutor`，加入 requestId+身份上下文（subject/actor/permissions/policyVersion，不含临时 context id/expiresAt）幂等、intent/commit/fail、open-intent 启动检查、协作 signal/deadline 与调用者取消；新增数据库损坏 fail-closed 测试与 10 次数据库层矩阵；矩阵上限扩到 10 次、并发 2。修复 helper 启动超时后，10 次/并发 2 矩阵取得 **10/10 PASS**（8 正常 + 2 强制），Job Object 子进程残留注入矩阵取得 **10/10 PASS**，数据库损坏矩阵取得 **10/10 PASS**；另以预构建产物副本完成 10 对双实例重叠探针 **10/10 PASS**，两个 Electron 根在同一进程快照中同时存活。Main 现已实例化 `ToolRuntime`（默认空注册表、零权限 renderer 身份、`tool:list`/`tool:execute` 默认拒绝、启动 open-intent 只报告不重放），生产 Startup 仅在 P2-1 单工具例外下注册 `text.normalize`（零权限/零副作用纯函数）；并新增 1 对完整隔离生命周期双实例重叠（`w20m-overlap-lifecycle-mwghfijt`，构建串行、无 Job Object，同一快照双 PID、两端 `STOPPED`/`MATCHED`/journal `COMPLETE`）；但生产工具面仍只有一个同步纯函数，审计/effect 仍非原子，故仍不构成 C1 关闭。
+
+> **冻结（2026-11-15）：** 用户接受当前 `C1 = FAIL` 并冻结。本文件保留为失败基线，不再作为待补齐项；任何解冻或重新开工具面都需用户明确指示。
 
 ---
 
@@ -16,7 +18,7 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 - 第二次真实 W2-0 单次运行（`w20-mwg01w1q-dob3`），journal `COMPLETE`；
 - Job Object 单次运行（`w20-mwg18lbb-8ylr`）与 3 次矩阵（`w20m-mwg23zan-b5ao`），活动进程归零。
 
-未完成：生产 `ToolExecutor` 的审计/外部效果原子提交、真实 Runtime 的取消/超时、任意未注册 timer/promise 的强制检测、普通用户与安装包验证、人工验收，以及至少一个经评审的生产工具注册。Main/IPC composition root 已接入但默认空目录/零权限；Job Object、3 次矩阵、10 次/并发 2 矩阵、Job Object 残留注入、数据库层 10 次矩阵、Electron 启动数据库损坏矩阵、10 对双实例重叠探针与 1 对完整生命周期双实例已补；但 10 次矩阵并发只到 worker 级，Job Object 仍是 spawn 后分配，数据库矩阵不是完整构建/Job/journal 生命周期，预构建重叠探针无 Job/journal，完整生命周期双实例仅 1 对且构建串行/无 Job；不能证明 breakaway、Electron 内恢复或生产停止。因此不得用本文件关闭 C1。
+未完成：生产 `ToolExecutor` 的审计/外部效果原子提交、真实 Runtime 中已注册生产工具的取消/超时验证、任意未注册 timer/promise 的强制检测、生产显式残留清理、系统安装器/真实用户验证、人工验收，以及至少一个经评审的生产工具注册。P0-2 已补 `tool:cancel`/`timeoutMs` 与 requestId 注册表，但注册表仍为空，不能据此关闭 C1；P0-3 已补 Main-only 人工对账接口（证据/幂等/冲突/审计），但仍无真实 OS 证据与生产工具，不能据此关闭 C1；P1-1 已补单次临时标准用户/ACL 证据（非管理员启动、DB 可写、app/electron RX、userData/session M、无 Everyone），但未覆盖系统安装器/真实用户/失败注入，不能据此关闭 A3；P1-2 已补 timer/listener/promise/task/blocker 的测试探针矩阵，检测到四类残留但 `cleanedByApp=false`，只证明进程边界退出与阻塞现场保留，不证明生产清理；P2-2 仅补便携 ASAR 与数据行为，不是系统安装器/签名。Main/IPC composition root 已接入但默认空目录/零权限；Job Object、3 次矩阵、10 次/并发 2 矩阵、Job Object 残留注入、数据库层 10 次矩阵、Electron 启动数据库损坏矩阵、10 对双实例重叠探针与 1 对完整生命周期双实例已补；但 10 次矩阵并发只到 worker 级，Job Object 仍是 spawn 后分配，数据库矩阵不是完整构建/Job/journal 生命周期，预构建重叠探针无 Job/journal，完整生命周期双实例仅 1 对且构建串行/无 Job；不能证明 breakaway、Electron 内恢复或生产停止。因此不得用本文件关闭 C1。
 
 ---
 
@@ -120,12 +122,12 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 | C1 条目 | 本次新增 | 仍缺 | 状态 |
 |---|---|---|---|
 | 异常 thenable | 控制面分类测试；执行器 4 类 thenable × 3 阶段 | 真实 Electron Main 内异常 thenable 矩阵 | **部分实现** |
-| 持久审计与副作用原子性 | `ToolExecutor` 可选 `ExecutionJournalRepository`：effect 前 intent、返回后 commit/fail；审计失败保留已提交结果；Main `ToolRuntime` 已装配真实 journal/audit/approval | 审计写入与外部 effect 仍非原子；无补偿事务；生产工具目录为空 | **部分实现** |
-| 崩溃恢复与对账 | `recover()` 返回 `RECONCILE_REQUIRED` 与最多 1000 个 open intent；不自动重放；Main 启动时报告 open intents 并拒绝在损坏时继续 | 无真实崩溃注入、独立 OS 对账或自动/人工对账 UI | **部分实现** |
-| 幂等 | `requestId + toolId + input + identity context` 持久键（subject/actor/permissions/policyVersion，不含临时 id/expiresAt）；已提交结果在审批消费前 replay；open/conflict fail-closed；Main IPC 可传 requestId | 并发竞态下仍可能先消费审批再发现 `unknown`；无生产工具可验证 | **部分实现** |
+| 持久审计与副作用原子性 | `ToolExecutor` 可选 `ExecutionJournalRepository`：effect 前 intent、返回后 commit/fail；审计失败保留已提交结果；Main `ToolRuntime` 已装配真实 journal/audit/approval；P2-1 `text.normalize` 已产生 `ALLOWED`→`EXECUTED` 与 committed journal | 审计写入与外部 effect 仍非原子；无补偿事务；生产仅一个无副作用 sync 工具 | **部分实现** |
+| 崩溃恢复与对账 | `recover()` 返回 `RECONCILE_REQUIRED` 与最多 1000 个 open intent；不自动重放；Main 启动时报告 open intents 并拒绝在损坏时继续；P0-3 新增 Main-only `reconcileOpenIntent`（人工证据、固定 reason、幂等/冲突、事务内审计） | 无真实 OS 证据/崩溃注入/生产工具；无自动补偿或对账 UI；证据真实性由人工负责 | **部分实现** |
+| 幂等 | `requestId + toolId + input + identity context` 持久键（subject/actor/permissions/policyVersion，不含临时 id/expiresAt）；已提交结果在审批消费前 replay；open/conflict fail-closed；Main IPC 可传 requestId；P2-1 已验证同 requestId 冲突/重放 | 并发竞态下仍可能先消费审批再发现 `unknown`；仅一个 sync 纯函数可验证 | **部分实现** |
 | 未注册异步工作 | `AsyncWorkRegistry` 封口/拒绝/超时；`ToolExecutor` 仍只跟踪注册任务 | 生产执行路径无法检测绕过 registry 的工作 | **部分实现** |
-| 超时/取消 | `ToolExecutor` 接受 `AbortSignal`/`timeoutMs`；协作式传递；不协作的 work 被隔离但仍可能运行 | Main IPC 未提供取消/超时参数；同步工具不可抢占；无强制副作用停止 | **部分实现** |
-| 停止确认 | 2 次单次快照 + Job Object 活动进程归零 + 3 次矩阵 + 10 次/并发 2 矩阵 10/10 PASS + Job Object 子进程残留注入 10/10 PASS + 数据库层损坏矩阵 10/10 PASS + 10 对双实例重叠探针 10/10 PASS（预构建）+ Electron 启动数据库损坏矩阵 10/10 PASS + 完整生命周期双实例 1/1 对 PASS（串行构建、无 Job） | 并发矩阵仅 worker 级；完整生命周期双实例仅 1 对且构建串行/无 Job；breakaway/分配前逃逸、逐 handle 证明、普通用户/安装包；Electron 内残留注入 | **部分实现** |
+| 超时/取消 | `ToolExecutor` 接受 `AbortSignal`/`timeoutMs`；协作式传递；P0-2 新增 `tool:cancel`、`timeoutMs`、requestId 注册表与 sender 绑定；P2-1 `text.normalize` 接受 `timeoutMs` 但同步不可抢占 | 除一个同步纯函数外无生产工具；真实 Runtime 取消/超时效果未验证；同步工具不可抢占；无强制副作用停止 | **部分实现** |
+| 停止确认 | 2 次单次快照 + Job Object 活动进程归零 + 3 次矩阵 + 10 次/并发 2 矩阵 10/10 PASS + Job Object 子进程残留注入 10/10 PASS + 数据库层损坏矩阵 10/10 PASS + 10 对双实例重叠探针 10/10 PASS（预构建）+ Electron 启动数据库损坏矩阵 10/10 PASS + 完整生命周期双实例 1/1 对 PASS（串行构建、无 Job） | 并发矩阵仅 worker 级；完整生命周期双实例仅 1 对且构建串行/无 Job；breakaway/分配前逃逸、逐 handle 证明、安装包/失败注入；P1-2 仅测试探针检测/退出，无生产显式清理；P1-1 仅单次临时标准用户/ACL | **部分实现** |
 
 `C1 = FAIL`；`A3 = 未通过`。
 
@@ -160,8 +162,8 @@ C1 的关闭标准要求真实 Main 生命周期、生产工具执行路径、�
 
 ## 7. 关闭 C1 前必须完成
 
-1. 把 `ToolExecutor` 的 durable journal/幂等/取消接入 Main 的真实工具 composition root，并证明审计、外部效果、返回终态的非原子窗口有明确补偿/对账策略；当前 Main `ToolRuntime` 已装配，但注册表为空，尚无生产工具调用证据。
-2. 为生产 Runtime 提供可信取消与 deadline；验证取消后迟到结果不能产生成功返回或重复副作用。当前只覆盖协作式 async 工具，IPC 也尚未传递取消/超时；同步工具与不协作 work 不能被强制停止。
+1. 把 `ToolExecutor` 的 durable journal/幂等/取消接入 Main 的真实工具 composition root，并证明审计、外部效果、返回终态的非原子窗口有明确补偿/对账策略；当前 Main `ToolRuntime` 已装配，P2-1 已有一个零权限纯函数 `text.normalize` 的 handler/audit/journal 证据，但尚无真实副作用工具；P0-3 已提供 Main-only 人工对账接口，仍无真实 OS 证据或自动补偿。
+2. 为生产 Runtime 提供可信取消与 deadline；验证取消后迟到结果不能产生成功返回或重复副作用。P0-2 已把取消/超时接到 IPC 与 requestId 注册表，但当前只覆盖协作式 async 工具；生产仅 `text.normalize` 一个同步纯函数，真实 Runtime 取消效果尚未验证；同步工具与不协作 work 不能被强制停止。
 3. 把现有 Job Object 计数升级为分配前无逃逸/无 breakaway 的证明，覆盖正常关闭、超时、强杀、子进程残留注入。
 4. 重复 ≥10 次、真正并发 2 实例、异常/崩溃/数据库损坏矩阵；10 次/并发 2 矩阵已 10/10 PASS，但并发只到 worker 级、run 窗口未稳定重叠；双实例重叠探针已 10/10 对 PASS，但使用预构建副本、无 Job/journal/停止分类；完整生命周期双实例 1/1 对 PASS，但仅 1 对、构建串行、无 Job；Job Object 子进程残留注入已 10/10 PASS，但不在 Electron 生命周期内；数据库层损坏矩阵 10/10 PASS、Electron 启动数据库损坏矩阵 10/10 PASS，但都不是完整构建/Job/journal 生命周期。
 5. 原始证据 + 独立复核 + 人工验收；脚本返回值不得自行放行。
@@ -251,7 +253,9 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 - `tool:execute` 对未知工具返回 `invalid / POLICY_ERROR`，并写审计；未来工具必须声明 permission，且不能由 renderer 注入身份；
 - 启动时只调用 `journal.recover()`；open intent 以固定计数日志提示人工对账，**不自动重放**；损坏/读取失败则退出，不把空结果当恢复；
 - `toolExecutionResultSchema` 固定状态/原因/结果外壳，但 `data` 仍是 `unknown`；执行器只放 `projectOutput` 结果，schema 本身**不**保证脱敏，注册工具前必须逐工具评审投影输出；
-- **未完成：** 生产工具目录仍为空，所以 IPC 只是默认拒绝路径，不是生产工具调用；审计与外部 effect 仍非原子；`result_json` 仍是投影输出明文（16 KiB 上限），尚未加密/分类，注册工具时必须以 `projectOutput` 禁止秘密；没有补偿事务；IPC 未提供取消/超时参数。
+- `tool:cancel` 按 Main 侧 `requestId` 与同一 `event.sender` 定位；`timeoutMs` 有界传入执行器；取消/超时为协作式，窗口销毁/退出会取消该 owner 的调用；生产仅 `text.normalize` 一个同步纯函数，真实 effect 取消未验证；
+- P0-3 新增 Main-only `ReconciliationService`：`tool:reconcile` 能力、strict 证据输入、`present`/`absent` 均关闭为 `failed` 固定 reason、`unknown` 保持 open；journal 更新与审计同一事务；不新增 IPC/preload、不自动重放/补偿；
+- **未完成：** 生产工具目录仍为空，所以 IPC 只是默认拒绝路径，不是生产工具调用；审计与外部 effect 仍非原子；`result_json` 仍是投影输出明文（16 KiB 上限），尚未加密/分类，注册工具时必须以 `projectOutput` 禁止秘密；没有自动补偿事务；IPC 已提供取消/超时参数，但缺少生产工具上的真实取消/超时证据；对账证据真实性由人工负责，尚无真实 OS 对账/崩溃注入。
 
 Electron 启动数据库损坏矩阵新增 `scripts/isolation/electron-database-startup-matrix.mjs`：每个 case 使用独立预构建应用根和 `userData`，写入 6 类损坏后再启动真实 `electron.exe`；10/10 均以 `Database initialization failed: OPEN_FAILED` 在窗口创建前退出，无存活 PID，文件/目录不变（`w20m-db-lifecycle-mwger63v`）。**限制：** 预构建副本、无 Job Object/journal/完整构建、未证明恢复/对账；`DevToolsActivePort` 是浏览器级文件，不能证明窗口存在或不存在。
 
@@ -267,4 +271,4 @@ Electron 启动数据库损坏矩阵新增 `scripts/isolation/electron-database-
 
 ### 8.8 判定
 
-`C1 = FAIL`、`A3 = 未通过` 不变。Main 已装配 `ToolRuntime` 和默认拒绝 IPC，启动恢复只报告不重放；10 次矩阵、Job Object 残留注入、数据库层损坏矩阵、Electron 启动数据库损坏矩阵、双实例重叠探针与完整生命周期双实例 1 对分别增强了重复停止、后代清理、损坏拒绝、Electron 启动 fail-closed 和**同一快照双实例存活**的证据；但 10 次矩阵仍只到 worker 级，完整生命周期双实例仅 1 对且构建串行/无 Job，预构建探针无 Job/journal，Job Object/数据库矩阵不在完整 Electron 生命周期内，生产工具目录为空，审计/effect 仍非原子，且仍缺 Electron 内残留注入、普通用户/安装包和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。
+`C1 = FAIL`、`A3 = 未通过` 不变。Main 已装配 `ToolRuntime` 和默认拒绝 IPC，启动恢复只报告不重放；10 次矩阵、Job Object 残留注入、数据库层损坏矩阵、Electron 启动数据库损坏矩阵、双实例重叠探针与完整生命周期双实例 1 对分别增强了重复停止、后代清理、损坏拒绝、Electron 启动 fail-closed 和**同一快照双实例存活**的证据；P1-1 补了单次临时标准用户/ACL 证据；P1-2 补了残留检测/退出矩阵；P2-1 补了首个零权限纯函数工具及 handler/audit/journal 证据；P2-2 补了便携 ASAR/数据行为；但 10 次矩阵仍只到 worker 级，完整生命周期双实例仅 1 对且构建串行/无 Job，预构建探针无 Job/journal，Job Object/数据库矩阵不在完整 Electron 生命周期内，生产工具面只有一个 sync 纯函数，审计/effect 仍非原子，P1-2 的四类残留未被生产显式清理，且仍缺系统安装器/真实用户/失败注入和人工验收。不得据此关闭 C1/A3，也不得进入 B4/Runtime。

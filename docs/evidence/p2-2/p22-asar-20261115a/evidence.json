@@ -1,0 +1,206 @@
+{
+  "schema": "aas-p2-2-portable-asar/1",
+  "generatedAt": "2026-11-15T06:34:59.570Z",
+  "result": "PASS_PORTABLE_ASAR_DATA_BEHAVIOUR",
+  "packageVersion": "0.1.0",
+  "upgradeVersion": "0.1.0-upgrade",
+  "electronVersion": "44.9.0",
+  "win32": true,
+  "artifacts": {
+    "asarV1": {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\aether-agent-studio-0.1.0.asar",
+      "size": 4005949,
+      "sha256": "f24d0e241acb7e50ac852354fade1df3c1e09841189983f0f4587efe3b4b8e83",
+      "manifest": {
+        "name": "aether-agent-studio",
+        "version": "0.1.0",
+        "private": true,
+        "type": "module",
+        "main": "dist-electron/electron/main/main.js"
+      }
+    },
+    "asarV2": {
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\aether-agent-studio-0.1.0-upgrade.asar",
+      "size": 4005957,
+      "sha256": "341c573158da4344ea26dee69dd57a57d6667d5afdc350336ec18504b21f2154",
+      "manifest": {
+        "name": "aether-agent-studio",
+        "version": "0.1.0-upgrade",
+        "private": true,
+        "type": "module",
+        "main": "dist-electron/electron/main/main.js"
+      }
+    },
+    "portableRoot": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\portable-v1",
+    "executable": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\portable-v1\\AetherAgentStudio.exe",
+    "installer": false,
+    "signed": false,
+    "systemInstall": false,
+    "systemRegistry": false,
+    "uninstaller": false
+  },
+  "asar": {
+    "v1Entries": 598,
+    "v2Entries": 598,
+    "v1Forbidden": [],
+    "v2Forbidden": [],
+    "v1HasRenderer": true,
+    "v1HasMain": true,
+    "v1HasPreload": true,
+    "v1HasZod": true,
+    "manifestMinimal": true
+  },
+  "clean": {
+    "label": "clean-install",
+    "profile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-clean",
+    "port": 59041,
+    "pageSeen": true,
+    "appInfo": {
+      "ok": true,
+      "data": {
+        "name": "Aether Agent Studio",
+        "version": "0.1.0"
+      }
+    },
+    "close": {
+      "requested": true,
+      "reason": "DEVTOOLS_CLOSE_200"
+    },
+    "forced": false,
+    "exitCode": 0,
+    "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-clean\\data\\aether.sqlite",
+    "databaseState": {
+      "present": true,
+      "size": 94208,
+      "integrity": "ok",
+      "userVersion": 6,
+      "markerPresent": false,
+      "marker": null
+    },
+    "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:59041/devtools/browser/68a68bcb-95df-46b6-acf5-bd2bb9bcecea\r\n"
+  },
+  "markedDatabase": {
+    "present": true,
+    "size": 102400,
+    "integrity": "ok",
+    "userVersion": 6,
+    "markerPresent": true,
+    "marker": "retained-across-upgrade-uninstall-reinstall"
+  },
+  "upgrade": {
+    "label": "upgrade",
+    "profile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-clean",
+    "port": 61916,
+    "pageSeen": true,
+    "appInfo": {
+      "ok": true,
+      "data": {
+        "name": "Aether Agent Studio",
+        "version": "0.1.0-upgrade"
+      }
+    },
+    "close": {
+      "requested": true,
+      "reason": "DEVTOOLS_CLOSE_200"
+    },
+    "forced": false,
+    "exitCode": 0,
+    "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-clean\\data\\aether.sqlite",
+    "databaseState": {
+      "present": true,
+      "size": 102400,
+      "integrity": "ok",
+      "userVersion": 6,
+      "markerPresent": true,
+      "marker": "retained-across-upgrade-uninstall-reinstall"
+    },
+    "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:61916/devtools/browser/fb35a5cd-c0cd-420f-89bf-bb9e3afb2651\r\n"
+  },
+  "uninstall": {
+    "appRootRemoved": true,
+    "profileRemains": true,
+    "databaseState": {
+      "present": true,
+      "size": 102400,
+      "integrity": "ok",
+      "userVersion": 6,
+      "markerPresent": true,
+      "marker": "retained-across-upgrade-uninstall-reinstall"
+    }
+  },
+  "reinstall": {
+    "label": "reinstall",
+    "profile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-clean",
+    "port": 52439,
+    "pageSeen": true,
+    "appInfo": {
+      "ok": true,
+      "data": {
+        "name": "Aether Agent Studio",
+        "version": "0.1.0-upgrade"
+      }
+    },
+    "close": {
+      "requested": true,
+      "reason": "DEVTOOLS_CLOSE_200"
+    },
+    "forced": false,
+    "exitCode": 0,
+    "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-clean\\data\\aether.sqlite",
+    "databaseState": {
+      "present": true,
+      "size": 102400,
+      "integrity": "ok",
+      "userVersion": 6,
+      "markerPresent": true,
+      "marker": "retained-across-upgrade-uninstall-reinstall"
+    },
+    "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:52439/devtools/browser/7b9ee7fd-cac1-47b3-bd1b-c87a177b839b\r\n"
+  },
+  "cleanReinstall": {
+    "label": "fresh-reinstall",
+    "profile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-fresh",
+    "port": 64807,
+    "pageSeen": true,
+    "appInfo": {
+      "ok": true,
+      "data": {
+        "name": "Aether Agent Studio",
+        "version": "0.1.0-upgrade"
+      }
+    },
+    "close": {
+      "requested": true,
+      "reason": "DEVTOOLS_CLOSE_200"
+    },
+    "forced": false,
+    "exitCode": 0,
+    "database": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\aas-p2-2-PQLfPx\\profile-fresh\\data\\aether.sqlite",
+    "databaseState": {
+      "present": true,
+      "size": 94208,
+      "integrity": "ok",
+      "userVersion": 6,
+      "markerPresent": false,
+      "marker": null
+    },
+    "stderrTail": "\r\n\r\nDevTools listening on ws://127.0.0.1:64807/devtools/browser/4310a7dd-207f-4c4b-9cde-06001ea73af0\r\n"
+  },
+  "freshDatabase": {
+    "present": true,
+    "size": 94208,
+    "integrity": "ok",
+    "userVersion": 6,
+    "markerPresent": false,
+    "marker": null
+  },
+  "limitations": [
+    "portable resources/app.asar directory, not an NSIS/MSI installer",
+    "no Program Files, registry, Start Menu, service or system uninstaller",
+    "unsigned; signing and publishing were not approved or attempted",
+    "app root removal simulates uninstall; userData profile is outside the app root",
+    "upgrade changes the packaged version, not a new DB schema migration",
+    "one version pair and a single run per phase",
+    "real user profile/credentials and code signing are not used"
+  ]
+}

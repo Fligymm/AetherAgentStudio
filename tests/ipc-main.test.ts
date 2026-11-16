@@ -109,7 +109,7 @@ describe('Main request boundary', () => {
   it('runs a valid request and validates its output', async () => {
     const test = handler();
     expect(await test.invoke(test.event)).toEqual({ ok: true, data: info });
-    expect(test.execute).toHaveBeenCalledExactlyOnceWith([]);
+    expect(test.execute).toHaveBeenCalledExactlyOnceWith([], test.event);
     expect(test.diagnose).not.toHaveBeenCalled();
   });
 

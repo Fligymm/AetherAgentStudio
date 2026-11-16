@@ -132,10 +132,10 @@ describe('durable ToolExecutor journal', () => {
       externalOutcome: 'unknown', executionCompleted: false, journalStatus: 'unknown' });
     expect(test.run).not.toHaveBeenCalled();
     expect(test.journal.find(requestId)?.state).toBe('intent');
-    expect(test.journal.reconcile(requestId, 'failed', 'EXECUTION_FAILED')).toBe(true);
+    expect(test.journal.reconcileOpenIntent(requestId, 'effect_absent')).toBe(true);
     const afterReconcile = await test.executor.execute(request());
     expect(afterReconcile.status).toBe('failed');
-    if (afterReconcile.status === 'failed') expect(afterReconcile.reason).toBe('EXECUTION_FAILED');
+    if (afterReconcile.status === 'failed') expect(afterReconcile.reason).toBe('RECONCILED_EFFECT_ABSENT');
     expect(test.run).not.toHaveBeenCalled();
   });
 

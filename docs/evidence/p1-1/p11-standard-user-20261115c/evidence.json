@@ -1,0 +1,96 @@
+{
+  "schema": "aas-p1-1-standard-user-acl/1",
+  "generatedAt": "2026-11-15T04:45:48.255Z",
+  "result": "PASS",
+  "reason": "STANDARD_USER_STARTUP_AND_ACL_OBSERVED",
+  "account": {
+    "account": "desktop-g4eaacd\\aetherp11sb15ade8d",
+    "userSid": "S-1-5-21-1057037829-2365013125-914412052-1009",
+    "admin": false,
+    "highIntegrity": false,
+    "mediumIntegrity": true,
+    "usersGroup": true
+  },
+  "root": "C:\\Users\\Public\\aether-p11-b15ade8d\\app",
+  "config": {
+    "runId": "p11-82b1f060",
+    "root": "C:\\Users\\Public\\aether-p11-b15ade8d\\app",
+    "userData": "C:\\Users\\Public\\aether-p11-b15ade8d\\app\\userData",
+    "sessionData": "C:\\Users\\Public\\aether-p11-b15ade8d\\app\\sessionData",
+    "database": "C:\\Users\\Public\\aether-p11-b15ade8d\\app\\userData\\data\\aether.sqlite"
+  },
+  "checks": {
+    "standardUser": true,
+    "appReadOnly": true,
+    "electronReadOnly": true,
+    "userDataWritable": true,
+    "sessionDataWritable": true,
+    "noBroadAcl": true,
+    "databasePresent": true,
+    "databaseWritable": true,
+    "databaseAclWritable": true,
+    "databaseAclNoBroad": true,
+    "pageSeen": true,
+    "cleanExit": true
+  },
+  "startup": {
+    "portObserved": true,
+    "pageSeen": true,
+    "reason": "DEVTOOLS_CLOSE_200",
+    "forced": false,
+    "exitCode": 0,
+    "signal": null
+  },
+  "database": {
+    "present": true,
+    "size": 94208,
+    "integrity": "ok",
+    "writable": true
+  },
+  "databaseAfterClose": {
+    "present": true,
+    "size": 98304,
+    "integrity": "ok",
+    "writable": true
+  },
+  "acl": {
+    "app": {
+      "named": "C:\\Users\\Public\\aether-p11-b15ade8d\\app DESKTOP-G4EAACD\\AetherP11Sb15ade8d:(OI)(CI)(RX)\n                                        NT AUTHORITY\\SYSTEM:(OI)(CI)(F)\n                                        BUILTIN\\Administrators:(OI)(CI)(F)"
+    },
+    "electron": {
+      "named": "C:\\Users\\Public\\aether-p11-b15ade8d\\electron DESKTOP-G4EAACD\\AetherP11Sb15ade8d:(OI)(CI)(RX)\n                                             NT AUTHORITY\\SYSTEM:(OI)(CI)(F)\n                                             BUILTIN\\Administrators:(OI)(CI)(F)"
+    },
+    "userData": {
+      "named": "C:\\Users\\Public\\aether-p11-b15ade8d\\app\\userData DESKTOP-G4EAACD\\AetherP11Sb15ade8d:(OI)(CI)(M)\n                                                 NT AUTHORITY\\SYSTEM:(OI)(CI)(F)\n                                                 BUILTIN\\Administrators:(OI)(CI)(F)"
+    },
+    "sessionData": {
+      "named": "C:\\Users\\Public\\aether-p11-b15ade8d\\app\\sessionData DESKTOP-G4EAACD\\AetherP11Sb15ade8d:(OI)(CI)(M)\n                                                    NT AUTHORITY\\SYSTEM:(OI)(CI)(F)\n                                                    BUILTIN\\Administrators:(OI)(CI)(F)"
+    },
+    "database": {
+      "named": "C:\\Users\\Public\\aether-p11-b15ade8d\\app\\userData\\data\\aether.sqlite DESKTOP-G4EAACD\\AetherP11Sb15ade8d:(I)(M)\n                                                                    NT AUTHORITY\\SYSTEM:(I)(F)\n                                                                    BUILTIN\\Administrators:(I)(F)"
+    }
+  },
+  "credentials": {
+    "path": "userData/credentials.json",
+    "present": false,
+    "contentRead": false
+  },
+  "profile": {
+    "entries": [
+      {
+        "name": "data",
+        "directory": true
+      }
+    ],
+    "logDirectoryPresent": false
+  },
+  "stderrTail": "\r\nDevTools listening on ws://127.0.0.1:55164/devtools/browser/f707b7bf-b595-48c2-8c18-7d844bb226d0\r\n",
+  "stdoutTail": "\r\n",
+  "limitations": [
+    "isolated prebuilt app copy; not an installer, Program Files or signed-release ACL proof",
+    "temporary standard local user; not a real user profile or real user data",
+    "no credential save/login was exercised; absence of credentials.json is expected",
+    "--no-sandbox disables Chromium OS sandbox in this probe",
+    "single launch, not a crash/reboot or lifecycle matrix"
+  ]
+}

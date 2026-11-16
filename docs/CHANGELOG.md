@@ -2,6 +2,94 @@
 
 ## Unreleased
 
+### 2026-11-15 / v0.1.0 未签名发布准备
+
+- 建立 `release/v0.1.0/` 暂存目录，仅包含 0.1.0 安装器、blockmap、`SHA256SUMS.txt`、`RELEASE_NOTES.md`、`release.json`。
+- 生成并验证 2 项 SHA-256 清单；安装器 `NotSigned`。
+- 新增 [v0.1.0 release notes](releases/v0.1.0.md)。
+- 未提交/推送/创建 tag/发布 Release。
+
+### 2026-11-15 / Windows 构建签名策略：默认未签名 + SHA-256
+
+- 用户决定暂不购买正式代码签名证书；默认生成未签名 NSIS；**2026-11-15 人工验收通过该策略**。
+- `scripts/electron-build-installer.mjs` 新增 `AAS_CODE_SIGNING` 显式开关；请求签名但无证书时 fail-closed。
+- 新增 `generate-sha256.mjs` / `verify-sha256.mjs`；`build:installer` 自动生成并验证 `release/SHA256SUMS.txt`。
+- 安装器/应用均 `NotSigned`；SHA256SUMS 4 项验证通过，篡改检测通过。
+- Win11 VM 标准用户安装 74 文件并启动成功。
+- 正式签名保留为未来可选路径；未提交/推送/发布。
+
+### 2026-11-15 / A3 人工验收通过；签名/发布批准（后由签名策略调整取代）
+
+- 用户人工验收通过 **A3（per-user NSIS 安装形态）**；A3 记为 **ACCEPTED**；C1 仍 **FAIL（冻结）**。
+- 用户批准签名/发布；当前证书库无代码签名证书，`CSC_LINK`/Azure Trusted Signing 未配置，签名/发布尚未执行。
+- 下一任务：签名/发布 RC（需提供 PFX+密码或 Azure Trusted Signing/硬件令牌；建议 `v0.1.0` + GitHub Releases）。
+- 未签名 NSIS 与 VM 安装矩阵证据保留在 [A3/Phase 7 记录](A3_PHASE7_INSTALLER_PLAN.md)。
+
+### 2026-11-15 / C1/A3 冻结、中文显示与 A3/Phase 7 尝试
+
+- 用户接受当前 **C1/A3 失败并冻结**；在明确解冻前不继续 C1/A3 功能、不注册第二工具、不进入 B4。
+- 新增生产默认 **zh-CN 显示适配层**（`src/renderer/i18n-zh.ts`）与 `index.html lang="zh-CN"`；覆盖导航、页面、表单、错误、确认框与可访问性属性；测试环境保持英文以复用既有断言。
+- 新增 5 项适配测试 + 1 项中文渲染测试；单元 **51 文件/970 项**；build/typecheck/lint 通过。
+- A3/Phase 7：通过 npmmirror NSIS 工具缓存完成本地未签名 NSIS 编译；在 VirtualBox 7.2.22/Win11 VM 中以标准用户 `aas\fligymm` 完成每用户目录 74 文件全新安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；安装器 SHA-256 分别为 `1E0FE3…`（0.1.0）与 `7B9058…`（0.1.1）。
+- **未做 Program Files/per-machine、快捷方式、ACL、签名/发布、人工验收；A3 仍 NOT PASSED（冻结）、Phase 7 未验收。**
+
+### 2026-11-15 / P2-2 便携 ASAR 与数据行为（Phase 7 未通过）
+
+- 新增 `@electron/asar@4.3.2`、`scripts/electron-p2-2-packaging.mjs` 与 `test:electron-p2-2`：生成 v1/v2 ASAR 便携目录，验证干净启动、同 profile 升级、删除应用根、重装和全新 profile。
+- 结果 `PASS_PORTABLE_ASAR_DATA_BEHAVIOUR`：ASAR v1 `f24d0e24…b8e83`/4,005,949 B，v2 `341c5731…f2154`/4,005,957 B；ASAR 禁止路径 0；升级版本 `0.1.0-upgrade`；DB 标记跨升级/卸载/重装保留；全新 profile 重新初始化。
+- **未构建/运行系统安装器，未签名、未发布**；无 Program Files/注册表/开始菜单/服务写入。
+- 新增 [P2-2 报告](P2-2_PHASE7_PACKAGING_REPORT.md) 与 [证据](evidence/p2-2/p22-asar-20261115a/evidence.json)；P2-2 helper **3 项**、隔离 **198 项**、单元 **49 文件/964 项**、typecheck/lint 通过。
+- `Phase 7` 仍未通过；`C1/A3` 不变；P2-1 仍是唯一工具例外。
+
+### 2026-11-15 / P2-1 首个零副作用工具（B3 单工具例外）
+
+- 新增 `text.normalize`：零权限、零审批、low risk、同步纯函数；输入 ≤4 KiB、输出 ≤8 KiB；拒绝 C0 控制字符；`projectOutput` 只返回 `{ text }`。
+- 生产 Startup 以 `builtins: true` 注册唯一工具；默认 `createToolRuntime` 仍为空。Tools 页只读展示 catalog，不提供执行按钮。
+- 新增 6 项 P2-1 测试：真实 tool IPC handler、成功 Audit/Journal、重复 requestId 冲突/重放、未知/缺权限/非法输入、timeout 选项；单元 **49 文件/964 项**，隔离 **198 项**回归；两套 typecheck、lint 退出 0。
+- 新增 [P2-1 报告](P2-1_FIRST_TOOL.md)；`C1` 仍 FAIL、`A3` 未通过、B3 Runtime Gate 仍关闭（仅此单工具例外）。
+
+### 2026-11-15 / P1-2 Electron 内残留注入矩阵（门禁未变）
+
+- 新增测试探针与 6 变体隔离矩阵：control、timer、listener、promise、task、blocker；在隔离副本中动态注入，记录 before-quit/will-quit/exit。
+- 结果 **PASS_WITH_OBSERVED_CLEANUP_GAP**：control 无残留/退出 0；四类残留被探针检测到，进程仍退出 0 但 `cleanedByApp=false`；blocker 阻止退出，强制终止并保留现场。
+- 新增 [P1-2 报告](P1-2_ELECTRON_RESIDUE_REPORT.md) 与 [证据](evidence/p1-2/p12-residue-20261115a/evidence.json)；隔离 **198 项**、单元 **48 文件/957 项**、typecheck/lint 通过。
+- 探针检测不等于生产显式清理；`A3` 仍 NOT PASSED、`C1` 仍 FAIL；未改生产代码/IPC/preload/工具。
+
+### 2026-11-15 / P1-1 非管理员与 ACL 证据（门禁未变）
+
+- 新增一次性标准用户/ACL 探针：临时本地用户（Users/Medium，非管理员）启动预构建应用副本，检查 app/electron 只读、userData/sessionData 可写、DB 可写、无 `Everyone` F/M。
+- 结果 **PASS（探针级）**：DevTools file 页面出现并正常关闭，退出码 0；DB 94,208 字节、`integrity_check=ok`；凭据/文件日志未创建。
+- 新增 [P1-1 报告](P1-1_STANDARD_USER_ACL_REPORT.md) 与 [证据](evidence/p1-1/p11-standard-user-20261115c/evidence.json)；隔离 **194 项**、单元 **48 文件/957 项**、typecheck/lint 通过。
+- 临时用户/profile/隔离根已清理；`A3` 仍 NOT PASSED、`C1` 仍 FAIL；未执行失败注入、安装包、真实用户或人工验收。
+
+### 2026-11-14 / P0-3 对账与补偿策略（门禁未变）
+
+- 新增 Main-only `ReconciliationService`：按独立人工证据关闭 open intent，校验 `tool:reconcile` 能力，不新增 IPC/preload。
+- `effect_present`/`effect_absent` 均关闭为 `failed` 固定 reason，禁止把未知对账成可 replay 的 `committed`；`unknown` 保持 `intent`。
+- journal 更新与审计插入在同一 SQLite 事务；审计失败回滚。重复同 outcome 幂等，相反 outcome 冲突，损坏/未授权/不存在均留痕。
+- 新增设计文档 [W2_P0-3_RECONCILIATION.md](W2_P0-3_RECONCILIATION.md)；测试 **48 文件 / 957 项**；`C1` 仍 FAIL，未注册生产工具。
+
+### 2026-11-14 / P0-2 工具取消与超时 IPC 合同（门禁未变）
+
+- 新增 `tool:cancel`、`timeoutMs` 与 `cancelTool` preload API；Main 按 `requestId` + sender 维护 in-flight 注册表，取消/超时透传 `AbortSignal`。
+- 新增 `ToolInvocationRegistry` 与 `tool-ipc` handler；同一 requestId 并发执行 fail-closed；窗口销毁/退出协作取消。
+- 测试：**46 文件 / 943 项**；取消 journal 为 `failed/EXECUTION_CANCELLED`，超时为 `failed/EXECUTION_TIMED_OUT`；late result 不改写终态。
+- 判定：`C1` 仍 **FAIL**；A3/B3 Runtime Gate 不变；未注册工具、未改依赖/迁移；未推送/PR/合并。
+
+### 2026-11-14 / P0-1 Main 启动恢复装配合同（门禁未变）
+
+- 新增 `src/electron/main/startup.ts`：把数据库初始化失败、ToolRuntime 创建、journal recover 失败、open intent 报告提取为可注入的 `runStartup(manager, hooks)`；`main.ts` 改为薄调用，窗口仍只在 `ready` 后创建。
+- 新增 `tests/main-startup.test.ts` 5 项：空目录、open intent 只报告不重放、损坏 journal 退出、数据库初始化失败退出、超过 1000 open intent 截断退出。
+- 验证：定向 5/5；全量 **44 文件 / 925 项**；两套 typecheck、Lint 退出 0；`git diff --check` 0。
+- 判定：`C1 = FAIL`、`A3 未通过`、B3 Runtime Gate 关闭不变；未注册工具、未改 IPC/依赖/迁移；未推送/PR/合并。
+
+### 2026-11-14 / W2 执行版任务推进书建立（门禁未变）
+
+- 新增 `docs/W2_TASKBOOK.md` V1.0：按 2026-11-14 只读审查建立任务状态板、7 张任务卡、依赖图与“每次推进后更新”规则；P0-1 为下一项，其余任务明确 BLOCKED 条件。
+- 更新 `docs/任务推进书.md` V1.6→V1.7（W2 执行版入口、Wave 2 标注 BLOCKED、C1 计数七项）、README 两处入口、`docs/PROJECT_STATUS.json` 的 `next`、开发台账 TRACK-039；修正一处 Job Object 证据链接。
+- 判定：`C1 = FAIL`、`A3 未通过`、B3 Runtime Gate 关闭不变；未注册工具、未改业务代码/测试/依赖/迁移/IPC、未推送/PR/合并。
+- 验证：Vitest 43 文件/920 项、两套 typecheck、Lint 退出 0；`git diff --check` 0；本地链接检查通过。
+
 ### 2026-11-14 / 10 次并发矩阵修复为 10/10 PASS（C1 仍 FAIL）
 
 - 修复 `JOB_OBJECT_HELPER_TIMEOUT`：矩阵进程内串行化 Job Object helper 启动，串行化隔离 Vite 构建（Electron 生命周期仍由 2 个 worker 调度），helper 启动上限 60 s；新增矩阵限制 `concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds`。

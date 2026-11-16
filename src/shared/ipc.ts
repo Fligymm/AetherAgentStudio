@@ -110,6 +110,7 @@ export const modelInvocationCancelIpcRequestSchema = z.tuple([
 export const modelInvocationCancelIpcResultSchema = resultSchema(z.null());
 export const TOOL_LIST = 'tool:list';
 export const TOOL_EXECUTE = 'tool:execute';
+export const TOOL_CANCEL = 'tool:cancel';
 export const toolRiskLevelSchema = z.enum(['low', 'medium', 'high', 'critical']);
 export const toolCatalogEntrySchema = z.strictObject({
   id: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/).max(100),
@@ -127,6 +128,7 @@ export const toolExecuteIpcRequestSchema = z.tuple([z.strictObject({
   toolId: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/).max(100),
   input: z.unknown(),
   requestId: z.uuid().optional(),
+  timeoutMs: z.number().int().min(1).max(300_000).optional(),
 })]);
 export const toolExecutionResultSchema = z.strictObject({
   status: z.enum(['succeeded', 'awaiting_approval', 'denied', 'invalid', 'failed']),
@@ -141,9 +143,15 @@ export const toolExecutionResultSchema = z.strictObject({
   journalStatus: z.enum(['not_configured', 'committed', 'failed', 'unknown']).optional(),
 });
 export const toolExecuteIpcResultSchema = resultSchema(toolExecutionResultSchema);
+export const toolCancelStatusSchema = z.enum(['cancelled', 'already_cancelled', 'not_found']);
+export const toolCancelPayloadSchema = z.strictObject({ status: toolCancelStatusSchema });
+export const toolCancelIpcRequestSchema = z.tuple([z.strictObject({ requestId: z.uuid() })]);
+export const toolCancelIpcResultSchema = resultSchema(toolCancelPayloadSchema);
 
 export type ToolCatalogEntry = z.infer<typeof toolCatalogEntrySchema>;
 export type ToolExecutionResult = z.infer<typeof toolExecutionResultSchema>;
+export type ToolCancelStatus = z.infer<typeof toolCancelStatusSchema>;
+export type ToolCancelPayload = z.infer<typeof toolCancelPayloadSchema>;
 
 export interface AetherAPI {
   getAppInfo: () => Promise<Result<AppInfo>>;
@@ -168,4 +176,5 @@ export interface AetherAPI {
   cancelModelInvocation: (request: unknown) => Promise<Result<null>>;
   listTools: () => Promise<Result<ToolCatalogEntry[]>>;
   executeTool: (request: unknown) => Promise<Result<ToolExecutionResult>>;
+  cancelTool: (request: unknown) => Promise<Result<ToolCancelPayload>>;
 }

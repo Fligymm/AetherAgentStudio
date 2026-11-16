@@ -415,7 +415,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       <Button icon={ArrowRight} onClick={() => navigate('models')}>Explore Models</Button></EmptyState>}
     {agents.status === 'ready' && agents.page.items.length > 0 && <section className="agent-list" aria-label="Agent library">
       {agents.page.items.map((agent) => <article className="agent-row" key={agent.id}>
-        <div><h3>{agent.name}</h3><p>{agent.description || 'No description'}</p>
+        <div><h3 data-no-translate>{agent.name}</h3><p data-no-translate>{agent.description || 'No description'}</p>
           <span className="agent-meta">Version {agent.version} · Model {agent.modelConfigId}</span></div>
         <div className="agent-row-actions">
           <Button icon={Download} variant="ghost" onClick={() => downloadAgentDraft(agent)}>
@@ -436,7 +436,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       {history.status === 'unavailable' && <p role="alert">Desktop data unavailable.</p>}
       {history.status === 'ready' && history.page.items.map((item) =>
         <article className="history-row" key={`${item.agentId}-${item.version}`}>
-          <strong>Version {item.version}</strong><span>{item.definition.name}</span>
+          <strong>Version {item.version}</strong><span data-no-translate>{item.definition.name}</span>
           <small>{item.definition.updatedAt}</small>
         </article>)}
       {history.status === 'ready' && history.page.nextAfterVersion && <div className="agent-pagination">

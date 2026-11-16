@@ -1,0 +1,35 @@
+{
+    "data":  {
+                 "elevated":  false,
+                 "database":  {
+                                  "exists":  true,
+                                  "size":  4096
+                              },
+                 "exeExists":  true,
+                 "dest":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS",
+                 "marker":  "nsis-retained-across-upgrade-uninstall-reinstall",
+                 "process":  [
+                                 {
+                                     "Id":  3156,
+                                     "MainWindowTitle":  ""
+                                 },
+                                 {
+                                     "Id":  6140,
+                                     "MainWindowTitle":  ""
+                                 },
+                                 {
+                                     "Id":  8072,
+                                     "MainWindowTitle":  "Aether Agent Studio"
+                                 },
+                                 {
+                                     "Id":  9800,
+                                     "MainWindowTitle":  ""
+                                 }
+                             ],
+                 "exe":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\Aether Agent Studio.exe",
+                 "uninstaller":  "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS\\Uninstall Aether Agent Studio.exe",
+                 "user":  "aas\\fligymm"
+             },
+    "stage":  "nsis-upgraded-v2",
+    "at":  "2026-11-15T21:29:59.4401932+08:00"
+}

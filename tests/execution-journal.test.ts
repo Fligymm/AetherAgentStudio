@@ -51,15 +51,30 @@ describe('execution journal repository', () => {
     journal.begin(requestId, 'echo', hash);
     expect(journal.fail(requestId, 'EXECUTION_FAILED')).toBe(true);
     expect(journal.begin(requestId, 'echo', hash)).toEqual({ status: 'failed', reason: 'EXECUTION_FAILED' });
-    expect(journal.reconcile(requestId, 'failed', 'EXECUTION_FAILED')).toBe(false);
+    expect(journal.reconcileOpenIntent(requestId, 'effect_present')).toBe(false);
   });
 
-  it('requires explicit reconciliation for an open intent', () => {
+  it('closes an open intent as a fixed failure instead of a replayable success', () => {
     const requestId = randomUUID();
     journal.begin(requestId, 'echo', hash);
-    expect(journal.reconcile(requestId, 'committed', 'RECONCILED_COMMITTED')).toBe(true);
-    expect(journal.find(requestId)).toMatchObject({ state: 'committed' });
-    expect(journal.find(requestId)).not.toHaveProperty('reason');
+    expect(journal.reconcileOpenIntent(requestId, 'effect_present')).toBe(true);
+    const entry = journal.find(requestId);
+    expect(entry).toMatchObject({ state: 'failed', reason: 'RECONCILED_EFFECT_PRESENT' });
+    expect(entry).not.toHaveProperty('result');
+    expect(journal.begin(requestId, 'echo', hash))
+      .toEqual({ status: 'failed', reason: 'RECONCILED_EFFECT_PRESENT' });
+    expect(journal.reconcileOpenIntent(requestId, 'effect_present')).toBe(false);
+    expect(journal.reconcileOpenIntent(requestId, 'effect_absent')).toBe(false);
+  });
+
+  it('records an absent effect separately without creating a result', () => {
+    const requestId = randomUUID();
+    journal.begin(requestId, 'echo', hash);
+    expect(journal.reconcileOpenIntent(requestId, 'effect_absent')).toBe(true);
+    expect(journal.find(requestId)).toMatchObject({
+      state: 'failed', reason: 'RECONCILED_EFFECT_ABSENT',
+    });
+    expect(journal.openIntents()).toEqual([]);
   });
 
   it('bounds result storage and leaves the intent open on refusal', () => {
@@ -98,6 +113,8 @@ describe('execution journal repository', () => {
     const requestId = randomUUID();
     journal.begin(requestId, 'echo', hash);
     expect(() => journal.fail(requestId, 'not a fixed code')).toThrow();
+    expect(() => journal.reconcileOpenIntent(requestId, 'unknown' as never))
+      .toThrow('RECONCILE_OUTCOME_INVALID');
     expect(journal.find(requestId)?.state).toBe('intent');
   });
 });

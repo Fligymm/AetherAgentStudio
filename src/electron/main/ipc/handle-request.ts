@@ -24,7 +24,7 @@ export function createRequestHandler<Event, Input extends z.ZodType, Output exte
   isAllowed: (event: Event) => boolean;
   requestSchema: Input;
   responseSchema: Output;
-  execute: (input: z.output<Input>) => z.output<Output> | Promise<z.output<Output>>;
+  execute: (input: z.output<Input>, event: Event) => z.output<Output> | Promise<z.output<Output>>;
   diagnose: (diagnostic: IpcDiagnostic) => void;
 }) {
   return async (event: Event, ...args: unknown[]): Promise<Result<z.output<Output>>> => {
@@ -44,7 +44,7 @@ export function createRequestHandler<Event, Input extends z.ZodType, Output exte
       const request = requestSchema.safeParse(args);
       if (!request.success) return reject('VALIDATION_ERROR');
       stage = 'handler';
-      const data = await execute(request.data);
+      const data = await execute(request.data, event);
       stage = 'response';
       const response = responseSchema.safeParse(data);
       if (!response.success) return reject('INTERNAL_ERROR');

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Aether Agent Studio desktop workspace",
+  "author": "Aether Agent Studio",
   "main": "dist-electron/electron/main/main.js",
   "scripts": {
     "dev": "npm run build:electron && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
@@ -17,20 +18,49 @@
     "test:model-invocation:local": "npm run build:electron && node scripts/model-invocation-smoke.mjs",
     "test:electron-b2-e2e": "npm run build && node scripts/electron-b2-e2e-smoke.mjs",
     "test:electron-b2-packaged": "npm run build && node scripts/electron-b2-packaged-smoke.mjs",
+    "test:electron-p2-2": "npm run build && node --test scripts/electron-p2-2-packaging.test.mjs && node scripts/electron-p2-2-packaging.mjs",
+    "build:installer": "npm run build && node scripts/electron-build-installer.mjs && node scripts/generate-sha256.mjs && node scripts/verify-sha256.mjs",
+    "checksums": "node scripts/generate-sha256.mjs",
+    "verify:checksums": "node scripts/verify-sha256.mjs",
     "build:electron": "tsc -p tsconfig.electron.json && vite build --config vite.preload.config.ts",
     "build:isolation": "node scripts/isolation/build-entry.mjs",
     "build": "vite build && npm run build:electron",
     "preview": "vite preview"
   },
+  "build": {
+    "appId": "studio.aether.agent",
+    "productName": "Aether Agent Studio",
+    "directories": { "output": "release" },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "node_modules/zod/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": ["nsis"],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": null
+  },
   "dependencies": {
     "@vitejs/plugin-react": "6.1.2",
-    "electron": "44.9.0",
     "lucide-react": "1.61.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electron/asar": "^4.3.2",
     "@eslint/js": "10.0.1",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
@@ -41,6 +71,8 @@
     "@typescript-eslint/eslint-plugin": "8.71.2",
     "@typescript-eslint/parser": "8.71.2",
     "concurrently": "10.0.6",
+    "electron": "44.9.0",
+    "electron-builder": "^26.18.0",
     "eslint": "10.13.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "jsdom": "30.1.3",

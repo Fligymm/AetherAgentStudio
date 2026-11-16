@@ -1,0 +1,106 @@
+{
+  "schema": "aas-a3-phase7-nsis/1",
+  "generatedAt": "2026-11-15T21:34:00+08:00",
+  "result": "PASS_NSIS_STANDARD_USER_INSTALL_MATRIX",
+  "acceptance": "A3_ACCEPTED_PER_USER_NSIS",
+  "environment": {
+    "virtualization": "Oracle VirtualBox 7.2.22",
+    "guestOs": "Windows 11 (64-bit)",
+    "vm": "AAS",
+    "guestUser": "aas\\fligymm",
+    "elevated": false,
+    "networkObserved": "nic1=nat; guest reached host 10.0.2.2",
+    "host": "Windows 11 build 22631"
+  },
+  "installer": {
+    "kind": "NSIS (electron-builder 26.18.0), unsigned, perMachine=false",
+    "installMode": "per-user/custom directory",
+    "destination": "C:\\Users\\fligymm\\AppData\\Local\\A3NSIS",
+    "fileCount": 74,
+    "systemInstaller": true,
+    "programFiles": false,
+    "adminRequired": false,
+    "signed": false,
+    "shortcuts": "not verified; build config disables desktop/start-menu shortcuts"
+  },
+  "artifacts": [
+    {
+      "version": "0.1.0",
+      "path": "release/Aether Agent Studio Setup 0.1.0.exe",
+      "bytes": 123735648,
+      "sha256": "1E0FE3873729D1DD3DD49082D0E552B491F5FADF4E72BE5149298810851666DE",
+      "note": "artifact used for the full install/upgrade/uninstall/reinstall matrix"
+    },
+    {
+      "version": "0.1.1",
+      "path": "release/Aether Agent Studio Setup 0.1.1.exe",
+      "bytes": 123735543,
+      "sha256": "7B9058744EAD4F6BA8F1A8967193FF1FD6303E85A5B5A7D4D25BAE8C938E2744",
+      "note": "upgrade/reinstall artifact"
+    },
+    {
+      "version": "0.1.0-current-rebuild",
+      "path": "release/Aether Agent Studio Setup 0.1.0.exe",
+      "bytes": 123735563,
+      "sha256": "CD639CB5626627F81C3926226A2D3DB358CBD6C80744F390EDC5A198DEF00651",
+      "note": "current reproducible-build script output; fresh install to A3CUR verified 74 files (not the full matrix artifact)"
+    }
+  ],
+  "versions": {
+    "installed": "0.1.0",
+    "upgraded": "0.1.1",
+    "reinstalled": "0.1.1"
+  },
+  "chineseUi": {
+    "navAriaLabel": "主导航",
+    "h1": "Aether 智能体工作室",
+    "sampleText": "概览 智能体 运行 模型 工具 安全 设置；运行时未连接；工作区要点；工具与权限；仅内部"
+  },
+  "dataBehaviour": {
+    "profile": "%TEMP%\\A3\\freshinstall-profile",
+    "marker": "nsis-retained-across-upgrade-uninstall-reinstall",
+    "databaseMainFileBytes": 4096,
+    "upgrade": "0.1.0 -> 0.1.1; marker retained",
+    "uninstall": "app dir removed; profile and marker retained",
+    "reinstall": "74 files restored; marker retained; app 0.1.1 started"
+  },
+  "checks": {
+    "standardUser": true,
+    "nsisInstalled": true,
+    "fileCount": 74,
+    "appStarted": true,
+    "chineseUiObserved": true,
+    "databasePresent": true,
+    "upgradeWorked": true,
+    "uninstallerRemovedApp": true,
+    "profileRetainedOnUninstall": true,
+    "reinstallWorked": true,
+    "signed": false
+  },
+  "screenshots": [
+    "vm-nsis-installed.png",
+    "vm-nsis-install.png"
+  ],
+  "rawEvidence": [
+    "raw/post-1794748463549.json",
+    "raw/post-1794748543746.json",
+    "raw/post-1794749260373.json",
+    "raw/post-1794749285097.json",
+    "raw/post-1794749399488.json",
+    "raw/post-1794749496513.json",
+    "raw/post-1794749547792.json",
+    "raw/post-1794749572444.json",
+    "raw/post-1794749602473.json",
+    "raw/post-1794749615959.json",
+    "raw/post-1794749892890.json"
+  ],
+  "limitations": [
+    "install destination is a custom per-user directory, not Program Files",
+    "desktop/start-menu shortcuts disabled and not verified",
+    "no schema-migration-specific upgrade (package version change only)",
+    "single VM run; no multi-user or clean-machine matrix",
+    "no code signing by policy (unsigned release; SHA-256 manifest used)",
+    "database main file 4096 bytes; WAL/data content not separately inspected",
+    "full matrix used the prior 0.1.0 artifact; the current reproducible-build 0.1.0 artifact was separately fresh-installed (74 files), not re-run through the full matrix"
+  ]
+}

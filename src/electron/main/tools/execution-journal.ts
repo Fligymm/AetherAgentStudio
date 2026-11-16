@@ -6,6 +6,17 @@ import type { TrustedIdentity } from './trusted-context.js';
 import { boundedJson } from './bounded-json.js';
 
 export type ExecutionJournalState = 'intent' | 'committed' | 'failed';
+export type ReconciliationOutcome = 'effect_present' | 'effect_absent';
+export const RECONCILED_EFFECT_PRESENT = 'RECONCILED_EFFECT_PRESENT';
+export const RECONCILED_EFFECT_ABSENT = 'RECONCILED_EFFECT_ABSENT';
+
+export function reconciliationReason(outcome: ReconciliationOutcome): string {
+  return outcome === 'effect_present' ? RECONCILED_EFFECT_PRESENT : RECONCILED_EFFECT_ABSENT;
+}
+
+export function isReconciliationReason(reason: string | undefined): boolean {
+  return reason === RECONCILED_EFFECT_PRESENT || reason === RECONCILED_EFFECT_ABSENT;
+}
 export interface ExecutionJournalEntry {
   readonly requestId: string;
   readonly toolId: string;
@@ -134,14 +145,24 @@ export class ExecutionJournalRepository extends DatabaseRepository {
       : { status: 'RECONCILE_REQUIRED', intents: Object.freeze(intents) };
   }
 
-  /** Manual reconciliation; callers must supply independent evidence. */
-  reconcile(requestId: string, outcome: 'committed' | 'failed', reason: string): boolean {
+  /**
+   * Close an open intent using independent operator evidence.
+   *
+   * Both outcomes close as `failed` with a fixed reconciliation reason. This is
+   * deliberate: `committed` is replayable as a success, and reconciliation has no
+   * trustworthy result JSON. A confirmed present effect must therefore never be
+   * converted into a silent success. `unknown` is not accepted here; it must stay
+   * open for further human investigation.
+   */
+  reconcileOpenIntent(requestId: string, outcome: ReconciliationOutcome): boolean {
     requestIdSchema.parse(requestId);
-    reasonSchema.parse(reason);
+    if (outcome !== 'effect_present' && outcome !== 'effect_absent') {
+      throw new Error('RECONCILE_OUTCOME_INVALID');
+    }
     const changed = this.execute(`UPDATE tool_execution_journal
-      SET state = ?, reason = ?, updated_at = ?
+      SET state = 'failed', result_json = NULL, reason = ?, updated_at = ?
       WHERE request_id = ? AND state = 'intent'`,
-    [outcome, outcome === 'failed' ? reason : null, new Date().toISOString(), requestId]);
+    [reconciliationReason(outcome), new Date().toISOString(), requestId]);
     return changed.changes === 1;
   }
 

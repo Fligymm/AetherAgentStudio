@@ -1,0 +1,33 @@
+{
+    "user":  "aas\\fligymm",
+    "data":  {
+                 "elevated":  false,
+                 "profile":  "C:\\Users\\fligymm\\AppData\\Local\\Temp\\A3\\installer-profile",
+                 "database":  {
+                                  "sha256":  null,
+                                  "size":  4096,
+                                  "exists":  true
+                              },
+                 "marker":  "retained-across-installer-upgrade-uninstall-reinstall",
+                 "label":  "real-installed-v1",
+                 "appExists":  true,
+                 "exe":  "C:\\Users\\fligymm\\AppData\\Local\\Programs\\Aether Agent Studio\\Aether Agent Studio.exe",
+                 "process":  {
+                                 "id":  [
+                                            484,
+                                            2596,
+                                            10360,
+                                            10492
+                                        ],
+                                 "title":  [
+                                               "",
+                                               "aether-agent-studio",
+                                               "",
+                                               ""
+                                           ]
+                             },
+                 "user":  "aas\\fligymm"
+             },
+    "stage":  "real-installed-v1",
+    "at":  "2026-11-15T21:15:38.5893543+08:00"
+}

@@ -1,0 +1,12 @@
+{
+    "data":  {
+                 "exe":  true,
+                 "elevated":  false,
+                 "fileCount":  74,
+                 "appStatus":  "NotSigned",
+                 "user":  "aas\\fligymm",
+                 "installerStatus":  "NotSigned"
+             },
+    "stage":  "unsigned-installed",
+    "at":  "2026-11-15T22:48:33.3769365+08:00"
+}

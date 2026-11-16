@@ -1,5 +1,7 @@
 # W2-0 C1/A3 生命周期收口报告
 
+> **2026-11-15 后记：** 用户已人工验收通过 A3（per-user NSIS 安装形态），A3 记为 **ACCEPTED**；本报告以下“A3 未通过”文字保留为当时实验状态，C1 仍 **FAIL（冻结）**。
+
 **日期：** 2026-11-14（Asia/Shanghai）
 **范围：** 真实 Windows 进程身份、后代观测、停止证据、工作区保护；2 次单次 + 3 次矩阵真实 Main 生命周期实验。
 **执行基线：** `codex/b3-acceptance-record`，`cd3e93e`，基于 `main` `632db8b`；本轮在 `codex/w2-0-c1-a3` 上继续。
@@ -20,8 +22,8 @@
 | 项 | 判定 | 理由 |
 |---|---|---|
 | 单次真实生命周期证据 | **PASS（仅限夹具）** | 第一、第二、Job Object 单次运行均取得根/后代身份；正常关闭后全部消失；DB 初始化；工作区摘要一致；journal 完整；Job Object 活动进程归零 |
-| **C1** | **FAIL（不变，控制面与 Main 装配部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object、3 次矩阵、10 次/并发 2 矩阵（10/10 PASS）、Job Object 残留注入 10/10、数据库层损坏矩阵 10/10、Electron 启动数据库损坏矩阵 10/10、双实例重叠探针 10/10 对，并把 `ToolRuntime` 接入真实 Main/IPC（空注册表、零权限、默认拒绝、启动 open-intent 只报告）；生产审计/effect 原子性、Runtime 取消、完整生命周期双实例、普通用户/安装包、生产工具注册与实际调用仍未闭合 |
-| **A3（真实生命周期验收）** | **未通过** | 10 次矩阵仍是单机管理员 + `--no-sandbox` + 降低完整性 + 手工复制依赖 + DevTools/Job Object 关闭；并发只到 worker 级；双实例重叠探针使用预构建副本、无 Job/journal/停止分类；完整生命周期双实例仅 1 对、构建串行、无 Job Object；数据库/Electron 启动矩阵是预构建副本，不是完整构建/Job/journal 生命周期；无普通用户/安装包，无人工验收 |
+| **C1** | **FAIL（不变，控制面与 Main 装配部分补齐）** | 新增 journal/幂等/恢复/超时取消/registry/thenable 控制面与测试，新增 Job Object、3 次矩阵、10 次/并发 2 矩阵（10/10 PASS）、Job Object 残留注入 10/10、数据库层损坏矩阵 10/10、Electron 启动数据库损坏矩阵 10/10、双实例重叠探针 10/10 对，并把 `ToolRuntime` 接入真实 Main/IPC（默认空注册表、零权限、默认拒绝、启动 open-intent 只报告）；P2-1 单工具例外注册 `text.normalize`；P2-2 便携 ASAR/数据行为；生产审计/effect 原子性、Runtime 取消、完整生命周期双实例、系统安装器/签名/真实用户、第二工具/真实 UI 调用仍未闭合 |
+| **A3（真实生命周期验收）** | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过；Win11 VM 标准用户完成未签名 NSIS 每用户安装（74 文件）、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；Program Files/快捷方式/ACL 作为后续强化项；**C1 仍 FAIL（冻结）** |
 | B4/Runtime/工具 | **未进入** | C1 门禁未解除；遵守任务书 |
 
 > 结论：实验证明“在声明夹具内真实 Main 可以启动、初始化 SQLite、响应正常关闭，且已观测进程树全部退出；Job Object 活动进程计数归零”；强制运行只证明 handle 级 job 终止路径可执行。**不能**证明 C1/A3 通过，也不能据此进入 W2-1。第 9 节补充了 10 次/并发 2 矩阵、Job Object 残留注入、数据库层损坏矩阵与双实例重叠探针；它们的边界仍有限，判定不变。
@@ -118,9 +120,9 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 异常 thenable | 控制面 `settleThenable`/`withDeadline` 分类；`ToolExecutor` 审计确认矩阵新增 `thenable-never`/getter-throw/call-throw，三阶段各覆盖 | **部分实现；真实 Electron Main 矩阵未做** |
 | 持久审计与副作用原子性 | `lifecycle-journal` 的 intent→effect→commit；第二次 W2-0 spawn/stop journal；Main `ToolRuntime` 已装配真实 audit/journal | **部分实现；生产审计/effect 原子提交与补偿未做** |
 | 崩溃恢复与对账 | `recoverJournal`/`reconcileOpenEffect`；崩溃窗口测试；Main 启动只报告 open intent、不重放 | **部分实现；自动 OS 对账/真实崩溃注入/对账 UI 未做** |
-| 幂等 | `runEffectOnce` key/重放/未知结果测试；生产类 journal 已接入 Main `ToolRuntime`（空注册表） | **部分实现；无生产工具调用幂等验证；并发审批竞态未闭合** |
+| 幂等 | `runEffectOnce` key/重放/未知结果测试；生产类 journal 已接入 Main `ToolRuntime`，P2-1 `text.normalize` 已验证 committed replay | **部分实现；仅一个无副作用工具；并发审批竞态未闭合** |
 | 未注册异步工作 | `AsyncWorkRegistry` seal/拒绝/drain/timeout；既有同步副作用 Probe | **部分实现；生产路径无法检测绕过 registry 的工作** |
-| 超时/取消 | `withDeadline`/registry；W2-0 外层退出/终止超时；`ToolExecutor` 支持协作 signal/timeout | **部分实现；Main IPC 未传取消/超时；生产工具未注册** |
+| 超时/取消 | `withDeadline`/registry；W2-0 外层退出/终止超时；`ToolExecutor` 支持协作 signal/timeout；P0-2 已接 Main IPC | **部分实现；生产仅一个 sync 纯函数，真实 effect 取消/超时未验证** |
 | 停止确认 | 2 次单次 + 3 次矩阵 + 10 次/并发 2 矩阵 + Job Object 残留注入 10 次 + 数据库层损坏 10 次 + Electron 启动数据库损坏 10 次 + 双实例重叠 10 对 + 完整生命周期双实例 1 对；Job Object 活动进程 1→0；journal `COMPLETE` | **部分实现；Job Object 分配在 spawn 后，无 breakaway 证明；并发矩阵仅 worker 级、预构建重叠探针无 Job/journal、完整生命周期仅 1 对且串行/无 Job；残留注入仅在 Job Object 层、数据库矩阵为预构建副本** |
 
 补充缺口：
@@ -143,7 +145,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 | 停止证据 | 正常关闭后全部身份消失；**非 Job/handle 级** |
 | 工作区保护 | 前后摘要一致；**仅比较，无不可写证明** |
 | 重复/异常场景 | 10 次矩阵 + 2 次强制通过；Job Object 残留注入 10/10；数据库层损坏矩阵 10/10；双实例重叠探针 10/10 对；**完整生命周期内的重叠/停止分类、Electron 内残留、Electron 启动的 DB 损坏未做** |
-| 普通用户/安装包 | **未做** |
+| 普通用户/安装包 | **部分**：P1-1 标准用户临时账户；A3/Phase 7 未签名 NSIS 每用户安装；Program Files/快捷方式/人工验收未做 |
 | 人工验收 | **未进行** |
 
 **A3 = 未通过。**
@@ -180,7 +182,7 @@ W0 已升级 Vite 8，但隔离构建此前从未真实执行；本次连续暴�
 2. **停止证明已升级到 Job Object 计数**：3 次矩阵与单次运行均得到 `EMPTY_AFTER_STOP`；Job Object 残留注入 10/10 已补；仍需证明分配前无后代逃逸/无 breakaway，并覆盖 Electron 生命周期内的超时、强杀、残留注入。
 3. **把实验夹具产品化前先评审**：`--no-sandbox`、低完整性、依赖复制、DevTools 关闭均不得进入产品启动路径。
 4. **矩阵已扩到 10 次/并发 2**：最终 10/10 PASS，但并发只到 worker 级、窗口未稳定重叠；双实例探针已 10/10 对 PASS，但用预构建副本、无 Job/journal/停止分类；Electron 启动数据库矩阵 10/10 但同样是预构建副本；仍需完整生命周期内的双实例、Electron 内残留注入。
-5. **普通用户与打包验证**：在非管理员账户、安装包/asar、真实依赖解析下重跑；这是 A3 的前置。
+5. **普通用户与打包验证**：P1-1 已在临时非管理员账户完成单次启动/ACL 探针（PASS）；P1-2 已补残留注入矩阵；A3/Phase 7 已生成未签名 NSIS，并在 VirtualBox Win11 VM 以标准用户每用户目录完成 74 文件安装、中文 UI、升级/卸载/重装/数据保留；但仍需 Program Files/快捷方式/卸载项/真实用户 profile、生产清理、失败注入与人工验收；这是 A3 的前置。
 6. **不要用本次证据关闭 C1 或启动 W2-1**；若要继续，应先由人工确认 C1 的关闭标准与是否接受“部分实现”。
 
 ---
@@ -256,7 +258,7 @@ Job Object 仍是 **spawn 后分配**，不能证明分配前无后代逃逸或 
 - 协作式 `AbortSignal`/`timeoutMs`；不协作的 work 被隔离但不声称停止；
 - 新增 `tests/tool-executor-durable.test.ts` 11 项、`tests/execution-journal.test.ts` 8 项、`tests/database/database-corruption.test.ts` 2 项（含 10 变体）。
 
-**边界：** 本节描述的是 `ToolExecutor` 类级 durable 路径；随后新增的 Main `ToolRuntime` 已把它接入真实 Main/IPC，但生产注册表为空、renderer 零权限，`tool:execute` 只是默认拒绝路径，尚无生产工具调用证据。审计写入仍与外部 effect 非原子；已提交结果会在审批消费前 replay，但并发竞态下仍可能先消费审批再发现 `unknown`；`result_json` 保存工具投影输出，注册工具前需敏感数据分类/脱敏或加密。
+**边界：** 本节描述的是 `ToolExecutor` 类级 durable 路径；随后新增的 Main `ToolRuntime` 已把它接入真实 Main/IPC，P2-1 单工具例外注册 `text.normalize`，renderer 零权限；除该纯函数外生产注册表仍为空。审计写入仍与外部 effect 非原子；已提交结果会在审批消费前 replay，但并发竞态下仍可能先消费审批再发现 `unknown`；`result_json` 保存工具投影输出，注册工具前需敏感数据分类/脱敏或加密。
 
 ### 9.2 10 次/并发 2 矩阵：先失败，最终 PASS
 
@@ -280,7 +282,7 @@ node scripts/isolation/electron-lifecycle-matrix.mjs --repeats=10 --concurrency=
 
 数据库层损坏：新增 `database-corruption-matrix.mjs`，用编译后的生产 `DatabaseManager` 在独立子进程中进行 10 次损坏初始化（文本/全零/文件头/伪随机/截断/目录），10/10 均 `OPEN_FAILED`、`state=failed`、文件不变（`w20m-db-mwgcur95`）。它不启动 Electron，也不证明启动恢复，只覆盖数据库初始化 fail-closed。新增 `electron-database-startup-matrix.mjs` 用真实 `electron.exe` 启动 10 个独立预构建应用根，10/10 均在窗口创建前以 `Database initialization failed: OPEN_FAILED` 退出、无存活 PID、文件/目录不变（`w20m-db-lifecycle-mwger63v`）；它仍是预构建副本，不是完整构建/Job/journal 生命周期。
 
-Main 装配：新增 `src/electron/main/tools/runtime.ts`，Main 启动时构造真实 `ToolExecutor`（真实 audit/journal/approval、零权限 renderer 身份、空注册表），暴露 `tool:list` 与 `tool:execute` 默认拒绝 IPC，并只报告 open intent、不自动重放。生产工具目录为空，因此还没有生产工具调用证据；审计/effect 仍非原子，`result_json` 仍是投影输出明文。
+Main 装配：新增 `src/electron/main/tools/runtime.ts`，Main 启动时构造真实 `ToolExecutor`（真实 audit/journal/approval、零权限 renderer 身份、默认空注册表），暴露 `tool:list` 与 `tool:execute` 默认拒绝 IPC，并只报告 open intent、不自动重放。P2-1 仅在单工具例外下注册 `text.normalize`；P2-2 另补便携 ASAR/数据行为（无系统安装器/签名）；除该纯函数外生产工具目录为空，因此还没有真实副作用工具调用证据；审计/effect 仍非原子，`result_json` 仍是投影输出明文。
 
 完整生命周期双实例：新增 `electron-overlap-lifecycle.mjs`，复用 `runLifecycleExperiment` 在 A 就绪并保持后串行构建/启动 B；两端在 gate 会合后共享一次进程快照，再正常 DevTools 关闭。1/1 对 PASS（`w20m-overlap-lifecycle-mwghfijt`）：PID 15912/3704 同时可见，两端 `STOPPED`、workspace `MATCHED`、journal `COMPLETE`、数据库存在。限制是仅 1 对、构建串行、未使用 Job Object、单次快照；不是 C1/A3 验收。
 
