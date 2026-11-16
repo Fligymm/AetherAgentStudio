@@ -1,4 +1,7 @@
 import type { ModelProviderType } from '../../../shared/model-config.js';
+import type {
+  ModelToolCall, ModelToolDefinition,
+} from '../../../shared/model-invocation.js';
 import type { ProviderFailureCode } from '../../../shared/model-provider.js';
 import type { ResolvedEndpoint } from './endpoint-policy.js';
 
@@ -25,11 +28,15 @@ export interface ProviderTestRequest {
 
 export interface ProviderInvocationRequest extends ProviderTestRequest {
   readonly prompt: string;
+  /** Declarative Main-owned descriptions. Adapters never execute a tool. */
+  readonly tools?: readonly ModelToolDefinition[];
 }
 
 export interface ProviderInvocationResult {
+  /** Empty only when at least one bounded tool call is returned. */
   readonly text: string;
   readonly truncated: boolean;
+  readonly toolCalls?: readonly ModelToolCall[];
 }
 
 export interface ModelProvider {
