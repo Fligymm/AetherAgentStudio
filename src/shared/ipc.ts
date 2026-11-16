@@ -25,6 +25,10 @@ import {
   modelInvocationCancelRequestSchema,
   type ModelInvocationResult,
 } from './model-invocation.js';
+import {
+  runListRequestSchema, runPageSchema, runDetailSchema,
+  type RunPage, type RunDetail,
+} from './run.js';
 export { appSettingsSchema } from './app-settings.js';
 
 export const APP_GET_INFO = 'app:get-info';
@@ -108,6 +112,13 @@ export const modelInvocationCancelIpcRequestSchema = z.tuple([
   modelInvocationCancelRequestSchema,
 ]);
 export const modelInvocationCancelIpcResultSchema = resultSchema(z.null());
+export const RUN_LIST = 'run:list';
+export const RUN_GET = 'run:get';
+export const runListIpcRequestSchema = z.tuple([runListRequestSchema]);
+export const runListResultSchema = resultSchema(runPageSchema);
+export const runGetIpcRequestSchema = z.tuple([z.uuid()]);
+export const runDetailResultSchema = resultSchema(runDetailSchema);
+
 export const TOOL_LIST = 'tool:list';
 export const TOOL_EXECUTE = 'tool:execute';
 export const TOOL_CANCEL = 'tool:cancel';
@@ -177,4 +188,6 @@ export interface AetherAPI {
   listTools: () => Promise<Result<ToolCatalogEntry[]>>;
   executeTool: (request: unknown) => Promise<Result<ToolExecutionResult>>;
   cancelTool: (request: unknown) => Promise<Result<ToolCancelPayload>>;
+  listRuns: (request: unknown) => Promise<Result<RunPage>>;
+  getRun: (id: unknown) => Promise<Result<RunDetail>>;
 }
