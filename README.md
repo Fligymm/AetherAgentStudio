@@ -13,6 +13,7 @@ Windows 优先的 AI Agent 桌面应用，目标技术栈为 Electron + React + 
 - Windows 签名策略：[Windows 签名策略](docs/WINDOWS_SIGNING_POLICY.md)
 - 签名策略证据：[未签名构建与 SHA-256 证据](docs/evidence/signing-policy/README.md)
 - 签名与发布 RC 计划：[签名/发布计划](docs/RELEASE_SIGNING_PUBLISH_PLAN.md)
+- v0.1.0 已发布：[GitHub Release v0.1.0](https://github.com/Fligymm/AetherAgentStudio/releases/tag/v0.1.0)
 - v0.1.0 发布说明：[v0.1.0 release notes](docs/releases/v0.1.0.md)
 - A3/Phase 7 记录与阻断：[A3/Phase 7 记录](docs/A3_PHASE7_INSTALLER_PLAN.md)
 - W2 执行任务卡、状态板与推进记录：[W2 任务推进书](docs/W2_TASKBOOK.md)

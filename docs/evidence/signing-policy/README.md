@@ -1,13 +1,13 @@
 # Windows 签名策略调整证据（2026-11-16）
 
 结果：**未签名构建 + SHA-256 清单 + VM 安装/启动 = PASS**；用户已于 **2026-11-15 人工验收通过**。  
-正式代码签名默认关闭；未生成/使用自签名证书，未发布。
+正式代码签名默认关闭；未生成/使用自签名证书。已发布 v0.1.0 GitHub Release。
 
 ## 构建
 
 - 命令：`npm run build:installer`
 - 策略：`AAS_CODE_SIGNING` 未设置 → unsigned
-- 安装器：`release/v0.1.0/Aether Agent Studio Setup 0.1.0.exe`
+- 安装器：`release/v0.1.0/AetherAgentStudio-Setup-0.1.0.exe`
 - 大小：123,735,648 B
 - SHA-256：`a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565`
 - `Get-AuthenticodeSignature`：**NotSigned**
@@ -41,7 +41,7 @@
 
 - 未签名包会有未知发布者/SmartScreen 警告；
 - SHA-256 只证明完整性，不证明发布者；
-- 未发布、未上传；
+- 已发布到 GitHub Releases：[v0.1.0](https://github.com/Fligymm/AetherAgentStudio/releases/tag/v0.1.0)；
 - CI 仅设置 unsigned 环境，不构建安装器。
 
 原始证据：[evidence.json](evidence.json)、[raw](raw/)。
