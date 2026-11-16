@@ -1,0 +1,1639 @@
+{
+  "schema": "aas-windows-processes/1",
+  "capturedAt": "2026-11-16T05:45:33.538Z",
+  "processes": [
+    {
+      "pid": 4,
+      "parentPid": 0,
+      "creationTime": "2026-11-16T02:45:38.4950380Z",
+      "name": "System"
+    },
+    {
+      "pid": 212,
+      "parentPid": 4,
+      "creationTime": "2026-11-16T02:45:36.6367270Z",
+      "name": "Registry"
+    },
+    {
+      "pid": 660,
+      "parentPid": 4,
+      "creationTime": "2026-11-16T02:45:38.4997600Z",
+      "name": "smss.exe"
+    },
+    {
+      "pid": 812,
+      "parentPid": 980,
+      "creationTime": "2026-11-16T02:45:51.9796450Z",
+      "name": "services.exe"
+    },
+    {
+      "pid": 824,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6927080Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 872,
+      "parentPid": 980,
+      "creationTime": "2026-11-16T02:45:52.0127050Z",
+      "name": "lsass.exe"
+    },
+    {
+      "pid": 896,
+      "parentPid": 876,
+      "creationTime": "2026-11-16T02:45:50.9254700Z",
+      "name": "csrss.exe"
+    },
+    {
+      "pid": 980,
+      "parentPid": 876,
+      "creationTime": "2026-11-16T02:45:51.9348630Z",
+      "name": "wininit.exe"
+    },
+    {
+      "pid": 988,
+      "parentPid": 972,
+      "creationTime": "2026-11-16T02:45:51.9362360Z",
+      "name": "csrss.exe"
+    },
+    {
+      "pid": 1064,
+      "parentPid": 972,
+      "creationTime": "2026-11-16T02:45:52.0980120Z",
+      "name": "winlogon.exe"
+    },
+    {
+      "pid": 1196,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.2724580Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1224,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.2831130Z",
+      "name": "WUDFHost.exe"
+    },
+    {
+      "pid": 1244,
+      "parentPid": 980,
+      "creationTime": "2026-11-16T02:45:52.2862570Z",
+      "name": "fontdrvhost.exe"
+    },
+    {
+      "pid": 1248,
+      "parentPid": 1064,
+      "creationTime": "2026-11-16T02:45:52.2862600Z",
+      "name": "fontdrvhost.exe"
+    },
+    {
+      "pid": 1360,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.3199470Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1412,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.3372530Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1476,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.3488180Z",
+      "name": "WUDFHost.exe"
+    },
+    {
+      "pid": 1488,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:22.6044680Z",
+      "name": "dllhost.exe"
+    },
+    {
+      "pid": 1532,
+      "parentPid": 8660,
+      "creationTime": "2026-11-16T04:00:20.7317700Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 1624,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:48:33.7360170Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1656,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T02:50:19.0191830Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 1692,
+      "parentPid": 1064,
+      "creationTime": "2026-11-16T02:45:52.6004120Z",
+      "name": "dwm.exe"
+    },
+    {
+      "pid": 1716,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6026490Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1756,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6052750Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1780,
+      "parentPid": 876,
+      "creationTime": "2026-11-16T03:47:21.7608580Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 1792,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:24.9365580Z",
+      "name": "TextInputHost.exe"
+    },
+    {
+      "pid": 1848,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6242550Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1856,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6244730Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1960,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6858970Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 1996,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6889250Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2012,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6895050Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2036,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:47:01.1771290Z",
+      "name": "wensBu.exe"
+    },
+    {
+      "pid": 2044,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.6923920Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2088,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.7055520Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2192,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.7797890Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2292,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.7988670Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2312,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.8011040Z",
+      "name": "NVDisplay.Container.exe"
+    },
+    {
+      "pid": 2376,
+      "parentPid": 7036,
+      "creationTime": "2026-11-16T03:01:59.5603630Z",
+      "name": "VBoxHeadless.exe"
+    },
+    {
+      "pid": 2428,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.8120680Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2500,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.8258520Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2508,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.8260360Z",
+      "name": "AsusCertService.exe"
+    },
+    {
+      "pid": 2628,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9053410Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2652,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9072870Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2660,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9072980Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2672,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9075470Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2836,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9248810Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2844,
+      "parentPid": 4,
+      "creationTime": "2026-11-16T02:45:52.9255720Z",
+      "name": "Memory Compression"
+    },
+    {
+      "pid": 2908,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9283750Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2924,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9291980Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2960,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9320720Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2968,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9322530Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 2976,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:52.9324730Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3064,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:57:03.3518490Z",
+      "name": "explorer.exe"
+    },
+    {
+      "pid": 3076,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.0590170Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3264,
+      "parentPid": 2312,
+      "creationTime": "2026-11-16T02:45:53.2863870Z",
+      "name": "NVDisplay.Container.exe"
+    },
+    {
+      "pid": 3400,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.4640120Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3428,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.4907640Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3564,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.6060430Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3572,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.6061790Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3624,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T04:01:52.7146060Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 3688,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.6841840Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3864,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.8454560Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3876,
+      "parentPid": 11232,
+      "creationTime": "2026-11-16T05:27:39.1097910Z",
+      "name": "powershell.exe"
+    },
+    {
+      "pid": 3904,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.8505980Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 3912,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:53.8515030Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4012,
+      "parentPid": 8928,
+      "creationTime": "2026-11-16T02:46:18.8256410Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 4016,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T02:50:19.0310720Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 4060,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.0090810Z",
+      "name": "spoolsv.exe"
+    },
+    {
+      "pid": 4088,
+      "parentPid": 3400,
+      "creationTime": "2026-11-16T02:45:54.0175950Z",
+      "name": "audiodg.exe"
+    },
+    {
+      "pid": 4140,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1073920Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4212,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1808040Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4220,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1809520Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4396,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1890760Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4408,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1893310Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4424,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1904490Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4432,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1911160Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4440,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1911540Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4444,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1911560Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4456,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1911640Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4464,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1912640Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4472,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1913440Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4480,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1914180Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4488,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1916860Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4500,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1919850Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4512,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1923020Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4620,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1988080Z",
+      "name": "Microsofte.Photos.exe"
+    },
+    {
+      "pid": 4632,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1995690Z",
+      "name": "nvcontainer.exe"
+    },
+    {
+      "pid": 4640,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:58.8250180Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 4648,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.1997770Z",
+      "name": "clash-verge-service.exe"
+    },
+    {
+      "pid": 4656,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2000540Z",
+      "name": "sqlwriter.exe"
+    },
+    {
+      "pid": 4728,
+      "parentPid": 7592,
+      "creationTime": "2026-11-16T02:45:58.6865910Z",
+      "name": "crashpad_handler.exe"
+    },
+    {
+      "pid": 4760,
+      "parentPid": 16508,
+      "creationTime": "2026-11-16T02:46:58.9929470Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 4780,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2662240Z",
+      "name": "AdobeUpdateService.exe"
+    },
+    {
+      "pid": 4788,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2675280Z",
+      "name": "ROGLiveService.exe"
+    },
+    {
+      "pid": 4796,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2677400Z",
+      "name": "wslservice.exe"
+    },
+    {
+      "pid": 4804,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2678160Z",
+      "name": "ArmouryCrate.Service.exe"
+    },
+    {
+      "pid": 4812,
+      "parentPid": 21464,
+      "creationTime": "2026-11-16T04:00:20.6625100Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 4852,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:55.9204480Z",
+      "name": "vmcompute.exe"
+    },
+    {
+      "pid": 4928,
+      "parentPid": 4760,
+      "creationTime": "2026-11-16T02:46:59.0505270Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 4948,
+      "parentPid": 22816,
+      "creationTime": "2026-11-16T04:00:20.7933750Z",
+      "name": "networktunnel_proxy.exe"
+    },
+    {
+      "pid": 4968,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2833770Z",
+      "name": "OfficeClickToRun.exe"
+    },
+    {
+      "pid": 5112,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.2926170Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 5220,
+      "parentPid": 21160,
+      "creationTime": "2026-11-16T04:00:13.9948400Z",
+      "name": "crashpad_handler.exe"
+    },
+    {
+      "pid": 5224,
+      "parentPid": 6308,
+      "creationTime": "2026-11-16T02:52:55.8035990Z",
+      "name": "OneDrive.Sync.Service.exe"
+    },
+    {
+      "pid": 5416,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.4026790Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 5444,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T02:50:19.1932240Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 5472,
+      "parentPid": 9960,
+      "creationTime": "2026-11-16T03:47:22.2945920Z",
+      "name": "extension-host.exe"
+    },
+    {
+      "pid": 5524,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.4150910Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 5660,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.5110920Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 5876,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.5472330Z",
+      "name": "cowork-svc.exe"
+    },
+    {
+      "pid": 5904,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.1444970Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 6012,
+      "parentPid": 3864,
+      "creationTime": "2026-11-16T02:45:54.7284670Z",
+      "name": "wlanext.exe"
+    },
+    {
+      "pid": 6044,
+      "parentPid": 6012,
+      "creationTime": "2026-11-16T02:45:54.7426860Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 6128,
+      "parentPid": 11216,
+      "creationTime": "2026-11-16T02:46:25.2656060Z",
+      "name": "NVIDIA Overlay.exe"
+    },
+    {
+      "pid": 6168,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:54.9222090Z",
+      "name": "GameViewerService.exe"
+    },
+    {
+      "pid": 6472,
+      "parentPid": 9676,
+      "creationTime": "2026-11-16T02:50:17.7288770Z",
+      "name": "steam.exe"
+    },
+    {
+      "pid": 6488,
+      "parentPid": 16244,
+      "creationTime": "2026-11-16T02:56:56.0222010Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 6596,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:56.9790840Z",
+      "name": "Thosuit.exe"
+    },
+    {
+      "pid": 6696,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:47.5574180Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 6732,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:55.3122030Z",
+      "name": "simulator.exe"
+    },
+    {
+      "pid": 6776,
+      "parentPid": 6168,
+      "creationTime": "2026-11-16T02:45:55.2830600Z",
+      "name": "crashpad_handler.exe"
+    },
+    {
+      "pid": 6788,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:54.4039510Z",
+      "name": "rokenLore.exe"
+    },
+    {
+      "pid": 6864,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:20.1153970Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 6952,
+      "parentPid": 21440,
+      "creationTime": "2026-11-16T04:00:13.0669110Z",
+      "name": "leigod.exe"
+    },
+    {
+      "pid": 7036,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T03:01:59.2562660Z",
+      "name": "VBoxSVC.exe"
+    },
+    {
+      "pid": 7276,
+      "parentPid": 4396,
+      "creationTime": "2026-11-16T02:45:56.3263770Z",
+      "name": "AggregatorHost.exe"
+    },
+    {
+      "pid": 7400,
+      "parentPid": 2192,
+      "creationTime": "2026-11-16T02:46:19.3011770Z",
+      "name": "sihost.exe"
+    },
+    {
+      "pid": 7472,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:57.3192710Z",
+      "name": "upadate.exe"
+    },
+    {
+      "pid": 7560,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:48:32.3932310Z",
+      "name": "AdobeNotificationClient.exe"
+    },
+    {
+      "pid": 7592,
+      "parentPid": 6168,
+      "creationTime": "2026-11-16T02:45:57.4808740Z",
+      "name": "GameViewerServer.exe"
+    },
+    {
+      "pid": 7616,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:57.5494310Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 7728,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T05:38:28.6905020Z",
+      "name": "RuntimeBroker.exe"
+    },
+    {
+      "pid": 7812,
+      "parentPid": 4632,
+      "creationTime": "2026-11-16T02:45:57.7742090Z",
+      "name": "nvcontainer.exe"
+    },
+    {
+      "pid": 7820,
+      "parentPid": 824,
+      "creationTime": "2026-11-16T02:47:47.7107900Z",
+      "name": "LocationNotificationWindows.exe"
+    },
+    {
+      "pid": 7840,
+      "parentPid": 21440,
+      "creationTime": "2026-11-16T04:00:13.3551690Z",
+      "name": "leigod.exe"
+    },
+    {
+      "pid": 7976,
+      "parentPid": 6168,
+      "creationTime": "2026-11-16T02:45:58.0246100Z",
+      "name": "GameViewerHealthd.exe"
+    },
+    {
+      "pid": 8268,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:56.8125990Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 8516,
+      "parentPid": 7976,
+      "creationTime": "2026-11-16T02:45:59.0514380Z",
+      "name": "crashpad_handler.exe"
+    },
+    {
+      "pid": 8608,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:45:59.2029620Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 8660,
+      "parentPid": 22816,
+      "creationTime": "2026-11-16T04:00:20.7276290Z",
+      "name": "networktunnel_proxy.exe"
+    },
+    {
+      "pid": 8884,
+      "parentPid": 4632,
+      "creationTime": "2026-11-16T02:46:19.0269250Z",
+      "name": "nvcontainer.exe"
+    },
+    {
+      "pid": 8924,
+      "parentPid": 4632,
+      "creationTime": "2026-11-16T02:46:19.0341600Z",
+      "name": "nvcontainer.exe"
+    },
+    {
+      "pid": 8928,
+      "parentPid": 4804,
+      "creationTime": "2026-11-16T02:46:18.8239570Z",
+      "name": "ArmouryCrate.UserSessionHelper.exe"
+    },
+    {
+      "pid": 9148,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:18.3035050Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 9196,
+      "parentPid": 4632,
+      "creationTime": "2026-11-16T02:46:19.0436620Z",
+      "name": "nvcontainer.exe"
+    },
+    {
+      "pid": 9340,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:19.7895020Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 9348,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:52.7397040Z",
+      "name": "panicore.exe"
+    },
+    {
+      "pid": 9392,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.0623150Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 9488,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:19.7984550Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 9552,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:19.8086030Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 9628,
+      "parentPid": 11524,
+      "creationTime": "2026-11-16T02:51:23.4013870Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 9636,
+      "parentPid": 824,
+      "creationTime": "2026-11-16T02:46:19.8188860Z",
+      "name": "taskhostw.exe"
+    },
+    {
+      "pid": 9728,
+      "parentPid": 824,
+      "creationTime": "2026-11-16T02:46:19.8888440Z",
+      "name": "AcPowerNotification.exe"
+    },
+    {
+      "pid": 9764,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:50:18.4363890Z",
+      "name": "SteamService.exe"
+    },
+    {
+      "pid": 9820,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:19.8993550Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 9960,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.2618290Z",
+      "name": "cmd.exe"
+    },
+    {
+      "pid": 10012,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:22.3353030Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 10108,
+      "parentPid": 10084,
+      "creationTime": "2026-11-16T02:46:20.0226420Z",
+      "name": "explorer.exe"
+    },
+    {
+      "pid": 10180,
+      "parentPid": 4760,
+      "creationTime": "2026-11-16T02:46:59.5863800Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 10184,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:20.0814990Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 10680,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:20.4865340Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 11040,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:46:20.6048180Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 11196,
+      "parentPid": 4632,
+      "creationTime": "2026-11-16T02:46:20.6548070Z",
+      "name": "nvsphelper64.exe"
+    },
+    {
+      "pid": 11216,
+      "parentPid": 8924,
+      "creationTime": "2026-11-16T02:46:20.6603630Z",
+      "name": "NVIDIA Overlay.exe"
+    },
+    {
+      "pid": 11232,
+      "parentPid": 16244,
+      "creationTime": "2026-11-16T05:27:38.9373040Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 11268,
+      "parentPid": 21368,
+      "creationTime": "2026-11-16T02:56:56.1608920Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 11416,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:21.7826170Z",
+      "name": "SearchHost.exe"
+    },
+    {
+      "pid": 11440,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:21.7847400Z",
+      "name": "StartMenuExperienceHost.exe"
+    },
+    {
+      "pid": 11524,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:21.8576920Z",
+      "name": "Widgets.exe"
+    },
+    {
+      "pid": 11688,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:21.9148110Z",
+      "name": "RuntimeBroker.exe"
+    },
+    {
+      "pid": 11740,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T05:45:12.1534920Z",
+      "name": "WmiPrvSE.exe"
+    },
+    {
+      "pid": 11772,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:21.9840970Z",
+      "name": "RuntimeBroker.exe"
+    },
+    {
+      "pid": 12116,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:33.6693560Z",
+      "name": "slinati.exe"
+    },
+    {
+      "pid": 12232,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T04:01:00.1456350Z",
+      "name": "EAAntiCheat.GameService.exe"
+    },
+    {
+      "pid": 12588,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:46:24.2969980Z",
+      "name": "ChsIME.exe"
+    },
+    {
+      "pid": 12624,
+      "parentPid": 6716,
+      "creationTime": "2026-11-16T02:56:56.4318180Z",
+      "name": "vim.exe"
+    },
+    {
+      "pid": 12700,
+      "parentPid": 11216,
+      "creationTime": "2026-11-16T02:46:23.1739340Z",
+      "name": "NVIDIA Overlay.exe"
+    },
+    {
+      "pid": 12752,
+      "parentPid": 11216,
+      "creationTime": "2026-11-16T02:46:23.2242480Z",
+      "name": "NVIDIA Overlay.exe"
+    },
+    {
+      "pid": 12764,
+      "parentPid": 9628,
+      "creationTime": "2026-11-16T02:51:23.5751550Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 12784,
+      "parentPid": 6472,
+      "creationTime": "2026-11-16T02:50:17.9721430Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 12916,
+      "parentPid": 3428,
+      "creationTime": "2026-11-16T02:46:23.2901540Z",
+      "name": "ctfmon.exe"
+    },
+    {
+      "pid": 12928,
+      "parentPid": 3428,
+      "creationTime": "2026-11-16T02:46:23.2927810Z",
+      "name": "TabTip.exe"
+    },
+    {
+      "pid": 13208,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T02:50:19.0206960Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 13252,
+      "parentPid": 11216,
+      "creationTime": "2026-11-16T02:46:23.4809170Z",
+      "name": "NVIDIA Overlay.exe"
+    },
+    {
+      "pid": 13456,
+      "parentPid": 9668,
+      "creationTime": "2026-11-16T02:46:27.8823740Z",
+      "name": "ArmourySocketServer.exe"
+    },
+    {
+      "pid": 14020,
+      "parentPid": 9628,
+      "creationTime": "2026-11-16T02:51:23.5279740Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 14024,
+      "parentPid": 19380,
+      "creationTime": "2026-11-16T03:58:02.4256460Z",
+      "name": "verge-mihomo.exe"
+    },
+    {
+      "pid": 14236,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:47:14.6457020Z",
+      "name": "SystemSettingsBroker.exe"
+    },
+    {
+      "pid": 14276,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T05:43:52.8045460Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 14384,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:30.2273610Z",
+      "name": "RtkNGUI64.exe"
+    },
+    {
+      "pid": 14436,
+      "parentPid": 13456,
+      "creationTime": "2026-11-16T02:46:30.4562030Z",
+      "name": "asus_framework.exe"
+    },
+    {
+      "pid": 14592,
+      "parentPid": 14436,
+      "creationTime": "2026-11-16T02:46:31.2890660Z",
+      "name": "asus_framework.exe"
+    },
+    {
+      "pid": 14628,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:34.1140300Z",
+      "name": "tpeps.exe"
+    },
+    {
+      "pid": 14632,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.0175380Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 14680,
+      "parentPid": 14436,
+      "creationTime": "2026-11-16T02:46:31.5061950Z",
+      "name": "asus_framework.exe"
+    },
+    {
+      "pid": 14868,
+      "parentPid": 14024,
+      "creationTime": "2026-11-16T03:58:02.4654840Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 14880,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:32.2143860Z",
+      "name": "wallpaper64.exe"
+    },
+    {
+      "pid": 15428,
+      "parentPid": 9628,
+      "creationTime": "2026-11-16T02:51:23.5065320Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 15456,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:34.4630820Z",
+      "name": "YunDetectService.exe"
+    },
+    {
+      "pid": 15544,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:34.9243380Z",
+      "name": "tpepsi.exe"
+    },
+    {
+      "pid": 15592,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:35.2541470Z",
+      "name": "slineti.exe"
+    },
+    {
+      "pid": 15672,
+      "parentPid": 21440,
+      "creationTime": "2026-11-16T04:00:13.3720290Z",
+      "name": "leigod.exe"
+    },
+    {
+      "pid": 15760,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:35.7052570Z",
+      "name": "silneti.exe"
+    },
+    {
+      "pid": 15812,
+      "parentPid": 18188,
+      "creationTime": "2026-11-16T05:45:33.0333140Z",
+      "name": "powershell.exe"
+    },
+    {
+      "pid": 16212,
+      "parentPid": 4760,
+      "creationTime": "2026-11-16T02:46:59.7462270Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 16244,
+      "parentPid": 22076,
+      "creationTime": "2026-11-16T02:47:24.6456130Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 16508,
+      "parentPid": 16404,
+      "creationTime": "2026-11-16T02:46:38.0633640Z",
+      "name": "GameViewer.exe"
+    },
+    {
+      "pid": 16628,
+      "parentPid": 16508,
+      "creationTime": "2026-11-16T02:46:38.3320200Z",
+      "name": "crashpad_handler.exe"
+    },
+    {
+      "pid": 16808,
+      "parentPid": 18188,
+      "creationTime": "2026-11-16T05:45:07.1705710Z",
+      "name": "powershell.exe"
+    },
+    {
+      "pid": 16932,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:48:32.5053360Z",
+      "name": "RuntimeBroker.exe"
+    },
+    {
+      "pid": 17148,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:47:14.3990710Z",
+      "name": "RuntimeBroker.exe"
+    },
+    {
+      "pid": 17252,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:14.7243070Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 17436,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T03:01:59.2973630Z",
+      "name": "VBoxSDS.exe"
+    },
+    {
+      "pid": 17848,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T04:46:20.9410590Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 18180,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T02:47:14.2792880Z",
+      "name": "ShellExperienceHost.exe"
+    },
+    {
+      "pid": 18188,
+      "parentPid": 3876,
+      "creationTime": "2026-11-16T05:27:39.3464370Z",
+      "name": "node.exe"
+    },
+    {
+      "pid": 18608,
+      "parentPid": 3876,
+      "creationTime": "2026-11-16T05:27:39.1131010Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 18648,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T05:43:52.6906180Z",
+      "name": "RuntimeBroker.exe"
+    },
+    {
+      "pid": 18892,
+      "parentPid": 6472,
+      "creationTime": "2026-11-16T04:01:13.3778580Z",
+      "name": "gameoverlayui64.exe"
+    },
+    {
+      "pid": 19128,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:47:24.1623160Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 19220,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:47:12.2745140Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 19260,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:56.5448750Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 19484,
+      "parentPid": 9628,
+      "creationTime": "2026-11-16T02:51:23.5047040Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 19588,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:46:47.6785990Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 19688,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:46:47.7022500Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 19916,
+      "parentPid": 4760,
+      "creationTime": "2026-11-16T02:46:59.7554010Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 19972,
+      "parentPid": 22076,
+      "creationTime": "2026-11-16T02:47:24.3304650Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 20020,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:56.4042960Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 20116,
+      "parentPid": 16244,
+      "creationTime": "2026-11-16T03:58:02.1312170Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 20228,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:47.4818980Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 20256,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:46:47.5281100Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 20460,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:46:47.6624660Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 20468,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:46:47.6629610Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 20660,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:58:33.5227330Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 20812,
+      "parentPid": 4760,
+      "creationTime": "2026-11-16T02:46:59.5166770Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 20816,
+      "parentPid": 4760,
+      "creationTime": "2026-11-16T02:46:59.5165120Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 20992,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:14.6206690Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 21056,
+      "parentPid": 2376,
+      "creationTime": "2026-11-16T03:01:59.7381830Z",
+      "name": "VBoxHeadless.exe"
+    },
+    {
+      "pid": 21096,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:58.1023030Z",
+      "name": "versfin.exe"
+    },
+    {
+      "pid": 21108,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:48.6762130Z",
+      "name": "Ageincy.exe"
+    },
+    {
+      "pid": 21160,
+      "parentPid": 4812,
+      "creationTime": "2026-11-16T04:00:12.7430760Z",
+      "name": "leishenSdk.exe"
+    },
+    {
+      "pid": 21196,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:49.1303500Z",
+      "name": "cross.exe"
+    },
+    {
+      "pid": 21244,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.1584130Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 21252,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:46:49.5862890Z",
+      "name": "machiBuil.exe"
+    },
+    {
+      "pid": 21360,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.0595530Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 21368,
+      "parentPid": 6488,
+      "creationTime": "2026-11-16T02:56:56.1588660Z",
+      "name": "powershell.exe"
+    },
+    {
+      "pid": 21440,
+      "parentPid": 4812,
+      "creationTime": "2026-11-16T04:00:12.8550550Z",
+      "name": "leigod.exe"
+    },
+    {
+      "pid": 21464,
+      "parentPid": 22816,
+      "creationTime": "2026-11-16T04:00:20.6574100Z",
+      "name": "networktunnel_proxy.exe"
+    },
+    {
+      "pid": 21648,
+      "parentPid": 9628,
+      "creationTime": "2026-11-16T02:51:23.4352910Z",
+      "name": "msedgewebview2.exe"
+    },
+    {
+      "pid": 21680,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T04:00:00.1087270Z",
+      "name": "SystemSettings.exe"
+    },
+    {
+      "pid": 21748,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T02:47:14.9201190Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 22076,
+      "parentPid": 10108,
+      "creationTime": "2026-11-16T02:47:24.0195990Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 22212,
+      "parentPid": 22076,
+      "creationTime": "2026-11-16T02:47:24.3185900Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 22220,
+      "parentPid": 22076,
+      "creationTime": "2026-11-16T02:47:24.3171860Z",
+      "name": "DeepSeek Harness.exe"
+    },
+    {
+      "pid": 22384,
+      "parentPid": 20228,
+      "creationTime": "2026-11-16T02:47:23.9747720Z",
+      "name": "copilotapp.exe"
+    },
+    {
+      "pid": 22396,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T02:50:18.9742410Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 22816,
+      "parentPid": 21160,
+      "creationTime": "2026-11-16T04:00:20.5882970Z",
+      "name": "networktunnel_proxy.exe"
+    },
+    {
+      "pid": 23016,
+      "parentPid": 16808,
+      "creationTime": "2026-11-16T05:45:07.1739150Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 23160,
+      "parentPid": 21056,
+      "creationTime": "2026-11-16T03:02:00.6399180Z",
+      "name": "VBoxHeadless.exe"
+    },
+    {
+      "pid": 23492,
+      "parentPid": 15812,
+      "creationTime": "2026-11-16T05:45:33.0359790Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 23620,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T03:08:57.9644700Z",
+      "name": "steamwebhelper.exe"
+    },
+    {
+      "pid": 23824,
+      "parentPid": 2376,
+      "creationTime": "2026-11-16T03:01:59.5631550Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 23832,
+      "parentPid": 812,
+      "creationTime": "2026-11-16T03:16:23.7884050Z",
+      "name": "svchost.exe"
+    },
+    {
+      "pid": 23868,
+      "parentPid": 21440,
+      "creationTime": "2026-11-16T04:00:13.0747620Z",
+      "name": "leigod.exe"
+    },
+    {
+      "pid": 24176,
+      "parentPid": 4948,
+      "creationTime": "2026-11-16T04:00:20.7982000Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 24268,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T04:00:00.1086300Z",
+      "name": "ApplicationFrameHost.exe"
+    },
+    {
+      "pid": 24284,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T03:47:22.0978800Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 24444,
+      "parentPid": 9960,
+      "creationTime": "2026-11-16T03:47:22.2665910Z",
+      "name": "conhost.exe"
+    },
+    {
+      "pid": 24448,
+      "parentPid": 1196,
+      "creationTime": "2026-11-16T03:16:22.5183660Z",
+      "name": "backgroundTaskHost.exe"
+    },
+    {
+      "pid": 24940,
+      "parentPid": 1780,
+      "creationTime": "2026-11-16T04:01:52.2694070Z",
+      "name": "msedge.exe"
+    },
+    {
+      "pid": 25068,
+      "parentPid": 24772,
+      "creationTime": "2026-11-16T04:01:06.4567380Z",
+      "name": "r5apex_dx12.exe"
+    },
+    {
+      "pid": 25412,
+      "parentPid": 12784,
+      "creationTime": "2026-11-16T04:00:52.3164900Z",
+      "name": "steamwebhelper.exe"
+    }
+  ],
+  "queryFailed": false
+}

@@ -28,27 +28,29 @@
 
 ### 1.1 一句话状态
 
-> **控制面已成型、执行路径已接入首个零副作用工具 `text.normalize`；C1 仍 FAIL（冻结）；A3 已由用户人工验收通过（per-user NSIS 安装形态）；界面默认中文；已生成未签名 NSIS 并完成 VM 安装/升级/卸载/重装；正式签名暂缓，默认未签名 + SHA-256 清单，保留可选签名环境变量；C1 未解冻，B4 未开放。**
+> **控制面已成型、执行路径已接入首个零副作用工具 `text.normalize`；C1 已人工验收通过（PASSED / ACCEPTED，app-owned 清理 + 进程边界）；A3 已由用户人工验收通过（per-user NSIS 安装形态）；界面默认中文；已发布未签名 v0.1.0；C1 已关闭，B4 未开放。**
 
 ### 1.2 门禁快照（2026-11-15，冻结）
 
 | 门禁 | 状态 | 说明 |
 |---|---|---|
-| C1 控制面 | **FAIL（冻结）** | 七项均为“部分实现”；缺审计/effect 原子性、真实 OS 对账/补偿、生产工具上的真实取消/超时验证、生产显式残留清理、真实崩溃注入、安装包/真实用户/人工验收；P0-2 已补 IPC 取消/超时合同，P0-3 已补 Main-only 对账接口，P1-1 已补单次标准用户/ACL 证据，P1-2 已补残留检测/退出矩阵，P2-1 已注册 `text.normalize`（零权限/零副作用），但生产工具面仍只有一个纯函数 |
-| A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；Program Files/快捷方式/ACL 作为后续强化项；**C1 仍 FAIL** |
+| C1 控制面 | **PASSED / ACCEPTED（2026-11-16 人工验收）** | 用户核对并接受 app-owned 资源清理 + 进程边界证据；审计/journal 原子性、C1-only `c1.effect`、自动文件对账、真实崩溃/取消/超时、Job Object preassign 1/1 PASS、真实并发 2 2/2 PASS；验收记录：[C1 人工验收记录](C1_ACCEPTANCE.md) |
+| A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；**C1 已 PASSED / ACCEPTED** |
 | B3 产品配置闭环 | **ACCEPTED（历史结论）** | W1-1..W1-3 已人工验收并合并；不等于 Runtime 开放 |
-| B3 Runtime Gate | **CLOSED（仅 `text.normalize` 单工具例外）** | 未解除；除 P2-1 的零权限纯函数外，不得注册/放行其他生产工具 |
+| B3 Runtime Gate | **CLOSED（默认仅 `text.normalize`；C1-only `c1.effect` 默认关闭）** | 未解除；C1-only effect 仅在显式环境/测试目录下注册，默认不进入正常生产启动 |
 | B4 Runtime/工具/审批 | **未开放** | `W2-1..W2-5` 不得启动 |
 | Production Tool IPC | **单工具例外** | `tool:list`/`tool:execute`/`tool:cancel` 已对 `text.normalize` 生效；其余工具不存在/默认拒绝；不提供执行 UI |
 | 真实副作用工具执行 | **未授权** | 包括文件、网络、模型、Shell、凭据、剪贴板、子进程 |
 
 ### 1.3 冻结与 A3 验收（2026-11-15）
 
-用户最初接受 C1/A3 失败并冻结；随后**人工验收通过** A3 安装形态。因此：
+### 1.3 C1 解冻与 A3 验收（2026-11-16）
 
-- **C1 = FAIL（冻结）**；**A3 = ACCEPTED（用户人工验收；per-user NSIS）**；
-- **B3 Runtime Gate 仍 CLOSED**（仅 `text.normalize` 单工具例外）；**B4 未开放**；
-- 不再继续为 C1 补功能或新增生产工具；任何 C1 解冻/重开门禁需用户明确指示；
+用户已授权 **C1 解冻并补齐**；A3 安装形态已人工验收。因此：
+
+- **C1 = PASSED / ACCEPTED（2026-11-16 人工验收）**；**A3 = ACCEPTED（用户人工验收；per-user NSIS）**；
+- **B3 Runtime Gate 默认 CLOSED**（仅 `text.normalize`；C1-only `c1.effect` 默认关闭）；**B4 未开放**；
+- C1 补齐工作面打开，但仍不注册第二个生产工具，除非另有 B3 明确决定；
 - P2-2 仅便携 ASAR；A3 已用实际未签名 NSIS 完成每用户安装/升级/卸载/重装验证；
 - 用户决定暂不购买正式签名证书；默认未签名 + SHA-256 清单，正式签名保留为可选环境变量路径。
 
@@ -86,7 +88,7 @@
 | P2-1 | P2 | 首个零副作用工具准入 | **DONE（首个 `text.normalize` 已注册；B3 单工具例外；未验收、未提交）** | P0-3/P1 完成；B3 Runtime Gate 单工具例外 | 已授权（“推进P2-1”） | B3R/B4；仅 `text.normalize` | [P2-1 报告](P2-1_FIRST_TOOL.md) / [tool-text-normalize.test.ts](../tests/tool-text-normalize.test.ts) |
 | P2-2 | P2 | Phase 7 安装包/asar | **DONE（便携 ASAR + 数据行为；系统安装器/签名未执行；未验收）** | C1/A3 未通过；用户有限授权 | 已授权（“授权进行P2-2”） | Phase 7 未通过 | [P2-2 报告](P2-2_PHASE7_PACKAGING_REPORT.md) / [ASAR 证据](evidence/p2-2/p22-asar-20261115a/evidence.json) |
 
-**P0-1、P0-2、P0-3、P1-1、P1-2、P2-1、P2-2 已完成代码/测试/证据；阶段均未验收。B3 Runtime Gate 仍关闭（仅 `text.normalize` 例外）；Phase 7 仅便携 ASAR，不是系统安装器/签名。** 当前没有已授权任务；系统安装器/签名/发布需另行授权。
+**P0-1、P0-2、P0-3、P1-1、P1-2、P2-1、P2-2 已完成代码/测试/证据；阶段均未验收。B3 Runtime Gate 默认关闭（仅 `text.normalize`；C1-only `c1.effect` 默认关闭）；Phase 7 仅便携 ASAR，不是系统安装器/签名。** 当前没有已授权任务；系统安装器/签名/发布需另行授权。
 
 ---
 
@@ -456,7 +458,7 @@ flowchart TD
 - 授权：用户“开始P0-1”
 - 分支/HEAD：`codex/w2-0-c1-a3` / `df3bce5`（工作树）
 - 修改：新增 `src/electron/main/startup.ts`、`tests/main-startup.test.ts`；`main.ts` 提取启动块并删除未使用的 `DatabaseError` 导入；`任务推进书` V1.7→V1.8（Wave 2 标注 P0-1 完成）
-- 验证：定向 `tests/main-startup.test.ts` **5/5**；全量 **44 文件 / 925 项**；两套 typecheck、lint 退出 0；`git diff --check` 退出 0
+- 验证：定向 `tests/main-startup.test.ts` **8/8**；全量 **44 文件 / 925 项**；两套 typecheck、lint 退出 0；`git diff --check` 退出 0
 - 证据：`tests/main-startup.test.ts`（5 项）；`src/electron/main/startup.ts`；本条目
 - 未执行：真实 Electron、隔离矩阵、构建、安装包、非管理员/ACL
 - 四状态：代码**是**；测试**是**；证据**是**（单元/装配级）；验收**否**
@@ -611,7 +613,19 @@ flowchart TD
 - 签名：安装器 `NotSigned`；未使用自签名。
 - 已执行：PR #15 合并（`cbda4d8`）、tag `v0.1.0`、GitHub Release 创建与 5 个资产上传。
 - 发布地址：https://github.com/Fligymm/AetherAgentStudio/releases/tag/v0.1.0
-- 门禁：C1 仍 FAIL（冻结），A3 ACCEPTED，B4 未开放。
+- 门禁：C1 IN PROGRESS（已解冻），A3 ACCEPTED，B4 未开放。
+
+### 2026-11-16 / TB-013：C1 解冻与首轮原子/真实 effect 补齐
+
+- 用户授权 **C1 解冻并补齐**；C1 改为 **IN PROGRESS**，仍未通过。
+- 代码：
+  - `ExecutionJournalRepository` 新增 `commitWithAudit` / `failWithAudit`，完成/失败审计与 journal 同事务；
+  - `ToolExecutor` 新增 `atomicAudit` 模式，完成审计失败时回滚 journal；`ToolRuntime` 启用；
+  - 新增 `tests/c1-effect-closure.test.ts`：真实文件 effect 的成功、取消、超时、崩溃恢复/文件证据对账、审计失败回滚。
+- 验证：C1 生产 effect **6/6**、夹具 **8/8**；真实并发 2 矩阵 `w20m-mwitnw76-2ksq` **2/2 PASS**（共享快照双根）；全量单元 **53 文件 / 985 项**；typecheck/Lint 通过。
+- 仍未完成：生产显式清理、独立复核与人工验收。
+- 门禁：C1 IN PROGRESS；B3 Runtime Gate 仍 CLOSED（仅 `text.normalize`）；B4 未开放。
+- 证据：[C1 补齐进展](C1_CLOSURE_REPORT.md)。
 
 ---
 
@@ -634,6 +648,8 @@ flowchart TD
 
 - [任务推进书（总览）](任务推进书.md)
 - [C1 控制面](C1_CONTROL_PLANE.md)
+- [C1 人工验收记录](C1_ACCEPTANCE.md)
+- [C1 人工复核清单](C1_ACCEPTANCE_CHECKLIST.md)
 - [W2-0 C1/A3 专项报告](W2-0_C1_A3_REPORT.md)
 - [W2-0 C1/A3 计划](W2-0_C1_A3_PLAN.md)
 - [PROJECT_STATUS.json](PROJECT_STATUS.json)

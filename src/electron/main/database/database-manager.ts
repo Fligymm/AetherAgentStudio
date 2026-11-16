@@ -18,6 +18,10 @@ export class DatabaseManager {
     return this.state;
   }
 
+  get userDataRoot(): string {
+    return this.userDataPath;
+  }
+
   get databasePath(): string {
     return join(this.userDataPath, 'data', 'aether.sqlite');
   }

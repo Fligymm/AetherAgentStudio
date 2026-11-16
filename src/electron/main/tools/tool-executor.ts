@@ -121,6 +121,7 @@ export class ToolExecutor {
     private readonly audit: AuditSink,
     private readonly approvals?: ApprovalService,
     private readonly journal?: ExecutionJournalRepository,
+    private readonly atomicAudit = false,
   ) {}
 
   async execute(untrustedRequest: unknown, options?: ToolExecutionOptions): Promise<ToolExecutionResult> {
@@ -169,7 +170,11 @@ export class ToolExecutor {
       };
     }
     // Every risk level is fail-closed before execution; no in-memory fallback.
-    if (!this.record(event)) return this.auditFailure(requestId, false);
+    // With a durable journal, the pre-effect audit is written in the same
+    // transaction as the intent (beginWithAudit), not as a detached write.
+    if (!(this.atomicAudit && this.journal)) {
+      if (!this.record(event)) return this.auditFailure(requestId, false);
+    }
     const recheckedIdentity = this.policy.identity(request.context);
     if (!recheckedIdentity) {
       const recorded = this.record({ ...event, decision: 'invalid', reason: 'INVALID_REQUEST',
@@ -281,7 +286,9 @@ export class ToolExecutor {
     if (this.journal) {
       let began: ReturnType<ExecutionJournalRepository['begin']>;
       try {
-        began = this.journal.begin(requestId, tool.id, executionHash);
+        began = this.atomicAudit
+          ? this.journal.beginWithAudit(requestId, tool.id, executionHash, event, this.audit)
+          : this.journal.begin(requestId, tool.id, executionHash);
       } catch {
         deadline.dispose();
         const recorded = this.record({ ...event, decision: 'allow', reason: 'JOURNAL_UNAVAILABLE',
@@ -382,8 +389,14 @@ export class ToolExecutor {
         ? this.markJournalFailure(requestId, 'LIFECYCLE_INVALIDATED') : undefined;
       return this.invalidated(requestId, event, true, journalStatus);
     }
+    const completionReason = outputInvalid ? 'OUTPUT_INVALID'
+      : succeeded ? 'EXECUTED' : 'EXECUTION_FAILED';
+    const completionEvent: AuditEvent = {
+      ...event, decision: 'allow', reason: completionReason,
+      approvalStatus, executionStatus: succeeded ? 'succeeded' : 'failed',
+    };
     const journalStatus = journalStarted
-      ? this.commitJournal(requestId, succeeded, outputInvalid, data) : 'not_configured';
+      ? this.commitJournal(requestId, succeeded, outputInvalid, data, completionEvent) : 'not_configured';
     if (journalStatus === 'unknown') {
       const recorded = this.record({ ...event, decision: 'allow', reason: 'JOURNAL_UNAVAILABLE',
         approvalStatus, executionStatus: 'failed' });
@@ -392,11 +405,8 @@ export class ToolExecutor {
         externalOutcome: 'unknown', executionCompleted: true, journalStatus: 'unknown',
         ...(!recorded ? { auditStatus: 'unavailable' as const } : {}) };
     }
-    const recorded = this.record({
-      ...event, decision: 'allow', reason: outputInvalid ? 'OUTPUT_INVALID' : succeeded ? 'EXECUTED' : 'EXECUTION_FAILED',
-      approvalStatus,
-      executionStatus: succeeded ? 'succeeded' : 'failed',
-    });
+    const recorded = this.atomicAudit && journalStarted
+      ? true : this.record(completionEvent);
     lifecycle.finishAudit(recorded);
     await lifecycle.auditCheckpoint();
     if (!lifecycle.commitReturn(recorded)) {
@@ -422,9 +432,17 @@ export class ToolExecutor {
   }
 
   private commitJournal(requestId: string, succeeded: boolean, outputInvalid: boolean,
-    data: unknown): 'committed' | 'failed' | 'unknown' | 'not_configured' {
+    data: unknown, completionEvent: AuditEvent): 'committed' | 'failed' | 'unknown' | 'not_configured' {
     if (!this.journal) return 'not_configured';
     try {
+      if (this.atomicAudit) {
+        const changed = succeeded && !outputInvalid
+          ? this.journal.commitWithAudit(requestId, data, completionEvent, this.audit)
+          : this.journal.failWithAudit(requestId,
+            outputInvalid ? 'OUTPUT_INVALID' : 'EXECUTION_FAILED', completionEvent, this.audit);
+        if (!changed) return 'unknown';
+        return succeeded && !outputInvalid ? 'committed' : 'failed';
+      }
       const changed = succeeded && !outputInvalid
         ? this.journal.commit(requestId, data)
         : this.journal.fail(requestId, outputInvalid ? 'OUTPUT_INVALID' : 'EXECUTION_FAILED');

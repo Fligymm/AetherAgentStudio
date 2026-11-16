@@ -1,0 +1,18 @@
+{
+  "capturedAt": "2026-11-16T05:45:12.502Z",
+  "roots": [
+    {
+      "pid": 24008,
+      "observed": true,
+      "name": "electron.exe",
+      "creationTime": "2026-11-16T05:38:28.4295210Z"
+    },
+    {
+      "pid": 10220,
+      "observed": true,
+      "name": "electron.exe",
+      "creationTime": "2026-11-16T05:45:07.8582730Z"
+    }
+  ],
+  "bothObserved": true
+}

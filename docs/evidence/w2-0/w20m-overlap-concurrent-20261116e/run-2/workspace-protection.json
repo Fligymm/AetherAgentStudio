@@ -1,0 +1,21 @@
+{
+  "schema": "aas-electron-workspace-protection/1",
+  "status": "MATCHED",
+  "reason": "BASELINE_UNCHANGED",
+  "projectReadOnly": true,
+  "restorePerformed": false,
+  "cleanupPerformed": false,
+  "buildAuthorized": false,
+  "executionAuthorized": false,
+  "evidence": {
+    "baselineDigest": "0531408c35c5d4139f335e1d7ebc952cc384fd8bc6462eec86267719223240f5",
+    "currentDigest": "0531408c35c5d4139f335e1d7ebc952cc384fd8bc6462eec86267719223240f5",
+    "protectedBaselineDigest": "010f2c56d6a7d840470655e88db5648b2db4f6091835c2c2006e8774c1209597",
+    "protectedCurrentDigest": "010f2c56d6a7d840470655e88db5648b2db4f6091835c2c2006e8774c1209597"
+  },
+  "limitations": [
+    "digest-comparison-only",
+    "no-restore",
+    "no-filesystem-mutation"
+  ]
+}

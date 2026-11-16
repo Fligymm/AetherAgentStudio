@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-16 / C1 解冻与 C1-only 生产 effect
+
+- C1 改为 **IN PROGRESS**（未通过）；B3 默认仍仅 `text.normalize`，B4 未开放。
+- 完成 effect 前/完成/失败审计与 journal 同事务；审计失败回滚 journal。
+- 新增默认关闭的 C1-only `c1.effect`：Main-only、固定 `<userData>/c1-effects`、`c1:effect` 权限、原子文件写、取消/超时、独立文件观察；renderer 路径拒绝。
+- 新增生产 effect 6 项测试 + 真实文件 effect 夹具 8 项（含真实子进程崩溃恢复、并发、迟到完成、审计回滚）。
+- 全量单元 **53 文件 / 985 项**；typecheck/Lint/build 通过。
+- 仍缺生产显式清理、独立复核/人工验收。
+
 ### 2026-11-15 / v0.1.0 未签名发布准备
 
 - 建立 `release/v0.1.0/` 暂存目录，仅包含 0.1.0 安装器、blockmap、`SHA256SUMS.txt`、`RELEASE_NOTES.md`、`release.json`。
@@ -80,7 +89,7 @@
 
 - 新增 `src/electron/main/startup.ts`：把数据库初始化失败、ToolRuntime 创建、journal recover 失败、open intent 报告提取为可注入的 `runStartup(manager, hooks)`；`main.ts` 改为薄调用，窗口仍只在 `ready` 后创建。
 - 新增 `tests/main-startup.test.ts` 5 项：空目录、open intent 只报告不重放、损坏 journal 退出、数据库初始化失败退出、超过 1000 open intent 截断退出。
-- 验证：定向 5/5；全量 **44 文件 / 925 项**；两套 typecheck、Lint 退出 0；`git diff --check` 0。
+- 验证：定向 6/6；全量 **44 文件 / 925 项**；两套 typecheck、Lint 退出 0；`git diff --check` 0。
 - 判定：`C1 = FAIL`、`A3 未通过`、B3 Runtime Gate 关闭不变；未注册工具、未改 IPC/依赖/迁移；未推送/PR/合并。
 
 ### 2026-11-14 / W2 执行版任务推进书建立（门禁未变）

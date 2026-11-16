@@ -3,6 +3,7 @@ import { newRequestId } from './audit.js';
 import { ApprovalService } from './approval-service.js';
 import { AuditRepository } from './audit-repository.js';
 import { registerBuiltinTools } from './builtin/text-normalize.js';
+import { c1EffectDirectory, observeC1FileEffect, registerC1FileEffectTool } from './builtin/c1-file-effect.js';
 import { ExecutionJournalRepository, type ExecutionJournalEntry } from './execution-journal.js';
 import { PolicyEngine } from './policy-engine.js';
 import { ReconciliationService, RECONCILE_PERMISSION, type ReconciliationResult } from './reconciliation-service.js';
@@ -25,6 +26,8 @@ export interface ToolRuntimeOptions {
   readonly authority?: ContextAuthority;
   /** Production registers the reviewed built-in set; tests remain empty by default. */
   readonly builtins?: boolean;
+  /** Main/test-only C1 effect sandbox; never supplied by renderer or IPC. */
+  readonly c1EffectDirectory?: string;
 }
 
 export interface ToolInvocation {
@@ -50,6 +53,13 @@ const RECONCILIATION_GRANT: InternalGrant = Object.freeze({
   approvalRisks: Object.freeze([]) as unknown as ('low' | 'medium')[],
 });
 
+const C1_EFFECT_GRANT: InternalGrant = Object.freeze({
+  subjectId: 'main-c1-effect',
+  permissions: Object.freeze(['c1:effect']) as unknown as string[],
+  approvalTools: Object.freeze([]) as unknown as string[],
+  approvalRisks: Object.freeze([]) as unknown as ('low' | 'medium')[],
+});
+
 export class ToolRuntime {
   readonly registry = new ToolRegistry();
   readonly authority: ContextAuthority;
@@ -60,19 +70,28 @@ export class ToolRuntime {
   readonly executor: ToolExecutor;
   readonly invocations = new ToolInvocationRegistry();
   readonly reconciliation: ReconciliationService;
+  readonly c1EffectDirectory?: string;
 
   constructor(manager: DatabaseManager, options: ToolRuntimeOptions = {}) {
     this.authority = options.authority ?? new ContextAuthority(
       (session) => session === 'renderer' ? RENDERER_GRANT
-        : session === 'reconciliation' ? RECONCILIATION_GRANT : undefined,
+        : session === 'reconciliation' ? RECONCILIATION_GRANT
+          : session === 'c1-effect' ? C1_EFFECT_GRANT : undefined,
     );
     this.policy = new PolicyEngine(this.registry, this.authority);
-    if (options.builtins === true) registerBuiltinTools(this.registry);
+    if (options.builtins === true) {
+      registerBuiltinTools(this.registry);
+      const c1Directory = options.c1EffectDirectory
+        ?? (process.env.AAS_C1_EFFECT_TOOL === '1'
+          ? c1EffectDirectory(manager.userDataRoot) : undefined);
+      if (c1Directory) registerC1FileEffectTool(this.registry, c1Directory);
+    this.c1EffectDirectory = c1Directory;
+    }
     this.audit = new AuditRepository(manager);
     this.journal = new ExecutionJournalRepository(manager);
     this.approvals = new ApprovalService(manager, this.policy);
     this.executor = new ToolExecutor(this.registry, this.policy, this.audit,
-      this.approvals, this.journal);
+      this.approvals, this.journal, true);
     this.reconciliation = new ReconciliationService(manager, this.authority,
       this.journal, this.audit);
   }
@@ -98,12 +117,69 @@ export class ToolRuntime {
     return this.authority.issue('reconciliation', ttlMs);
   }
 
+  /** Main-only C1 effect capability; never exposed through preload or IPC. */
+  issueC1Context(ttlMs = 60_000): object {
+    return this.authority.issue('c1-effect', ttlMs);
+  }
+
   /** Main-only manual reconciliation; never executes a tool or replays an intent. */
   reconcileOpenIntent(input: unknown, context: object): ReconciliationResult {
     return this.reconciliation.reconcileOpenIntent(input, context);
   }
 
   async execute(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
+    return this.executeWithContext(invocation, this.issueRendererContext(), owner);
+  }
+
+  /** Main-only C1 effect execution; never called by IPC/preload. */
+  async executeC1(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
+    const requestId = invocation.requestId ?? newRequestId();
+    const input = invocation.toolId === 'c1.effect'
+      && invocation.input !== null && typeof invocation.input === 'object'
+      && !Array.isArray(invocation.input)
+      ? { ...(invocation.input as Record<string, unknown>), effectId: requestId }
+      : invocation.input;
+    return this.executeWithContext({ ...invocation, requestId, input },
+      this.issueC1Context(), owner);
+  }
+
+  /**
+   * Main-only reconciliation for open C1 effects. It never replays an effect:
+   * it observes the fixed filesystem location and closes the intent as present
+   * or absent. Unknown/corrupt observations remain open.
+   */
+  async recoverC1Effects(): Promise<
+    | { status: 'NO_OPEN_INTENTS' }
+    | { status: 'RECONCILE_REQUIRED'; intents: readonly ExecutionJournalEntry[] }
+    | { status: 'C1_RECOVERED'; results: readonly ReconciliationResult[] }
+  > {
+    const recovery = this.journal.recover();
+    if (recovery.status !== 'RECONCILE_REQUIRED' || this.c1EffectDirectory === undefined) {
+      return recovery;
+    }
+    const results: ReconciliationResult[] = [];
+    for (const entry of recovery.intents) {
+      if (entry.toolId !== 'c1.effect') continue;
+      const observed = await observeC1FileEffect(this.c1EffectDirectory, entry.requestId);
+      if (observed === 'invalid') {
+        results.push({ status: 'inconclusive', requestId: entry.requestId,
+          journalState: 'intent', reason: 'RECONCILIATION_INCONCLUSIVE' });
+        continue;
+      }
+      results.push(this.reconciliation.reconcileOpenIntent({
+        requestId: entry.requestId,
+        outcome: observed === 'present' ? 'effect_present' : 'effect_absent',
+        source: 'filesystem_manifest',
+        reference: entry.requestId,
+        observedAt: new Date().toISOString(),
+        operator: 'main_c1_recovery',
+      }, this.issueReconciliationContext()));
+    }
+    return { status: 'C1_RECOVERED', results };
+  }
+
+  private async executeWithContext(invocation: ToolInvocation, context: object,
+    owner?: object): Promise<ToolExecutionResult> {
     const requestId = invocation.requestId ?? newRequestId();
     const handle = this.invocations.begin(requestId, owner);
     if (!handle) {
@@ -121,7 +197,7 @@ export class ToolRuntime {
     try {
       const { timeoutMs, ...request } = invocation;
       return await this.executor.execute(
-        { ...request, requestId, context: this.issueRendererContext() },
+        { ...request, requestId, context },
         {
           signal: handle.signal,
           ...(timeoutMs === undefined ? {} : { timeoutMs }),
