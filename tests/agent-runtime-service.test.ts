@@ -32,7 +32,7 @@ beforeEach(async () => {
     (id, version, model_config_id, definition_json) VALUES (?, 1, ?, '{}')`).run(id, modelId);
   agent = {
     id, version: 1, name: 'Agent', description: '', systemPrompt: 'Be concise.',
-    modelConfigId: modelId, toolIds: [], policyId: randomUUID(),
+    modelConfigId: modelId, toolIds: ['echo'], policyId: randomUUID(),
     executionConfig: { maxIterations: 1, timeoutMs: 1000, maxToolCalls: 0 },
     memoryConfig: { mode: 'none' }, createdAt: now, updatedAt: now,
   };
@@ -95,6 +95,34 @@ describe('AgentRuntimeService', () => {
     expect(result).toMatchObject({ ok: true, data: { outputText: null,
       run: { status: 'cancelled', stopReason: 'cancelled' } } });
     expect(service.active()).toEqual([]);
+  });
+
+  it('binds a tool approval to the Run and resumes after approval', async () => {
+    const approvalId = randomUUID();
+    const toolInvoker = vi.fn()
+      .mockResolvedValueOnce({ status: 'awaiting_approval', requestId: 'pending',
+        reason: 'APPROVAL_REQUIRED', approvalId })
+      .mockResolvedValueOnce({ status: 'succeeded', requestId: 'approved',
+        data: { echoed: 'ok' } });
+    const service = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: vi.fn() } as never, { execute: toolInvoker } as never);
+    const first = await service.invokeTool({ agentId: agent.id, toolId: 'echo',
+      input: { value: 'ok' } });
+    expect(first).toMatchObject({ ok: true, data: { outputText: null,
+      run: { status: 'awaiting_approval', approvalId } } });
+    if (!first.ok) throw new Error('expected waiting');
+    const waiting = first.data.run;
+    expect(waiting.toolRequestId).toBe(waiting.id);
+    expect(first.data.events.map((event) => event.type)).toEqual([
+      'run_created', 'run_started', 'tool_requested', 'approval_requested',
+    ]);
+    const resumed = await service.resumeTool({ runId: waiting.id, toolId: 'echo',
+      input: { value: 'ok' }, approvalId });
+    expect(resumed).toMatchObject({ ok: true, data: { outputText: '{"echoed":"ok"}',
+      run: { status: 'succeeded', stopReason: 'completed', toolCallCount: 1 } } });
+    expect(toolInvoker).toHaveBeenLastCalledWith(expect.objectContaining({
+      toolId: 'echo', requestId: waiting.id, approvalId,
+    }), undefined);
   });
 
   it('rejects unknown agents and oversized system prompts', async () => {

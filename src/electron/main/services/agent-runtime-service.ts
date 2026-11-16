@@ -1,15 +1,22 @@
 import {
-  runStartRequestSchema, type RunRuntimeResult, type RunStartRequest,
+  runStartRequestSchema, runToolRequestSchema, runResumeRequestSchema,
+  type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
 } from '../../../shared/run.js';
 import type { AgentDefinition } from '../../../shared/agent-definition.js';
 import type { ModelInvocationResult } from '../../../shared/model-invocation.js';
 import type { Result } from '../../../shared/result.js';
 import { failure } from '../../../shared/result.js';
 import type { RunRepository } from '../database/run-repository.js';
+import type { ToolExecutionResult } from '../../../shared/ipc.js';
 import { RunError } from '../database/run-repository.js';
 
 export interface RuntimeAgentLookup {
   find(id: string): AgentDefinition | undefined;
+}
+
+export interface RuntimeToolInvoker {
+  execute(input: { toolId: string; input: unknown; requestId?: string; approvalId?: string },
+    owner?: object): Promise<ToolExecutionResult>;
 }
 
 export interface RuntimeModelInvoker {
@@ -40,6 +47,7 @@ export class AgentRuntimeService {
     private readonly runs: RunRepository,
     private readonly agents: RuntimeAgentLookup,
     private readonly models: RuntimeModelInvoker,
+    private readonly tools?: RuntimeToolInvoker,
   ) {}
 
   async run(input: unknown, signal?: AbortSignal): Promise<Result<RunRuntimeResult>> {
@@ -102,6 +110,71 @@ export class AgentRuntimeService {
     } catch (error) {
       return runtimeFailure(error);
     }
+  }
+
+  async invokeTool(input: unknown, owner?: object): Promise<Result<RunRuntimeResult>> {
+    const parsed = runToolRequestSchema.safeParse(input);
+    if (!parsed.success) return failure('VALIDATION_ERROR');
+    return this.toolRun(parsed.data, owner);
+  }
+
+  async resumeTool(input: unknown, owner?: object): Promise<Result<RunRuntimeResult>> {
+    const parsed = runResumeRequestSchema.safeParse(input);
+    if (!parsed.success) return failure('VALIDATION_ERROR');
+    const run = this.runs.get(parsed.data.runId);
+    if (run.status !== 'awaiting_approval') return failure('CONFLICT');
+    const agent = this.agents.find(run.agentId);
+    if (!agent || !agent.toolIds.includes(parsed.data.toolId)) return failure('FORBIDDEN');
+    if (!this.tools) return failure('INTERNAL_ERROR');
+    try {
+      const result = await this.tools.execute({
+        toolId: parsed.data.toolId, input: parsed.data.input,
+        requestId: run.id, approvalId: parsed.data.approvalId,
+      }, owner);
+      return this.completeToolRun(run.id, result);
+    } catch (error) {
+      return runtimeFailure(error);
+    }
+  }
+
+  private async toolRun(request: RunToolRequest, owner?: object): Promise<Result<RunRuntimeResult>> {
+    try {
+      const agent = this.agents.find(request.agentId);
+      if (!agent) return failure('NOT_FOUND');
+      if (!agent.toolIds.includes(request.toolId)) return failure('FORBIDDEN');
+      if (!this.tools) return failure('INTERNAL_ERROR');
+      const run = this.runs.create(agent.id);
+      this.runs.start(run.id);
+      this.runs.appendEvent(run.id, 'tool_requested', request.toolId);
+      try {
+        const result = await this.tools.execute({ toolId: request.toolId, input: request.input,
+          requestId: run.id }, owner);
+        return this.completeToolRun(run.id, result);
+      } catch (error) { return runtimeFailure(error); }
+    } catch (error) { return runtimeFailure(error); }
+  }
+
+  private completeToolRun(runId: string, result: ToolExecutionResult): Result<RunRuntimeResult> {
+    if (result.status === 'awaiting_approval') {
+      const waiting = this.runs.awaitApproval(runId, result.approvalId, runId);
+      const detail = this.runs.detail(runId);
+      return { ok: true, data: { run: waiting, events: detail.events, outputText: null } };
+    }
+    if (result.status === 'succeeded') {
+      this.runs.appendEvent(runId, 'tool_completed', 'completed');
+      this.runs.updateProgress(runId, 0, 1);
+      const finished = this.runs.finish(runId, {
+        status: 'succeeded', stopReason: 'completed', toolCallCount: 1,
+      });
+      const detail = this.runs.detail(runId);
+      const text = result.data === undefined ? null : JSON.stringify(result.data).slice(0, 16384);
+      return { ok: true, data: { run: finished, events: detail.events, outputText: text } };
+    }
+    const finished = this.runs.finish(runId, {
+      status: 'failed', stopReason: 'failed', errorCode: result.reason,
+    });
+    const detail = this.runs.detail(runId);
+    return { ok: true, data: { run: finished, events: detail.events, outputText: null } };
   }
 
   cancel(runId: string): boolean {
