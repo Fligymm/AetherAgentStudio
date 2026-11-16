@@ -9,7 +9,7 @@
 - 新增默认关闭的 C1-only `c1.effect`：Main-only、固定 `<userData>/c1-effects`、`c1:effect` 权限、原子文件写、取消/超时、独立文件观察；renderer 路径拒绝。
 - 新增生产 effect 6 项测试 + 真实文件 effect 夹具 8 项（含真实子进程崩溃恢复、并发、迟到完成、审计回滚）。
 - 全量单元 **53 文件 / 984 项**；typecheck/Lint/build 通过。
-- 仍缺完整 Electron lifecycle `launch()` 接入、真实并发 2、生产显式清理、独立复核/人工验收。
+- 仍缺完整 Electron lifecycle `launch()` 接入、生产显式清理、独立复核/人工验收。
 
 ### 2026-11-15 / v0.1.0 未签名发布准备
 

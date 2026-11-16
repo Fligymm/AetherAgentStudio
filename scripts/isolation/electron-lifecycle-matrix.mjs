@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { inspectPath } from './infrastructure.mjs';
 import { recoverJournal } from './lifecycle-journal.mjs';
 import { runLifecycleExperiment } from './electron-lifecycle-run.mjs';
+import { captureWindowsProcessSnapshot } from './electron-windows-process-observer.mjs';
 
 /**
  * Repeatable W2-0 matrix. It intentionally runs the real lifecycle experiment
@@ -49,7 +51,7 @@ export function evaluateMatrixRun(run, { stopMode = 'devtools' } = {}) {
 }
 
 export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency = 1,
-  startedAt, completedAt }) {
+  startedAt, completedAt, overlap = false, overlapProof = null }) {
   if (typeof matrixId !== 'string' || !RUN_ID.test(matrixId)) throw new Error('MATRIX_ID_INVALID');
   if (!Array.isArray(runs) || runs.length < 1 || runs.length > MAX_RUNS)
     throw new Error('MATRIX_RUNS_INVALID');
@@ -57,6 +59,9 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency =
     throw new Error('MATRIX_FORCE_RUNS_INVALID');
   if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > runs.length)
     throw new Error('MATRIX_CONCURRENCY_INVALID');
+  if (typeof overlap !== 'boolean') throw new Error('MATRIX_OVERLAP_INVALID');
+  if (overlap && (!overlapProof || overlapProof.bothObserved !== true))
+    throw new Error('MATRIX_OVERLAP_NOT_OBSERVED');
   const ids = new Set();
   for (const run of runs) {
     if (!run || typeof run.runId !== 'string' || !RUN_ID.test(run.runId))
@@ -77,6 +82,7 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency =
     normalRuns: normal,
     forceRuns,
     concurrency,
+    overlap,
     status: evaluated.every((run) => run.verdict === 'PASS') ? 'PASS' : 'FAIL',
     runs: evaluated,
     limitations: [
@@ -84,8 +90,10 @@ export function buildMatrixResult({ matrixId, runs, forceRuns = 0, concurrency =
       'not-a-c1-or-a3-acceptance',
       'same-admin-low-integrity-environment',
       'job-object-assigned-after-spawn',
-      ...(concurrency > 1 ? ['concurrent-runs-share-one-host',
-        'concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds']
+      ...(concurrency > 1 ? (overlap
+        ? ['concurrent-runs-share-one-host', 'two-instance-overlap-barrier-observed-before-stop']
+        : ['concurrent-runs-share-one-host',
+          'concurrency-is-worker-level-and-may-not-overlap-due-serialized-builds'])
         : ['serial-runs-only']),
       'matrix-does-not-cover-database-corruption-or-straggler-injection',
       'raw-run-directories-retained-under-the-system-temp-directory',
@@ -172,7 +180,7 @@ export function reevaluateMatrix(output) {
 
 export async function runLifecycleMatrix({
   repeats = 3, concurrency = 1, forceRuns = 1, output, matrixId,
-  experiment = runLifecycleExperiment,
+  experiment = runLifecycleExperiment, overlap = false,
 } = {}) {
   if (process.platform !== 'win32') throw new Error('WINDOWS_REQUIRED');
   if (!Number.isSafeInteger(repeats) || repeats < 1 || repeats > MAX_RUNS)
@@ -181,6 +189,8 @@ export async function runLifecycleMatrix({
     throw new Error('MATRIX_CONCURRENCY_INVALID');
   if (!Number.isSafeInteger(forceRuns) || forceRuns < 0 || forceRuns > repeats - 1)
     throw new Error('MATRIX_FORCE_RUNS_INVALID');
+  if (typeof overlap !== 'boolean') throw new Error('MATRIX_OVERLAP_INVALID');
+  if (overlap && concurrency < 2) throw new Error('MATRIX_OVERLAP_REQUIRES_CONCURRENCY_2');
   if (typeof output !== 'string' || output.length === 0) throw new Error('MATRIX_OUTPUT_REQUIRED');
   const target = inspectPath(path.resolve(output));
   if (fs.existsSync(target)) throw new Error('MATRIX_OUTPUT_EXISTS');
@@ -191,6 +201,36 @@ export async function runLifecycleMatrix({
   const runs = new Array(repeats);
   const failures = [];
   let next = 0;
+  let overlapReady = 0;
+  let releaseOverlap;
+  const overlapBarrier = overlap ? new Promise((resolve) => { releaseOverlap = resolve; }) : null;
+  const overlapTimer = overlap ? setTimeout(() => releaseOverlap?.(), 1800000) : null;
+  const overlapRoots = [];
+  let overlapProof = null;
+  const onReady = overlap ? async (info) => {
+    overlapRoots.push(info.pid);
+    overlapReady += 1;
+    if (overlapReady >= 2) {
+      try {
+        const snapshot = captureWindowsProcessSnapshot();
+        const roots = overlapRoots.map((pid) => {
+          const observed = snapshot.processes.find((process) => process.pid === pid);
+          return observed === undefined ? { pid, observed: false }
+            : { pid, observed: true, name: observed.name, creationTime: observed.creationTime };
+        });
+        overlapProof = {
+          capturedAt: snapshot.capturedAt,
+          roots,
+          bothObserved: roots.length >= 2 && roots.every((root) => root.observed),
+        };
+      } catch {
+        overlapProof = { capturedAt: new Date().toISOString(), roots: [], bothObserved: false };
+      } finally {
+        releaseOverlap?.();
+      }
+    }
+    await overlapBarrier;
+  } : undefined;
   const worker = async () => {
     while (true) {
       const index = next;
@@ -207,6 +247,7 @@ export async function runLifecycleMatrix({
           useJobObject: true,
           stopMode: index < repeats - forceRuns ? 'devtools' : 'force',
           matrixRun: true,
+          ...(onReady === undefined ? {} : { onReady }),
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : '';
@@ -217,6 +258,7 @@ export async function runLifecycleMatrix({
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
+  if (overlapTimer !== null) clearTimeout(overlapTimer);
   if (failures.length) {
     fs.mkdirSync(target, { mode: 0o700 });
     const failure = {
@@ -229,10 +271,14 @@ export async function runLifecycleMatrix({
       { cause: new Error(failures[0].code) });
   }
   const result = buildMatrixResult({
-    matrixId: id, runs, forceRuns, concurrency,
+    matrixId: id, runs, forceRuns, concurrency, overlap, overlapProof,
     startedAt, completedAt: new Date().toISOString(),
   });
   fs.mkdirSync(target, { mode: 0o700 });
+  if (overlapProof) {
+    fs.writeFileSync(path.join(target, 'overlap-proof.json'),
+      `${JSON.stringify(overlapProof, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+  }
   fs.writeFileSync(path.join(target, 'matrix-summary.json'),
     `${JSON.stringify(result, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
   const copied = [];
@@ -270,10 +316,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       concurrency: numeric('concurrency', 1),
       forceRuns: numeric('force-runs', 1),
       output: args.get('output'),
+      overlap: args.get('overlap') === '1' || args.get('overlap') === 'true',
     });
     process.stdout.write(`${JSON.stringify({
       matrixId: result.matrixId, status: result.status,
-      repeats: result.repeats, forceRuns: result.forceRuns,
+      repeats: result.repeats, forceRuns: result.forceRuns, overlap: result.overlap,
       output: result.output, runs: result.runs.map((run) => ({
         runId: run.runId, verdict: run.verdict, stop: run.actualStop,
         jobObject: run.jobObject, journal: run.journal,

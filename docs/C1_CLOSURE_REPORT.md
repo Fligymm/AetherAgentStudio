@@ -48,6 +48,10 @@
 - helper 新增 `launch()`：`CREATE_SUSPENDED` → 分配 Job Object → `ResumeThread`；
 - 真实 `node.exe` 长驻进程测试通过；
 - **限制：** 完整 Electron lifecycle runner 仍使用 spawn 后 `assign(pid)`。
+- 2026-11-16 真实并发 2 矩阵 `w20m-mwitnw76-2ksq` **PASS**：
+  - 2/2 `STOPPED`、Job Object `EMPTY_AFTER_STOP`、journal `COMPLETE`、workspace `MATCHED`；
+  - `overlap-proof.json` 在同一快照中同时观察到两个 Electron 根（PID 24008/10220）；
+  - 证据：[w20m-overlap-concurrent-20261116e](evidence/w2-0/w20m-overlap-concurrent-20261116e/matrix-summary.json)。
 
 ## 2. 验证
 
@@ -57,6 +61,7 @@
 | `npx vitest run tests/c1-effect-closure.test.ts` | **8/8 通过** |
 | `npm run test:unit` | **53 文件 / 984 项通过** |
 | Job Object helper | **4/4 通过**（含 launch 预分配） |
+| 真实并发 2 矩阵 | **2/2 PASS**（共享快照证明双根同时存活） |
 | `npm run typecheck` | 退出 0 |
 | `npx tsc -p tsconfig.electron.json --noEmit` | 退出 0 |
 | `npm run lint` | 退出 0 |
@@ -72,14 +77,13 @@
 | 幂等 | 两个独立 effect 并发、renderer 拒绝路径 | 部分（增强） |
 | 未注册异步工作 | C1 工具受 task scope；生产不可见工作仍未解决 | 部分 |
 | 超时/取消 | 生产 C1 工具已覆盖取消/超时/迟到完成 | **部分（生产工具证据）** |
-| 停止确认 | Job Object `launch()` 预分配探针通过；完整 Electron lifecycle 尚未切换，真实并发 2 未做 | 部分（增强） |
+| 停止确认 | Job Object `launch()` 预分配探针通过；真实并发 2 已 PASS（共享快照双根）；完整 lifecycle 仍未切换到 launch | **部分（并发 2 已证）** |
 
 ## 4. 仍未完成 / C1 不能关闭
 
 1. **完整 Electron lifecycle 使用 `launch()`**：helper 已具备，runner 仍 spawn 后 assign；
-2. **真实 Electron 并发 2 完整生命周期**：现有矩阵并发只到 worker 级；
-3. **生产显式残留清理**：未新增生产清理实现；
-4. **独立复核/人工验收**：未进行。
+2. **生产显式残留清理**：未新增生产清理实现；
+3. **独立复核/人工验收**：未进行。
 
 ## 5. 门禁
 

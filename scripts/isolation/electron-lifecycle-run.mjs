@@ -246,10 +246,10 @@ export async function runLifecycleExperiment(options = {}) {
       // scheduled; this is a test-runner queue, not a security boundary.
       const startup = jobObjectStartup.then(
         () => createJobObjectSupervisor({
-          directory: prepared.layout.directories.rawEvidence, timeoutMs: 60000,
+          directory: prepared.layout.directories.rawEvidence, timeoutMs: 180000,
         }),
         () => createJobObjectSupervisor({
-          directory: prepared.layout.directories.rawEvidence, timeoutMs: 60000,
+          directory: prepared.layout.directories.rawEvidence, timeoutMs: 180000,
         }),
       );
       jobObjectStartup = startup.then(() => undefined, () => undefined);

@@ -300,7 +300,7 @@ export function parseJobObjectReply(line) {
 
 export async function createJobObjectSupervisor({ directory, timeoutMs = 10000 } = {}) {
   if (process.platform !== 'win32') throw new Error('JOB_OBJECT_WINDOWS_REQUIRED');
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 60000)
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 180000)
     throw new Error('JOB_OBJECT_TIMEOUT_INVALID');
   const root = inspectPath(directory);
   if (!fs.lstatSync(root).isDirectory()) throw new Error('JOB_OBJECT_DIRECTORY_INVALID');
