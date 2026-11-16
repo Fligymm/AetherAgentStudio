@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseManager } from '../../src/electron/main/database/database-manager';
+import type { PendingTurnCipher } from '../../src/electron/main/database/electron-pending-turn-cipher';
 import { ConfigurationRepository } from '../../src/electron/main/database/configuration-repository';
 import { RunRepository } from '../../src/electron/main/database/run-repository';
 import {
@@ -15,12 +16,17 @@ let directory: string;
 let manager: DatabaseManager;
 let repository: PendingTurnRepository;
 let runId: string;
+const cipher: PendingTurnCipher = {
+  version: 'test-v1',
+  encrypt: (value) => Buffer.from(`test:${value}`, 'utf8').toString('base64'),
+  decrypt: (value) => Buffer.from(value, 'base64').toString('utf8').replace(/^test:/u, ''),
+};
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'aether-pending-turn-'));
   manager = new DatabaseManager(directory);
   await manager.initialize();
-  repository = new PendingTurnRepository(manager);
+  repository = new PendingTurnRepository(manager, cipher);
   const now = new Date().toISOString();
   const modelId = randomUUID();
   new ConfigurationRepository(manager).createModel({
@@ -56,12 +62,13 @@ function turn(overrides: Partial<PendingTurn> = {}): PendingTurn {
 }
 
 describe('PendingTurnRepository', () => {
-  it('applies migration v9 with a STRICT bounded table', () => {
-    expect(manager.getConnection().prepare('PRAGMA user_version').get()).toEqual({ user_version: 9 });
+  it('applies cipher migration v10 with a STRICT bounded table', () => {
+    expect(manager.getConnection().prepare('PRAGMA user_version').get()).toEqual({ user_version: 10 });
     const columns = manager.getConnection().prepare('PRAGMA table_info(agent_run_pending_turns)')
       .all().map((row) => row.name);
     expect(columns).toEqual(['run_id', 'prompt', 'protocol', 'tool_id', 'tool_input_json',
-      'turn_count', 'tool_call_count', 'approval_id', 'updated_at']);
+      'turn_count', 'tool_call_count', 'approval_id', 'updated_at',
+      'payload_ciphertext', 'cipher_version']);
   });
 
   it('saves and loads one pending turn per Run', () => {
@@ -70,6 +77,25 @@ describe('PendingTurnRepository', () => {
     expect(repository.get(runId)).toEqual(record);
     expect(repository.save(record)).toBeUndefined();
     expect(repository.get(randomUUID())).toBeUndefined();
+  });
+
+  it('does not store prompt/tool input as plaintext in SQLite', () => {
+    const record = turn();
+    repository.save(record);
+    const row = manager.getConnection().prepare(
+      'SELECT prompt, protocol, tool_input_json, payload_ciphertext FROM agent_run_pending_turns')
+      .get();
+    expect(row?.prompt).toBe('[encrypted]');
+    expect(row?.protocol).toBe('');
+    expect(row?.tool_input_json).toBe('{}');
+    expect(String(row?.payload_ciphertext)).not.toContain('Be concise');
+    expect(String(row?.payload_ciphertext)).not.toContain('nested');
+  });
+
+  it('prunes pending rows whose Run is no longer awaiting approval', () => {
+    repository.save(turn());
+    expect(repository.pruneOrphans()).toBe(1);
+    expect(repository.get(runId)).toBeUndefined();
   });
 
   it('overwrites the pending turn for the same Run', () => {
@@ -125,11 +151,8 @@ describe('PendingTurnRepository', () => {
   it('fails closed on a corrupt stored payload instead of reporting no pending turn', () => {
     repository.save(turn());
     manager.getConnection().prepare(
-      `UPDATE agent_run_pending_turns SET tool_input_json = 'not-json' WHERE run_id = ?`).run(runId);
-    expect(() => repository.get(runId)).toThrow(new PendingTurnError('DATABASE_ERROR'));
-    manager.getConnection().prepare(
-      `UPDATE agent_run_pending_turns SET tool_input_json = '{}',
-       updated_at = '2026-11-16T00:00:00Z' WHERE run_id = ?`).run(runId);
+      `UPDATE agent_run_pending_turns SET payload_ciphertext = 'not-base64'
+       WHERE run_id = ?`).run(runId);
     expect(() => repository.get(runId)).toThrow(new PendingTurnError('DATABASE_ERROR'));
   });
 

@@ -39,6 +39,7 @@ import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
 import { PendingTurnRepository } from './database/pending-turn-repository.js';
+import { ElectronPendingTurnCipher } from './database/electron-pending-turn-cipher.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
 import { runPageSchema, runDetailSchema, runRuntimeResultSchema } from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
@@ -541,10 +542,12 @@ if (hasSingleInstance) {
     configurationRepository, credentialStore, providers,
   );
   modelInvocationCoordinator = new ModelInvocationCoordinator(modelInvocationService);
+  const pendingTurns = new PendingTurnRepository(manager, new ElectronPendingTurnCipher());
+  pendingTurns.pruneOrphans();
   agentRuntimeService = new AgentRuntimeService(runRepository!,
     new AgentRepository(manager, policyReferenceExists), {
       invoke: (input, signal) => modelInvocationService.invoke(input, signal),
-    }, new PendingTurnRepository(manager), {
+    }, pendingTurns, {
       execute: (input, owner) => {
         if (!toolRuntime) throw new Error('TOOL_RUNTIME_UNAVAILABLE');
         return toolRuntime.executeAgent(input, owner);
