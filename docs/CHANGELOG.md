@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-16 / C1 解冻与 C1-only 生产 effect
+
+- C1 改为 **IN PROGRESS**（未通过）；B3 默认仍仅 `text.normalize`，B4 未开放。
+- 完成 effect 前/完成/失败审计与 journal 同事务；审计失败回滚 journal。
+- 新增默认关闭的 C1-only `c1.effect`：Main-only、固定 `<userData>/c1-effects`、`c1:effect` 权限、原子文件写、取消/超时、独立文件观察；renderer 路径拒绝。
+- 新增生产 effect 6 项测试 + 真实文件 effect 夹具 8 项（含真实子进程崩溃恢复、并发、迟到完成、审计回滚）。
+- 全量单元 **53 文件 / 984 项**；typecheck/Lint/build 通过。
+- 仍缺完整 Electron lifecycle `launch()` 接入、真实并发 2、生产显式清理、独立复核/人工验收。
+
 ### 2026-11-15 / v0.1.0 未签名发布准备
 
 - 建立 `release/v0.1.0/` 暂存目录，仅包含 0.1.0 安装器、blockmap、`SHA256SUMS.txt`、`RELEASE_NOTES.md`、`release.json`。
