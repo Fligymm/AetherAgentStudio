@@ -42,6 +42,8 @@ export const agentRunSchema = z.strictObject({
   turnCount: z.number().int().min(0).max(RUN_LIMITS.turnCount),
   toolCallCount: z.number().int().min(0).max(RUN_LIMITS.toolCallCount),
   errorCode: z.string().regex(/^[A-Z0-9_]{1,80}$/u).nullable(),
+  approvalId: z.uuid().nullable(),
+  toolRequestId: z.uuid().nullable(),
   createdAt: configurationTimestampSchema,
   updatedAt: configurationTimestampSchema,
   startedAt: configurationTimestampSchema.nullable(),
@@ -89,6 +91,21 @@ export const runStartRequestSchema = z.strictObject({
     })),
 });
 export type RunStartRequest = z.infer<typeof runStartRequestSchema>;
+
+export const runToolRequestSchema = z.strictObject({
+  agentId: configurationIdSchema,
+  toolId: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u).max(100),
+  input: z.unknown(),
+});
+export type RunToolRequest = z.infer<typeof runToolRequestSchema>;
+
+export const runResumeRequestSchema = z.strictObject({
+  runId: configurationIdSchema,
+  toolId: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u).max(100),
+  input: z.unknown(),
+  approvalId: configurationIdSchema,
+});
+export type RunResumeRequest = z.infer<typeof runResumeRequestSchema>;
 
 export const runCancelRequestSchema = z.strictObject({ runId: configurationIdSchema });
 export type RunCancelRequest = z.infer<typeof runCancelRequestSchema>;

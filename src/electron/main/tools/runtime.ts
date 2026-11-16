@@ -62,6 +62,13 @@ function isApprovalSession(value: unknown): value is ApprovalSession {
     && ((value as ApprovalSession).risk === 'low' || (value as ApprovalSession).risk === 'medium'));
 }
 
+const AGENT_RUNTIME_GRANT: InternalGrant = Object.freeze({
+  subjectId: 'main-agent-runtime',
+  permissions: Object.freeze([]) as unknown as string[],
+  approvalTools: Object.freeze([]) as unknown as string[],
+  approvalRisks: Object.freeze([]) as unknown as ('low' | 'medium')[],
+});
+
 const C1_EFFECT_GRANT: InternalGrant = Object.freeze({
   subjectId: 'main-c1-effect',
   permissions: Object.freeze(['c1:effect']) as unknown as string[],
@@ -87,6 +94,7 @@ export class ToolRuntime {
       (session) => session === 'renderer' ? RENDERER_GRANT
         : session === 'reconciliation' ? RECONCILIATION_GRANT
           : session === 'c1-effect' ? C1_EFFECT_GRANT
+            : session === 'agent-runtime' ? AGENT_RUNTIME_GRANT
             : isApprovalSession(session) ? {
               subjectId: 'main-approval',
               permissions: [], approvalTools: [session.toolId], approvalRisks: [session.risk],
@@ -166,6 +174,16 @@ export class ToolRuntime {
       id: updated.id, requestId: updated.requestId, toolId: updated.toolId,
       status: updated.status, createdAt: updated.createdAt, expiresAt: updated.expiresAt,
     }) : undefined;
+  }
+
+  /** Main-only zero-permission context for a minimal Agent runtime tool call. */
+  issueAgentRuntimeContext(ttlMs = 600_000): object {
+    return this.authority.issue('agent-runtime', ttlMs);
+  }
+
+  /** Main-only tool execution for the minimal runtime; no renderer context is accepted. */
+  async executeAgent(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
+    return this.executeWithContext(invocation, this.issueAgentRuntimeContext(), owner);
   }
 
   /** Main-only C1 effect capability; never exposed through preload or IPC. */

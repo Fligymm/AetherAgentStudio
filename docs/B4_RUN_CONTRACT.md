@@ -1,7 +1,7 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent 数据层、只读 Run 查询 IPC/UI、本地审批队列 IPC/UI、最小模型 Runtime 已实现；B4 工具执行门禁仍关闭。  
-**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、一次模型调用的最小 Runtime、审批队列；不包含工具调用、多轮循环或 B4 工具执行门禁开放。
+**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、零权限工具 Run 与 awaiting_approval 绑定已实现；B4 通用工具执行门禁仍关闭。  
+**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、一次模型调用的最小 Runtime、零权限工具调用/审批绑定；不包含模型驱动的工具循环、多轮预算或 B4 通用工具门禁开放。
 
 ## 1. 目的
 
@@ -91,10 +91,19 @@ queued
 - 取消会中止模型调用并落 `cancelled`；
 - 不执行工具、不产生审批待办、不流式。
 
-## 9. 下一步
+## 9. 工具调用/审批绑定
 
-1. 首个工具调用必须经过 Policy + B4 审批；
-2. 将 Run `awaiting_approval` 与审批队列绑定；
-3. 多轮/预算/超时细化。
+- `run:tool`：为 Agent 的 `toolIds` 白名单创建 Run，执行一次零权限工具；
+- `run:resume`：审批后使用 approvalId 重试同一 Run；
+- ToolExecutor 返回 `awaiting_approval` 时，Run 进入 `awaiting_approval` 并保存 `approval_id`/`tool_request_id`；
+- 审批由 `approval:list`/`approval:resolve` 处理；
+- 工具原始输出不写 Run/Event，只在本次结果返回；
+- 工具必须同时通过 Agent `toolIds` 白名单、Policy、approval 和权限检查。
+
+## 10. 下一步
+
+1. 模型驱动的工具循环与多轮预算；
+2. 生产工具权限授予/审批策略；
+3. 多轮/超时/恢复细化。
 
 B4 关闭前不得把上述数据层称为“可运行 Agent”。

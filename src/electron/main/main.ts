@@ -19,7 +19,9 @@ import {
   PROVIDER_TEST_CONNECTION, PROVIDER_CANCEL_TEST,
   MODEL_INVOKE, MODEL_CANCEL_INVOCATION,
   TOOL_LIST, TOOL_EXECUTE, TOOL_CANCEL, toolListIpcRequestSchema, toolCatalogSchema,
-  RUN_START, RUN_CANCEL, runStartIpcRequestSchema, runCancelIpcRequestSchema,
+  RUN_START, RUN_CANCEL, RUN_TOOL, RUN_RESUME,
+  runStartIpcRequestSchema, runCancelIpcRequestSchema,
+  runToolIpcRequestSchema, runResumeIpcRequestSchema,
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
   APPROVAL_LIST, APPROVAL_RESOLVE, approvalListIpcRequestSchema, approvalResolveIpcRequestSchema,
 } from '../../shared/ipc.js';
@@ -398,6 +400,30 @@ ipcMain.handle(RUN_START, createRequestHandler({
     return result.data;
   },
   diagnose: (diagnostic) => console.warn('run:start failed', diagnostic),
+}));
+ipcMain.handle(RUN_TOOL, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: runToolIpcRequestSchema,
+  responseSchema: runRuntimeResultSchema,
+  execute: async ([request], event) => {
+    if (!agentRuntimeService) throw new IpcFailure('DATABASE_ERROR');
+    const result = await agentRuntimeService.invokeTool(request, event.sender);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('run:tool failed', diagnostic),
+}));
+ipcMain.handle(RUN_RESUME, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: runResumeIpcRequestSchema,
+  responseSchema: runRuntimeResultSchema,
+  execute: async ([request], event) => {
+    if (!agentRuntimeService) throw new IpcFailure('DATABASE_ERROR');
+    const result = await agentRuntimeService.resumeTool(request, event.sender);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('run:resume failed', diagnostic),
 }));
 ipcMain.handle(RUN_CANCEL, createRequestHandler({
   ...runRequestCommon,

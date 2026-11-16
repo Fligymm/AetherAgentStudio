@@ -31,6 +31,8 @@ function readRun(row: DatabaseRow): AgentRun {
     turnCount: row.turn_count,
     toolCallCount: row.tool_call_count,
     errorCode: row.error_code ?? null,
+    approvalId: row.approval_id ?? null,
+    toolRequestId: row.tool_request_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     startedAt: row.started_at ?? null,
@@ -117,14 +119,20 @@ export class RunRepository extends DatabaseRepository {
     }));
   }
 
-  awaitApproval(id: string): AgentRun {
+  awaitApproval(id: string, approvalId?: string, toolRequestId?: string): AgentRun {
+    const approval = approvalId === undefined ? null : z.uuid().safeParse(approvalId);
+    const request = toolRequestId === undefined ? null : z.uuid().safeParse(toolRequestId);
+    if ((approval !== null && !approval.success) || (request !== null && !request.success)) {
+      throw new RunError('VALIDATION_ERROR');
+    }
     return this.access(() => this.transaction(() => {
       const run = this.requireRun(id);
       if (run.status !== 'running') throw new RunError('CONFLICT');
       const at = now();
       const changed = this.execute(`UPDATE agent_runs
-        SET status = 'awaiting_approval', updated_at = ?
-        WHERE id = ? AND status = 'running'`, [at, run.id]);
+        SET status = 'awaiting_approval', approval_id = ?, tool_request_id = ?, updated_at = ?
+        WHERE id = ? AND status = 'running'`,
+      [approval === null ? null : approval.data, request === null ? null : request.data, at, run.id]);
       if (changed.changes !== 1) throw new RunError('CONFLICT');
       this.insertEvent(run.id, 'approval_requested', null, at);
       return this.requireRun(run.id);
