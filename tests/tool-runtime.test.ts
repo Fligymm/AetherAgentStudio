@@ -70,7 +70,7 @@ describe('Main tool runtime composition root', () => {
       .toEqual(['ALLOWED', 'EXECUTED']);
   });
 
-  it('lists and resolves a pending approval through Main-only methods', async () => {
+  it('lists and resolves a pending approval and consumes it from an equivalent capability', async () => {
     registerEcho({ requiresApproval: true });
     const owner = {};
     const requestId = randomUUID();
@@ -81,8 +81,11 @@ describe('Main tool runtime composition root', () => {
     expect(pending).toEqual([expect.objectContaining({ requestId, toolId: 'echo', status: 'pending' })]);
     const resolved = runtime.resolveApproval(pending[0].id, 'approved');
     expect(resolved).toMatchObject({ requestId, status: 'approved' });
+    // No owner: this issues a fresh renderer capability (as after a restart).
+    // It has the same stable actor binding, so the approval remains consumable;
+    // tool/input/request/approval binding is unchanged.
     const retry = await runtime.execute({ toolId: 'echo', input: { value: 'approved' },
-      requestId, approvalId: first.approvalId }, owner);
+      requestId, approvalId: first.approvalId });
     expect(retry).toMatchObject({ status: 'succeeded', requestId });
   });
 

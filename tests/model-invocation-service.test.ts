@@ -10,10 +10,22 @@ import type {
 } from '../src/electron/main/providers/provider';
 import type { ModelConfig } from '../src/shared/model-config';
 import { failure, type ErrorCode } from '../src/shared/result';
-import { MODEL_INVOCATION_LIMITS } from '../src/shared/model-invocation';
+import {
+  MODEL_INVOCATION_LIMITS, type ModelToolDefinition,
+} from '../src/shared/model-invocation';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const credentialRef = 'credential:00000000-0000-4000-8000-000000000002';
+
+const normalizeTool: ModelToolDefinition = {
+  name: 'text.normalize',
+  description: 'Normalize a bounded text value.',
+  inputSchema: {
+    type: 'object',
+    properties: { text: { type: 'string' } },
+    required: ['text'],
+  },
+};
 
 function model(overrides: Partial<ModelConfig> = {}): ModelConfig {
   return {
@@ -121,6 +133,117 @@ describe('model invocation service', () => {
     expect(JSON.parse((calls[0] as { body: Buffer }).body.toString('utf8')))
       .toMatchObject({ model: 'qwen2.5:3b', stream: false,
         messages: [{ role: 'user', content: 'Reply AETHER_OK.' }] });
+  });
+
+  it('passes tools to the provider and projects bounded tool calls', async () => {
+    const saved = model();
+    const invoke = vi.fn(async () => ({
+      text: '',
+      truncated: false,
+      toolCalls: [{
+        id: 'call_1', name: 'text.normalize', arguments: '{"text":"Hello"}',
+      }],
+    }));
+    const service = new ModelInvocationService(
+      { findModel: () => saved },
+      credentials(),
+      providers(invoke),
+      {
+        now: () => '2026-11-13T03:04:05.000Z',
+        resolveEndpoint: async ({ baseUrl }) => resolved(baseUrl),
+      },
+    );
+    expect(await service.invoke({
+      modelConfigId: id, prompt: 'Use a tool if needed.', tools: [normalizeTool],
+    })).toEqual({ ok: true, data: {
+      providerType: 'ollama', modelName: 'qwen2.5:3b', text: '',
+      truncated: false, latencyMs: expect.any(Number),
+      completedAt: '2026-11-13T03:04:05.000Z',
+      toolCalls: [{
+        id: 'call_1', name: 'text.normalize', arguments: '{"text":"Hello"}',
+      }],
+    } });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      tools: [normalizeTool],
+    }));
+  });
+
+  it('sends tools through the OpenAI-compatible adapter without raw provider data', async () => {
+    const saved = model({
+      providerType: 'openai-compatible',
+      baseUrl: 'https://api.example.test/v1',
+      modelName: 'test-model',
+      credentialRef,
+    });
+    const store = credentials('sk-test-secret');
+    const calls: unknown[] = [];
+    const service = new ModelInvocationService(
+      { findModel: () => saved },
+      store,
+      createProviderMap({
+        async request(input) {
+          calls.push(input);
+          return {
+            status: 200,
+            headers: {},
+            body: Buffer.from(JSON.stringify({ choices: [{ message: {
+              content: null,
+              tool_calls: [{
+                id: 'call_1',
+                type: 'function',
+                function: { name: 'text.normalize', arguments: '{"text":"Hi"}' },
+                provider_secret: 'raw-provider-detail',
+              }],
+            } }] })),
+          };
+        },
+      }),
+      { resolveEndpoint: async () => resolved('https://api.example.test/v1/', [publicAddress]) },
+    );
+    const result = await service.invoke({
+      modelConfigId: id, prompt: 'Use a tool.', tools: [normalizeTool],
+    });
+    expect(result).toMatchObject({ ok: true, data: {
+      providerType: 'openai-compatible', modelName: 'test-model', text: '',
+      toolCalls: [{
+        id: 'call_1', name: 'text.normalize', arguments: '{"text":"Hi"}',
+      }],
+    } });
+    const body = JSON.parse((calls[0] as { body: Buffer }).body.toString('utf8'));
+    expect(body.tools).toEqual([{
+      type: 'function',
+      function: {
+        name: 'text.normalize',
+        description: 'Normalize a bounded text value.',
+        parameters: normalizeTool.inputSchema,
+      },
+    }]);
+    expect(JSON.stringify(result)).not.toContain('raw-provider-detail');
+    expect(JSON.stringify(result)).not.toContain('sk-test-secret');
+  });
+
+  it('rejects malformed provider tool calls without leaking raw data', async () => {
+    const saved = model();
+    for (const toolCalls of [
+      [{ id: 'call_1', name: 'text.normalize', arguments: 'not-json' }],
+      [{ id: 'call_1', name: 'text.normalize', arguments: '[]' }],
+      [{ id: 'call_1', name: 'text.normalize',
+        arguments: 'x'.repeat(MODEL_INVOCATION_LIMITS.toolArgumentsChars + 1) }],
+      [{ id: 'bad id', name: 'text.normalize', arguments: '{"text":"Hi"}' }],
+      Array.from({ length: MODEL_INVOCATION_LIMITS.toolCalls + 1 }, (_, index) => ({
+        id: `call_${index}`, name: 'text.normalize', arguments: '{"text":"Hi"}',
+      })),
+    ]) {
+      const service = new ModelInvocationService(
+        { findModel: () => saved },
+        credentials(),
+        providers(async () => ({ text: '', truncated: false, toolCalls })),
+        { resolveEndpoint: async ({ baseUrl }) => resolved(baseUrl) },
+      );
+      const result = await service.invoke({ modelConfigId: id, prompt: 'Use a tool.' });
+      expect(result).toEqual(failure('PROVIDER_RESPONSE_INVALID'));
+      expect(JSON.stringify(result)).not.toContain('not-json');
+    }
   });
 
   it('uses a saved credential for an OpenAI-compatible invocation without returning it', async () => {

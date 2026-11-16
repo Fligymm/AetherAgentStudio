@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-11-16 / B4 pending turn 持久化与重启恢复
+
+- 新增迁移 v9 `agent_run_pending_turns`：单 Run 一行、`STRICT`，prompt/protocol/tool 输入/计数/approval 均有长度与范围 CHECK。
+- 新增 Main-only `PendingTurnRepository`（save/get/delete、严格 Zod、损坏记录 fail-closed），只由 Main 组合根注入 `AgentRuntimeService`，无 renderer 入口。
+- `AgentRuntimeService` 以仓储替换内存 pending：返回 `awaiting_approval` 前持久化；`run:resume-model` 可在新 Main/DB 重开后恢复；持久化失败时 Run 以 `PENDING_PERSISTENCE_FAILED` 失败且不可续跑；success/failure/cancel 清理 pending。
+- 审批上下文绑定改为稳定 actor（`subjectId`/`actor`/排序 permissions/`policyVersion`）：等价 capability 重启后可消费，不同 actor/权限集仍拒绝；tool/input/request/approval 绑定不变。
+- 安全边界：pending prompt/tool 输入为本地明文（文档已标注）；仍不持久化模型输出；B4 通用工具门禁未开放。
+- 新增 pending 仓储测试与重启恢复/绑定/失败路径测试；更新迁移版本断言。
+
 ### 2026-11-16 / B4 Run 契约第一切片
 
 - 新增共享 Run/RunEvent 契约、迁移 v7 `agent_runs`/`agent_run_events`。
@@ -11,7 +20,8 @@
 - 新增最小 Runtime：一次模型调用、Run/Event、run:start/run:cancel、Runs 启动表单。
 - 新增零权限工具 Run（run:tool/run:resume）与 awaiting_approval 绑定（approval_id/tool_request_id）。
 - 新增结构化模型工具循环（final/tool JSON、最多 4 turns、Agent toolIds/maxToolCalls/Policy/approval）。
-- 新增审批后模型续跑 `run:resume-model`；pending 状态仅内存，Provider 原生 tool_calls 未实现，B4 通用门禁仍未开放。
+- 新增审批后模型续跑 `run:resume-model`；pending 状态仅内存，Provider 原生 tool_calls 已有契约/适配器/服务支持但未接入 Runtime，B4 通用门禁仍未开放。
+- 新增 Provider 原生 tool_calls 契约、OpenAI-compatible/Ollama 有界解析与 `ModelInvocationService` 投影；不执行工具、不持久化、Renderer IPC 仍不接受 tools。详见 [Provider 原生工具调用](PROVIDER_NATIVE_TOOL_CALLS.md)。
 - 新增只读 `run:list`/`run:get` IPC 与 Runs 页；只显示元数据/事件摘要，不显示 prompt/response 原文。
 
 ### 2026-11-16 / 阶段 0：稳定化

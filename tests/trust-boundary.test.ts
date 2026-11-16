@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { boundedJson, JSON_LIMITS } from '../src/electron/main/tools/bounded-json';
-import { ContextAuthority } from '../src/electron/main/tools/trusted-context';
+import { ContextAuthority, type InternalGrant } from '../src/electron/main/tools/trusted-context';
 import { ToolRegistry } from '../src/electron/main/tools/tool-registry';
 import { PolicyEngine } from '../src/electron/main/tools/policy-engine';
 import { ApprovalService } from '../src/electron/main/tools/approval-service';
@@ -424,14 +424,30 @@ describe('approval lifecycle atomicity', () => {
     ]));
   });
 
-  it('binds the exact normalized immutable execution snapshot and rejects another genuine capability', async () => {
-    const source = new ContextAuthority(() => ({
-      subjectId: 'same-internal-subject', permissions: ['read'],
-      approvalTools: ['echo'], approvalRisks: ['low'],
-    }));
-    const requester = source.issue(null);
-    const other = source.issue(null);
-    const decide = source.issue(null);
+  it('binds normalized input and the stable actor, not the ephemeral capability token', async () => {
+    // Same stable actor, different capabilities: a fresh token issued by the same
+    // authority (as a restarted Main/renderer would) may consume the approval.
+    const source = new ContextAuthority((session): InternalGrant | undefined => {
+      switch (session) {
+        case 'requester':
+          return { subjectId: 'same-internal-subject', permissions: ['read'],
+            approvalTools: [], approvalRisks: [] };
+        case 'requester-wide':
+          return { subjectId: 'same-internal-subject', permissions: ['read', 'write'],
+            approvalTools: [], approvalRisks: [] };
+        case 'other-actor':
+          return { subjectId: 'other-internal-subject', permissions: ['read'],
+            approvalTools: [], approvalRisks: [] };
+        case 'decider':
+          return { subjectId: 'test-approver', permissions: [],
+            approvalTools: ['echo'], approvalRisks: ['low'] };
+        default: return undefined;
+      }
+    });
+    const requester = source.issue('requester');
+    const wide = source.issue('requester-wide');
+    const otherActor = source.issue('other-actor');
+    const decide = source.issue('decider');
     const seen: unknown[] = [];
     const test = fixture({
       requiresApproval: true,
@@ -445,14 +461,56 @@ describe('approval lifecycle atomicity', () => {
     const first = await executor.execute({ toolId: 'echo', input, context: requester });
     if (first.status !== 'awaiting_approval') throw new Error('expected approval');
     expect(approvals.resolve(first.approvalId, 'approved', decide)).toBe(true);
-    const retry = { toolId: 'echo', input, context: requester,
-      requestId: first.requestId, approvalId: first.approvalId };
-    expect(await executor.execute({ ...retry, context: other })).toMatchObject({ status: 'denied' });
-    expect(await executor.execute(retry)).toMatchObject({ status: 'succeeded' });
+    const retry = { toolId: 'echo', input, requestId: first.requestId,
+      approvalId: first.approvalId };
+    // A different permission set or a different actor is still denied.
+    expect(await executor.execute({ ...retry, context: wide })).toMatchObject({ status: 'denied' });
+    expect(await executor.execute({ ...retry, context: otherActor })).toMatchObject({ status: 'denied' });
+    // An equivalent capability of the same stable actor may consume it.
+    expect(await executor.execute({ ...retry, context: source.issue('requester') }))
+      .toMatchObject({ status: 'succeeded' });
     expect(seen).toEqual([{ value: 'OK', count: 2 }]);
     expect(Object.isFrozen(seen[0])).toBe(true);
     input.value = 'changed';
     expect(seen).toEqual([{ value: 'OK', count: 2 }]);
+  });
+
+  it('consumes an approved request from an equivalent capability after a database reopen', async () => {
+    const grant = (session: unknown): InternalGrant | undefined => session === 'requester'
+      ? { subjectId: 'restart-subject', permissions: ['read'],
+        approvalTools: [], approvalRisks: [] }
+      : session === 'decider' ? { subjectId: 'restart-approver', permissions: [],
+          approvalTools: ['echo'], approvalRisks: ['low'] }
+        : session === 'other' ? { subjectId: 'other-subject', permissions: ['read'],
+            approvalTools: [], approvalRisks: [] }
+          : undefined;
+    const source = new ContextAuthority(grant);
+    const requester = source.issue('requester');
+    const decide = source.issue('decider');
+    const firstFixture = fixture({ requiresApproval: true }, source);
+    const approvals = new ApprovalService(manager, firstFixture.policy);
+    const executor = new ToolExecutor(firstFixture.registry, firstFixture.policy,
+      firstFixture.audit, approvals);
+    const requestId = randomUUID();
+    const first = await executor.execute({ toolId: 'echo', input: {},
+      context: requester, requestId });
+    if (first.status !== 'awaiting_approval') throw new Error('expected approval');
+    expect(approvals.resolve(first.approvalId, 'approved', decide)).toBe(true);
+
+    // A new Main process: new DB connection, authority, policy and executor.
+    manager.close();
+    manager = new DatabaseManager(directory);
+    await manager.initialize();
+    const restartedSource = new ContextAuthority(grant);
+    const restarted = fixture({ requiresApproval: true }, restartedSource);
+    const restartedApprovals = new ApprovalService(manager, restarted.policy);
+    const restartedExecutor = new ToolExecutor(restarted.registry, restarted.policy,
+      restarted.audit, restartedApprovals);
+    const retry = { toolId: 'echo', input: {}, requestId, approvalId: first.approvalId };
+    expect(await restartedExecutor.execute({ ...retry,
+      context: restartedSource.issue('other') })).toMatchObject({ status: 'denied' });
+    expect(await restartedExecutor.execute({ ...retry,
+      context: restartedSource.issue('requester') })).toMatchObject({ status: 'succeeded' });
   });
 
   it('rolls back creation, approval, consumption and expiry when their audit insert fails', () => {

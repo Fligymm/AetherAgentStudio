@@ -38,6 +38,7 @@ import { DatabaseManager } from './database/database-manager.js';
 import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
+import { PendingTurnRepository } from './database/pending-turn-repository.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
 import { runPageSchema, runDetailSchema, runRuntimeResultSchema } from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
@@ -543,6 +544,20 @@ if (hasSingleInstance) {
   agentRuntimeService = new AgentRuntimeService(runRepository!,
     new AgentRepository(manager, policyReferenceExists), {
       invoke: (input, signal) => modelInvocationService.invoke(input, signal),
+    }, new PendingTurnRepository(manager), {
+      execute: (input, owner) => {
+        if (!toolRuntime) throw new Error('TOOL_RUNTIME_UNAVAILABLE');
+        return toolRuntime.executeAgent(input, owner);
+      },
+    }, {
+      definitions: (toolIds) => toolIds.flatMap((id) => {
+        try {
+          const tool = toolRuntime?.registry.get(id);
+          if (!tool) return [];
+          const schema = z.toJSONSchema(tool.inputSchema) as Record<string, unknown>;
+          return [{ name: id, description: tool.description, inputSchema: schema }];
+        } catch { return []; }
+      }),
     });
   createWindow();
   app.on('activate', () => {

@@ -21,7 +21,7 @@ import {
   type ProviderConnectionTestResult, type ModelCredentialResult,
 } from './model-provider.js';
 import {
-  modelInvocationRequestSchema, modelInvocationResultSchema,
+  modelInvocationIpcRequestSchema, modelInvocationResultSchema,
   modelInvocationCancelRequestSchema,
   type ModelInvocationResult,
 } from './model-invocation.js';
@@ -112,7 +112,7 @@ export const providerConnectionCancelIpcRequestSchema = z.tuple([providerConnect
 export const providerConnectionCancelIpcResultSchema = resultSchema(z.null());
 export const MODEL_INVOKE = 'model:invoke';
 export const MODEL_CANCEL_INVOCATION = 'model:cancel-invocation';
-export const modelInvokeIpcRequestSchema = z.tuple([modelInvocationRequestSchema]);
+export const modelInvokeIpcRequestSchema = z.tuple([modelInvocationIpcRequestSchema]);
 export const modelInvokeIpcResultSchema = resultSchema(modelInvocationResultSchema);
 export const modelInvocationCancelIpcRequestSchema = z.tuple([
   modelInvocationCancelRequestSchema,

@@ -4,12 +4,14 @@ import {
   type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
 } from '../../../shared/run.js';
 import type { AgentDefinition } from '../../../shared/agent-definition.js';
-import type { ModelInvocationResult } from '../../../shared/model-invocation.js';
+import type { ModelInvocationResult, ModelToolDefinition } from '../../../shared/model-invocation.js';
 import type { Result } from '../../../shared/result.js';
 import { failure } from '../../../shared/result.js';
 import type { RunRepository } from '../database/run-repository.js';
 import type { ToolExecutionResult } from '../../../shared/ipc.js';
 import { RunError } from '../database/run-repository.js';
+import { PendingTurnError, type PendingTurn, type PendingTurnStore }
+  from '../database/pending-turn-repository.js';
 
 export interface RuntimeAgentLookup {
   find(id: string): AgentDefinition | undefined;
@@ -21,8 +23,12 @@ export interface RuntimeToolInvoker {
 }
 
 export interface RuntimeModelInvoker {
-  invoke(input: { modelConfigId: string; prompt: string }, signal?: AbortSignal):
-  Promise<Result<ModelInvocationResult>>;
+  invoke(input: { modelConfigId: string; prompt: string; tools?: readonly ModelToolDefinition[] },
+    signal?: AbortSignal): Promise<Result<ModelInvocationResult>>;
+}
+
+export interface RuntimeToolCatalog {
+  definitions(toolIds: readonly string[]): readonly ModelToolDefinition[];
 }
 
 const PROMPT_LIMIT = 4096;
@@ -46,27 +52,34 @@ function runtimeFailure(error: unknown): Result<RunRuntimeResult> {
     return failure(error.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR'
       : error.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'DATABASE_ERROR');
   }
+  if (error instanceof PendingTurnError) {
+    return failure(error.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'DATABASE_ERROR');
+  }
   return failure('INTERNAL_ERROR');
 }
 
 /**
  * Minimal Main-only Agent Runtime: one bounded model call, one Run and its
- * events. It does not call tools, does not stream and does not persist prompt or
- * response text. Tool execution remains a separate gated path.
+ * events. It does not stream and never persists model response text. Tool
+ * execution remains a separate gated path.
+ *
+ * The single approval-pending model turn is persisted through a Main-only
+ * PendingTurnStore before the Run is returned as `awaiting_approval`, so an
+ * approval can be retried after a Main restart. The store keeps the bounded base
+ * prompt, protocol, tool id, tool input and counters in local plaintext; the
+ * model response is never persisted. If the pending turn cannot be stored the
+ * Run fails closed instead of being returned as resumable.
  */
 export class AgentRuntimeService {
   readonly #active = new Map<string, AbortController>();
-  readonly #pending = new Map<string, {
-    agent: AgentDefinition; basePrompt: string; protocol: string; prompt: string;
-    turnCount: number; toolCallCount: number; toolId: string; toolInput: unknown;
-    approvalId: string;
-  }>();
 
   constructor(
     private readonly runs: RunRepository,
     private readonly agents: RuntimeAgentLookup,
     private readonly models: RuntimeModelInvoker,
+    private readonly pending: PendingTurnStore,
     private readonly tools?: RuntimeToolInvoker,
+    private readonly catalog?: RuntimeToolCatalog,
   ) {}
 
   async run(input: unknown, signal?: AbortSignal, owner?: object): Promise<Result<RunRuntimeResult>> {
@@ -124,19 +137,33 @@ export class AgentRuntimeService {
       if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
       turnCount += 1;
       this.runs.appendEvent(runId, 'model_requested', 'model');
-      const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt },
-        controller.signal);
+      const toolDefinitions = this.catalog?.definitions(agent.toolIds) ?? [];
+      const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt,
+        ...(toolDefinitions.length === 0 ? {} : { tools: toolDefinitions }) },
+      controller.signal);
       if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
       if (!model.ok) return this.failed(runId, model.error.code, turnCount, toolCallCount);
       this.runs.appendEvent(runId, 'model_completed', 'completed');
-      const step = parseStep(model.data.text);
+      let step = parseStep(model.data.text);
+      if (model.data.toolCalls !== undefined && model.data.toolCalls.length > 0) {
+        if (model.data.toolCalls.length > 1) {
+          return this.failed(runId, 'MULTIPLE_TOOL_CALLS', turnCount, toolCallCount);
+        }
+        const call = model.data.toolCalls[0];
+        try {
+          const input: unknown = JSON.parse(call.arguments);
+          step = { type: 'tool', toolId: call.name, input };
+        } catch {
+          return this.failed(runId, 'INVALID_TOOL_ARGUMENTS', turnCount, toolCallCount);
+        }
+      }
       if (step === undefined || step.type === 'final') {
         const text = step?.type === 'final' ? step.text : model.data.text;
         this.runs.updateProgress(runId, turnCount, toolCallCount);
         const finished = this.runs.finish(runId, {
           status: 'succeeded', stopReason: 'completed', turnCount, toolCallCount,
         });
-        this.#pending.delete(runId);
+        this.clearPending(runId);
         const detail = this.runs.detail(runId);
         return { ok: true, data: { run: finished, events: detail.events, outputText: text } };
       }
@@ -154,9 +181,16 @@ export class AgentRuntimeService {
         if (!tool.approvalId) return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
         this.runs.updateProgress(runId, turnCount, toolCallCount);
         const waiting = this.runs.awaitApproval(runId, tool.approvalId, runId);
-        this.#pending.set(runId, { agent, basePrompt, protocol, prompt,
-          turnCount, toolCallCount, toolId: step.toolId, toolInput: step.input,
-          approvalId: tool.approvalId });
+        // Store the bounded base prompt (not the protocol/result suffix) so the
+        // resume path can rebuild the next model prompt exactly as the in-memory
+        // path did. A storage failure must never leave a resumable-looking Run.
+        if (!this.savePending({
+          runId, prompt: basePrompt, protocol, toolId: step.toolId, toolInput: step.input,
+          turnCount, toolCallCount, approvalId: tool.approvalId,
+          updatedAt: new Date().toISOString(),
+        })) {
+          return this.failed(runId, 'PENDING_PERSISTENCE_FAILED', turnCount, toolCallCount);
+        }
         const detail = this.runs.detail(runId);
         return { ok: true, data: { run: waiting, events: detail.events, outputText: null } };
       }
@@ -173,18 +207,38 @@ export class AgentRuntimeService {
     return this.failed(runId, 'MAX_ITERATIONS', turnCount, toolCallCount, 'max_iterations');
   }
 
+  /** Fail closed: a pending turn that cannot be stored is not resumable. */
+  private savePending(turn: PendingTurn): boolean {
+    try {
+      this.pending.save(turn);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Best-effort cleanup on any terminal path. A stale row cannot be resumed
+   * because resumeModel also requires the Run to still be awaiting_approval.
+   */
+  private clearPending(runId: string): void {
+    try {
+      this.pending.delete(runId);
+    } catch { /* Keep the Run's terminal result; cleanup is not resumability. */ }
+  }
+
   private cancelled(runId: string, turnCount: number, toolCallCount: number): Result<RunRuntimeResult> {
     const finished = this.runs.finish(runId, {
       status: 'cancelled', stopReason: 'cancelled', turnCount, toolCallCount,
     });
-    this.#pending.delete(runId);
+    this.clearPending(runId);
     const detail = this.runs.detail(runId);
     return { ok: true, data: { run: finished, events: detail.events, outputText: null } };
   }
 
   private failed(runId: string, reason: string, turnCount: number, toolCallCount: number,
     stopReason: 'failed' | 'max_iterations' = 'failed'): Result<RunRuntimeResult> {
-    this.#pending.delete(runId);
+    this.clearPending(runId);
     const finished = this.runs.finish(runId, {
       status: 'failed', stopReason, errorCode: reason, turnCount, toolCallCount,
     });
@@ -202,36 +256,46 @@ export class AgentRuntimeService {
   async resumeModel(input: unknown, owner?: object): Promise<Result<RunRuntimeResult>> {
     const parsed = runResumeModelRequestSchema.safeParse(input);
     if (!parsed.success) return failure('VALIDATION_ERROR');
-    const pending = this.#pending.get(parsed.data.runId);
-    if (!pending || pending.approvalId !== parsed.data.approvalId) return failure('CONFLICT');
-    const run = this.runs.get(parsed.data.runId);
-    if (run.status !== 'awaiting_approval') return failure('CONFLICT');
-    if (!this.tools) return failure('INTERNAL_ERROR');
-    const controller = new AbortController();
-    this.#active.set(run.id, controller);
     try {
-      const tool = await this.tools.execute({ toolId: pending.toolId,
-        input: pending.toolInput, requestId: run.id, approvalId: parsed.data.approvalId }, owner);
-      if (tool.status === 'awaiting_approval') {
-        return { ok: true, data: { run: this.runs.get(run.id),
-          events: this.runs.detail(run.id).events, outputText: null } };
+      // Durable pending state is the only resume source; there is no in-memory
+      // fallback. A missing/foreign/corrupt row is not resumable.
+      const pending = this.pending.get(parsed.data.runId);
+      if (!pending || pending.approvalId !== parsed.data.approvalId) return failure('CONFLICT');
+      const run = this.runs.get(parsed.data.runId);
+      if (run.status !== 'awaiting_approval'
+        || run.approvalId !== parsed.data.approvalId) return failure('CONFLICT');
+      if (!this.tools) return failure('INTERNAL_ERROR');
+      const agent = this.agents.find(run.agentId);
+      // The Run is bound to the agent version captured at creation; a changed
+      // definition/policy/tool set must be started as a new Run, not resumed.
+      if (!agent || agent.version !== run.agentVersion
+        || !agent.toolIds.includes(pending.toolId)) return failure('FORBIDDEN');
+      const controller = new AbortController();
+      this.#active.set(run.id, controller);
+      try {
+        const tool = await this.tools.execute({ toolId: pending.toolId,
+          input: pending.toolInput, requestId: run.id, approvalId: parsed.data.approvalId }, owner);
+        if (tool.status === 'awaiting_approval') {
+          return { ok: true, data: { run: this.runs.get(run.id),
+            events: this.runs.detail(run.id).events, outputText: null } };
+        }
+        if (tool.status !== 'succeeded') {
+          return this.failed(run.id, tool.reason ?? 'TOOL_FAILED',
+            pending.turnCount, pending.toolCallCount + 1);
+        }
+        this.runs.appendEvent(run.id, 'tool_completed', 'completed');
+        this.runs.resolveApproval(run.id, true, 'tool-approved');
+        const toolCallCount = pending.toolCallCount + 1;
+        const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
+        const next = `${pending.prompt}${pending.protocol}\nTool result (${pending.toolId}): ${resultText}`;
+        const prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
+        return await this.modelTurns(run.id, agent, pending.prompt,
+          pending.protocol, prompt, pending.turnCount, toolCallCount, owner, controller);
+      } finally {
+        this.#active.delete(run.id);
       }
-      if (tool.status !== 'succeeded') {
-        return this.failed(run.id, tool.reason ?? 'TOOL_FAILED',
-          pending.turnCount, pending.toolCallCount + 1);
-      }
-      this.runs.appendEvent(run.id, 'tool_completed', 'completed');
-      this.runs.resolveApproval(run.id, true, 'tool-approved');
-      const toolCallCount = pending.toolCallCount + 1;
-      const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
-      const next = `${pending.basePrompt}${pending.protocol}\nTool result (${pending.toolId}): ${resultText}`;
-      const prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
-      return await this.modelTurns(run.id, pending.agent, pending.basePrompt,
-        pending.protocol, prompt, pending.turnCount, toolCallCount, owner, controller);
     } catch (error) {
       return runtimeFailure(error);
-    } finally {
-      this.#active.delete(run.id);
     }
   }
 
