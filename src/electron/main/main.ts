@@ -38,6 +38,7 @@ import { DatabaseManager } from './database/database-manager.js';
 import { AgentRepository } from './database/agent-repository.js';
 import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
+import { PendingTurnRepository } from './database/pending-turn-repository.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
 import { runPageSchema, runDetailSchema, runRuntimeResultSchema } from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
@@ -543,7 +544,7 @@ if (hasSingleInstance) {
   agentRuntimeService = new AgentRuntimeService(runRepository!,
     new AgentRepository(manager, policyReferenceExists), {
       invoke: (input, signal) => modelInvocationService.invoke(input, signal),
-    });
+    }, new PendingTurnRepository(manager));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
