@@ -43,7 +43,7 @@
 ## 4. 当前证据
 
 - [签名策略证据](evidence/signing-policy/README.md)
-- 安装器：0.1.0，123,735,563 B，SHA-256 `321d69496b534add522b4b1beb29161ec61f94bedf87aa49eb576da762cbabc6`
+- 安装器：0.1.0，123,735,648 B，SHA-256 `a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565`
 - 安装器/应用：`NotSigned`
 - SHA256SUMS：4 项，验证 OK，篡改检测 OK
 - VM：Win11 标准用户安装 74 文件并启动成功

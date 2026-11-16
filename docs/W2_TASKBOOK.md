@@ -590,7 +590,7 @@ flowchart TD
 - 代码：`scripts/electron-build-installer.mjs` 默认 unsigned，`AAS_CODE_SIGNING=1` + `CSC_LINK`/`WIN_CSC_LINK`/`CSC_NAME` 才启用 `signAndEditExecutable=true`；请求签名但无身份时 fail-closed。
 - 清单：新增 `scripts/generate-sha256.mjs`、`scripts/verify-sha256.mjs`；`build:installer` 自动生成并校验 `release/SHA256SUMS.txt`。
 - CI：`.github/workflows/ci.yml` 显式 `AAS_CODE_SIGNING=0`、`CSC_IDENTITY_AUTO_DISCOVERY=false`；CI 不构建安装器。
-- 未签名构建：`0.1.0`，123,735,563 B，SHA-256 `321d69496b534add522b4b1beb29161ec61f94bedf87aa49eb576da762cbabc6`。
+- 未签名构建：`0.1.0`，123,735,648 B，SHA-256 `a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565`。
 - 签名状态：安装器/应用均 `NotSigned`；未使用自签名。
 - 清单验证：`SHA256SUMS OK (4 files)`；独立哈希一致；篡改检测 true。
 - VM：Win11 标准用户安装 74 文件，启动成功（截图 `docs/evidence/signing-policy/vm-unsigned-app.png`）。
@@ -602,7 +602,7 @@ flowchart TD
 ### 2026-11-15 / TB-012：v0.1.0 未签名发布准备
 
 - 建立 `release/v0.1.0/` 暂存目录，只包含 0.1.0：
-  - `Aether Agent Studio Setup 0.1.0.exe`（123,735,563 B，SHA-256 `321d69496b534add522b4b1beb29161ec61f94bedf87aa49eb576da762cbabc6`）；
+  - `Aether Agent Studio Setup 0.1.0.exe`（123,735,648 B，SHA-256 `a887f4a66082189f7dffd1268be1ce8255782d4e66d861ffee3e3c693ab76565`）；
   - `.exe.blockmap`；
   - `SHA256SUMS.txt`（2 项，验证 OK）；
   - `RELEASE_NOTES.md`；
