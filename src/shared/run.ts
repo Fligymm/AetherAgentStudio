@@ -79,6 +79,27 @@ export const runPageSchema = z.strictObject({
 });
 export type RunPage = z.infer<typeof runPageSchema>;
 
+export const runStartRequestSchema = z.strictObject({
+  agentId: configurationIdSchema,
+  prompt: z.string().min(1).max(2048)
+    .refine((value) => value.trim().length > 0)
+    .refine((value) => ![...value].some((character) => {
+      const code = character.charCodeAt(0);
+      return (code < 32 && character !== '\n' && character !== '\t') || code === 127;
+    })),
+});
+export type RunStartRequest = z.infer<typeof runStartRequestSchema>;
+
+export const runCancelRequestSchema = z.strictObject({ runId: configurationIdSchema });
+export type RunCancelRequest = z.infer<typeof runCancelRequestSchema>;
+
+export const runRuntimeResultSchema = z.strictObject({
+  run: agentRunSchema,
+  events: z.array(runEventSchema).max(1000),
+  outputText: z.string().min(1).max(16384).nullable(),
+});
+export type RunRuntimeResult = z.infer<typeof runRuntimeResultSchema>;
+
 export const runDetailSchema = z.strictObject({
   run: agentRunSchema,
   events: z.array(runEventSchema).max(1000),
