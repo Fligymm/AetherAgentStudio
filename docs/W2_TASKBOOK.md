@@ -28,14 +28,14 @@
 
 ### 1.1 一句话状态
 
-> **控制面已成型、执行路径已接入首个零副作用工具 `text.normalize`；C1 已解冻，状态 IN PROGRESS（未通过）；A3 已由用户人工验收通过（per-user NSIS 安装形态）；界面默认中文；已发布未签名 v0.1.0；C1 未关闭，B4 未开放。**
+> **控制面已成型、执行路径已接入首个零副作用工具 `text.normalize`；C1 已人工验收通过（PASSED / ACCEPTED，app-owned 清理 + 进程边界）；A3 已由用户人工验收通过（per-user NSIS 安装形态）；界面默认中文；已发布未签名 v0.1.0；C1 已关闭，B4 未开放。**
 
 ### 1.2 门禁快照（2026-11-15，冻结）
 
 | 门禁 | 状态 | 说明 |
 |---|---|---|
-| C1 控制面 | **IN PROGRESS（已解冻，未通过）** | 2026-11-16 用户授权解冻补齐及 C1-only `c1.effect` 生产工具。新增 effect 前/完成/失败审计与 journal 同事务、真实文件 effect 的取消/超时/崩溃/对账测试（生产 7/7 + 夹具 8/8；真实并发 2 矩阵 2/2 PASS）；仍缺生产显式清理、独立复核/人工验收 |
-| A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；**C1 仍 IN PROGRESS** |
+| C1 控制面 | **PASSED / ACCEPTED（2026-11-16 人工验收）** | 用户核对并接受 app-owned 资源清理 + 进程边界证据；审计/journal 原子性、C1-only `c1.effect`、自动文件对账、真实崩溃/取消/超时、Job Object preassign 1/1 PASS、真实并发 2 2/2 PASS；验收记录：[C1 人工验收记录](C1_ACCEPTANCE.md) |
+| A3 真实生命周期验收 | **ACCEPTED（用户人工验收；per-user NSIS）** | 用户 2026-11-15 人工验收通过，接受每用户 NSIS 安装形态；Win11 VM 标准用户完成 74 文件安装、中文 UI、`0.1.0→0.1.1` 升级、卸载、重装、数据保留；**C1 已 PASSED / ACCEPTED** |
 | B3 产品配置闭环 | **ACCEPTED（历史结论）** | W1-1..W1-3 已人工验收并合并；不等于 Runtime 开放 |
 | B3 Runtime Gate | **CLOSED（默认仅 `text.normalize`；C1-only `c1.effect` 默认关闭）** | 未解除；C1-only effect 仅在显式环境/测试目录下注册，默认不进入正常生产启动 |
 | B4 Runtime/工具/审批 | **未开放** | `W2-1..W2-5` 不得启动 |
@@ -48,7 +48,7 @@
 
 用户已授权 **C1 解冻并补齐**；A3 安装形态已人工验收。因此：
 
-- **C1 = IN PROGRESS（已解冻，未通过）**；**A3 = ACCEPTED（用户人工验收；per-user NSIS）**；
+- **C1 = PASSED / ACCEPTED（2026-11-16 人工验收）**；**A3 = ACCEPTED（用户人工验收；per-user NSIS）**；
 - **B3 Runtime Gate 默认 CLOSED**（仅 `text.normalize`；C1-only `c1.effect` 默认关闭）；**B4 未开放**；
 - C1 补齐工作面打开，但仍不注册第二个生产工具，除非另有 B3 明确决定；
 - P2-2 仅便携 ASAR；A3 已用实际未签名 NSIS 完成每用户安装/升级/卸载/重装验证；
@@ -648,6 +648,7 @@ flowchart TD
 
 - [任务推进书（总览）](任务推进书.md)
 - [C1 控制面](C1_CONTROL_PLANE.md)
+- [C1 人工验收记录](C1_ACCEPTANCE.md)
 - [C1 人工复核清单](C1_ACCEPTANCE_CHECKLIST.md)
 - [W2-0 C1/A3 专项报告](W2-0_C1_A3_REPORT.md)
 - [W2-0 C1/A3 计划](W2-0_C1_A3_PLAN.md)

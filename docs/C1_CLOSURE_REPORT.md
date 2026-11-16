@@ -1,6 +1,6 @@
 # C1 解冻与补齐进展（2026-11-16）
 
-**状态：** 用户已授权 **C1 解冻并补齐**，并授权 **C1-only 生产 effect 工具**。当前仍为 **IN PROGRESS（未通过）**。  
+**状态：** **C1 = PASSED / ACCEPTED（2026-11-16 人工验收）**。用户接受 app-owned 资源清理 + 进程边界证据；验收记录见 [C1 人工验收记录](C1_ACCEPTANCE.md)。  
 **范围：** C1 工具控制面/真实 effect 证据；B4 未开放；v0.1.0 发布不受影响。
 
 ## 1. 本轮已完成
@@ -83,21 +83,22 @@
 | 超时/取消 | 生产 C1 工具已覆盖取消/超时/迟到完成 | **部分（生产工具证据）** |
 | 停止确认 | Job Object `launch()` 预分配探针通过；完整 lifecycle `preassign` 模式 1/1 PASS；真实并发 2 已 PASS | **部分（预分配+并发已证）** |
 
-## 4. 仍未完成 / C1 不能关闭
+## 4. 已接受的限制
 
-1. **生产显式残留清理**：未新增生产清理实现；
-2. **独立复核/人工验收**：未进行。
+1. **生产显式残留清理**：用户接受 app-owned 资源清理 + 进程边界证据；任意未注册 timer/listener/promise/task 的全局清理不作为 C1 关闭条件。
+2. **独立复核/人工验收**：用户 2026-11-16 核对完毕并确认 C1 ACCEPTED。
 
 ## 5. 门禁
 
-- **C1 = IN PROGRESS（已解冻，未通过）**
+- **C1 = PASSED / ACCEPTED（2026-11-16 人工验收）**
 - **A3 = ACCEPTED（per-user NSIS）**
 - **B3 Runtime Gate = CLOSED（默认仅 `text.normalize`；`c1.effect` 默认关闭、仅 C1 环境显式启用）**
 - **B4 未开放**
 - **v0.1.0 发布不受影响**
 
-下一步：完成生产显式清理矩阵，并进行独立复核/人工验收。
+C1 已关闭；B3 Runtime Gate 默认仍关闭（仅 `text.normalize`，`c1.effect` 仅 C1 环境），B4 未开放。
 ## 6. 人工复核
 
+- 验收记录：[C1 人工验收记录](C1_ACCEPTANCE.md)
 - 验收清单：[C1 人工复核清单](C1_ACCEPTANCE_CHECKLIST.md)
 - 未完成独立复核前不得写 `C1 = PASSED`。

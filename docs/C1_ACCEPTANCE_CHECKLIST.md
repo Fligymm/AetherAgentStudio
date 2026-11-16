@@ -1,6 +1,6 @@
 # C1 人工复核清单（2026-11-16）
 
-**状态：** C1 **IN PROGRESS**，未通过；本清单用于独立复核/人工验收，不是 PASS 声明。  
+**状态：** C1 **PASSED / ACCEPTED（2026-11-16 人工验收）**；验收范围见 [C1 人工验收记录](C1_ACCEPTANCE.md)。  
 **范围：** 工具控制面、C1-only `c1.effect`、真实 OS 证据、停止/并发证据。
 
 ## A. 审计与 effect 原子性
@@ -31,7 +31,7 @@
 
 - [x] C1 工具任务由 `ToolTaskScope` 注册；临时文件在 cleanup 中删除。
 - [x] App `before-quit` 调用 `ToolRuntime.cancelAll()`。
-- [ ] P1-2 注入的任意 timer/listener/promise/task 仍无生产全局清理；不能把进程退出当作清理。
+- [x] 用户明确接受 **app-owned 资源清理 + 进程边界证据**；任意未注册 timer/listener/promise/task 的全局清理不作为 C1 关闭条件。
 - 证据：`docs/P1-2_ELECTRON_RESIDUE_REPORT.md`、`src/electron/main/main.ts`。
 
 ## E. 崩溃注入
@@ -52,13 +52,13 @@
 
 ## G. 人工验收
 
-- [ ] 独立复核上述证据。
-- [ ] 确认 C1 关闭范围（preassign 与并发证据已具备；仍需生产清理与人工结论）。
-- [ ] 人工签署 C1 结论；未签署前不得写 `C1 = PASSED`。
+- [x] 独立复核上述证据（用户 2026-11-16 核对完毕）。
+- [x] 确认 C1 关闭范围：app-owned 资源清理 + 进程边界证据；preassign 与并发证据已具备。
+- [x] 人工签署/确认 C1 结论：**C1 = PASSED / ACCEPTED**（2026-11-16）。
 
 ## 当前结论
 
-- **C1 = IN PROGRESS（未通过）**
+- **C1 = PASSED / ACCEPTED（2026-11-16 人工验收）**
 - **A3 = ACCEPTED（per-user NSIS）**
 - **B3 Runtime Gate = CLOSED**（默认仅 `text.normalize`；`c1.effect` 仅 C1 环境显式启用）
 - **B4 = 未开放**
