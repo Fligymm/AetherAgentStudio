@@ -458,7 +458,7 @@ flowchart TD
 - 授权：用户“开始P0-1”
 - 分支/HEAD：`codex/w2-0-c1-a3` / `df3bce5`（工作树）
 - 修改：新增 `src/electron/main/startup.ts`、`tests/main-startup.test.ts`；`main.ts` 提取启动块并删除未使用的 `DatabaseError` 导入；`任务推进书` V1.7→V1.8（Wave 2 标注 P0-1 完成）
-- 验证：定向 `tests/main-startup.test.ts` **6/6**；全量 **44 文件 / 925 项**；两套 typecheck、lint 退出 0；`git diff --check` 退出 0
+- 验证：定向 `tests/main-startup.test.ts` **8/8**；全量 **44 文件 / 925 项**；两套 typecheck、lint 退出 0；`git diff --check` 退出 0
 - 证据：`tests/main-startup.test.ts`（5 项）；`src/electron/main/startup.ts`；本条目
 - 未执行：真实 Electron、隔离矩阵、构建、安装包、非管理员/ACL
 - 四状态：代码**是**；测试**是**；证据**是**（单元/装配级）；验收**否**
@@ -622,7 +622,7 @@ flowchart TD
   - `ExecutionJournalRepository` 新增 `commitWithAudit` / `failWithAudit`，完成/失败审计与 journal 同事务；
   - `ToolExecutor` 新增 `atomicAudit` 模式，完成审计失败时回滚 journal；`ToolRuntime` 启用；
   - 新增 `tests/c1-effect-closure.test.ts`：真实文件 effect 的成功、取消、超时、崩溃恢复/文件证据对账、审计失败回滚。
-- 验证：C1 测试 **6/6**；全量单元 **52 文件 / 976 项**；typecheck/Lint 通过。
+- 验证：C1 测试 **8/8**；全量单元 **52 文件 / 978 项**；typecheck/Lint 通过。
 - 仍未完成：生产真实 effect 工具、分配前 Job Object/无 breakaway、真实并发 2、生产显式清理、独立复核与人工验收。
 - 门禁：C1 IN PROGRESS；B3 Runtime Gate 仍 CLOSED（仅 `text.normalize`）；B4 未开放。
 - 证据：[C1 补齐进展](C1_CLOSURE_REPORT.md)。

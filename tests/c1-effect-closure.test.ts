@@ -160,6 +160,34 @@ describe('C1 real-effect closure fixture', () => {
     }));
   });
 
+  it('runs two independent real effects concurrently without cross-request replay', async () => {
+    const test = fixture(createTool(effects, { delayBeforeCompleteMs: 0 }));
+    const secondEffectId = '00000000-0000-4000-8000-000000000333';
+    const secondRequestId = '00000000-0000-4000-8000-000000000444';
+    const [first, second] = await Promise.all([
+      test.executor.execute(request()),
+      test.executor.execute({ toolId: 'c1.effect', requestId: secondRequestId, context,
+        input: { effectId: secondEffectId, value: 'second effect' } }),
+    ]);
+    expect(first).toMatchObject({ status: 'succeeded', journalStatus: 'committed' });
+    expect(second).toMatchObject({ status: 'succeeded', journalStatus: 'committed' });
+    await expect(readFile(effectPath(effects, effectId), 'utf8')).resolves.toContain('bounded effect');
+    await expect(readFile(effectPath(effects, secondEffectId), 'utf8')).resolves.toContain('second effect');
+    expect(test.journal.find(requestId)?.state).toBe('committed');
+    expect(test.journal.find(secondRequestId)?.state).toBe('committed');
+  });
+
+  it('does not turn a late completion after timeout into a second success', async () => {
+    const test = fixture(createTool(effects, { delayBeforeCompleteMs: 150 }));
+    const first = await test.executor.execute(request(), { timeoutMs: 25 });
+    expect(first).toMatchObject({ status: 'failed', reason: 'EXECUTION_TIMED_OUT',
+      journalStatus: 'failed' });
+    await sleep(200);
+    const second = await test.executor.execute(request());
+    expect(second.status).toBe('failed');
+    await expect(readFile(effectPath(effects, effectId), 'utf8')).resolves.toContain('bounded effect');
+  });
+
   it('recovers an intent left by a real abrupt child process after the effect', async () => {
     const hash = executionRequestHash('c1.effect', { effectId, value: 'bounded effect' },
       authority.verify(context)!);

@@ -30,15 +30,17 @@
   3. 超时发生在 effect 后 → 文件存在但结果失败，不返回成功；
   4. 关闭/重开数据库模拟“effect 后崩溃”，恢复 `intent`，用真实文件证据对账并关闭；
   5. 完成审计失败 → journal 事务回滚，文件存在但 journal 保持 `intent`；
-  6. 真实子进程写入 effect 后 `process.exit(7)`，父进程恢复 `intent` 并用文件证据对账。
+  6. 两个独立 effect 并发执行，journal 不串扰；
+  7. effect 超时后的迟到完成不会变成第二次成功；
+  8. 真实子进程写入 effect 后 `process.exit(7)`，父进程恢复 `intent` 并用文件证据对账。
 - 这是 **C1 控制面证据**，不是生产工具准入；C1 仍需要真实生产 effect 工具/独立复核等。
 
 ## 2. 验证
 
 | 检查 | 结果 |
 |---|---|
-| `npx vitest run tests/c1-effect-closure.test.ts` | **6/6 通过** |
-| `npm run test:unit` | **52 文件 / 976 项通过** |
+| `npx vitest run tests/c1-effect-closure.test.ts` | **8/8 通过** |
+| `npm run test:unit` | **52 文件 / 978 项通过** |
 | `npm run typecheck` | 退出 0 |
 | `npx tsc -p tsconfig.electron.json --noEmit` | 退出 0 |
 | `npm run lint` | 退出 0 |
@@ -50,7 +52,7 @@
 | 异常 thenable | 未新增真实 Main 矩阵 | 部分 |
 | 持久审计与 effect 原子性 | effect 前 ALLOWED、完成/失败审计均与 journal 同事务；外部 effect 仍需对账 | **部分（显著增强）** |
 | 崩溃恢复与对账 | 真实文件 effect + 关闭/重开 + 文件证据对账测试 | **部分（真实文件证据）** |
-| 幂等 | 既有 requestId/journal；本轮未扩展并发竞态 | 部分 |
+| 幂等 | 两个独立 effect 并发执行、journal 不串扰；仍缺 Electron/审批竞态 | 部分（增强） |
 | 未注册异步工作 | 测试夹具任务受 registry；生产不可见工作仍未解决 | 部分 |
 | 超时/取消 | 真实文件 effect 的取消/超时测试；生产仅 `text.normalize` 同步 | 部分 |
 | 停止确认 | 未新增分配前 Job Object/breakaway 证明、真实并发 2 矩阵 | 部分 |
