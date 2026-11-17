@@ -10,7 +10,7 @@ import { ReconciliationService, RECONCILE_PERMISSION, type ReconciliationResult 
 import { ToolExecutor, type ToolExecutionResult } from './tool-executor.js';
 import { ToolInvocationRegistry, type ToolCancelStatus } from './tool-invocations.js';
 import { ToolRegistry } from './tool-registry.js';
-import { ContextAuthority, type InternalGrant } from './trusted-context.js';
+import { ContextAuthority, agentSessionSchema, type InternalGrant } from './trusted-context.js';
 import type { ToolCatalogEntry } from '../../../shared/ipc.js';
 import { approvalPublicSchema, type ApprovalListRequest, type ApprovalPublic } from '../../../shared/approval.js';
 
@@ -55,6 +55,10 @@ const RECONCILIATION_GRANT: InternalGrant = Object.freeze({
 });
 
 type ApprovalSession = { readonly kind: 'approval'; readonly toolId: string; readonly risk: 'low' | 'medium' };
+function isAgentSession(value: unknown): value is { kind: 'agent'; agentId: string; permissions: string[] } {
+  return agentSessionSchema.safeParse(value).success;
+}
+
 function isApprovalSession(value: unknown): value is ApprovalSession {
   return Boolean(value && typeof value === 'object'
     && (value as ApprovalSession).kind === 'approval'
@@ -95,6 +99,11 @@ export class ToolRuntime {
         : session === 'reconciliation' ? RECONCILIATION_GRANT
           : session === 'c1-effect' ? C1_EFFECT_GRANT
             : session === 'agent-runtime' ? AGENT_RUNTIME_GRANT
+            : isAgentSession(session) ? {
+              subjectId: `agent:${session.agentId}`,
+              permissions: session.permissions,
+              approvalTools: [], approvalRisks: [],
+            }
             : isApprovalSession(session) ? {
               subjectId: 'main-approval',
               permissions: [], approvalTools: [session.toolId], approvalRisks: [session.risk],
@@ -181,9 +190,18 @@ export class ToolRuntime {
     return this.authority.issue('agent-runtime', ttlMs);
   }
 
+  /** Main-only grant-aware context; permissions are looked up by Main per call. */
+  issueAgentContext(agentId: string, permissions: readonly string[], ttlMs = 120_000): object {
+    return this.authority.issue({ kind: 'agent', agentId, permissions: [...permissions] }, ttlMs);
+  }
+
   /** Main-only tool execution for the minimal runtime; no renderer context is accepted. */
-  async executeAgent(invocation: ToolInvocation, owner?: object): Promise<ToolExecutionResult> {
-    return this.executeWithContext(invocation, this.issueAgentRuntimeContext(), owner);
+  async executeAgent(invocation: ToolInvocation, owner?: object,
+    grant?: { agentId: string; permissions: readonly string[] }): Promise<ToolExecutionResult> {
+    const context = grant
+      ? this.issueAgentContext(grant.agentId, grant.permissions)
+      : this.issueAgentRuntimeContext();
+    return this.executeWithContext(invocation, context, owner);
   }
 
   /** Main-only C1 effect capability; never exposed through preload or IPC. */

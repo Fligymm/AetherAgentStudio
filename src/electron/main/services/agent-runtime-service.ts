@@ -23,7 +23,7 @@ export interface RuntimeAgentLookup {
 
 export interface RuntimeToolInvoker {
   execute(input: { toolId: string; input: unknown; requestId?: string; approvalId?: string },
-    owner?: object): Promise<ToolExecutionResult>;
+    owner?: object, agentId?: string): Promise<ToolExecutionResult>;
 }
 
 export interface RuntimeModelInvoker {
@@ -203,7 +203,7 @@ export class AgentRuntimeService {
           // zero-permission calls wait until every approval has completed.
           if (calls.some((call) => call.requiresApproval)) {
             return this.beginApprovalQueue(runId, basePrompt, protocol, calls,
-              turnCount, toolCallCount, owner, toolChoice);
+              turnCount, toolCallCount, owner, agent.id, toolChoice);
           }
           for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
           const results = await Promise.all(calls.map((call) =>
@@ -248,7 +248,7 @@ export class AgentRuntimeService {
       }
       this.runs.appendEvent(runId, 'tool_requested', step.toolId);
       const tool = await this.tools.execute({ toolId: step.toolId, input: step.input,
-        requestId: runId }, owner);
+        requestId: runId }, owner, agent.id);
       if (tool.status === 'awaiting_approval') {
         if (!tool.approvalId) return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
         this.runs.updateProgress(runId, turnCount, toolCallCount);
@@ -291,7 +291,7 @@ export class AgentRuntimeService {
    */
   private async beginApprovalQueue(runId: string, basePrompt: string, protocol: string,
     calls: readonly QueuedCall[], turnCount: number, toolCallCount: number,
-    owner: object | undefined, toolChoice?: ModelToolChoice): Promise<Result<RunRuntimeResult>> {
+    owner: object | undefined, agentId: string, toolChoice?: ModelToolChoice): Promise<Result<RunRuntimeResult>> {
     for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
     const queued: PendingCall[] = [];
     for (const call of calls) {
@@ -400,7 +400,7 @@ export class AgentRuntimeService {
         return failure('FORBIDDEN');
       }
       if (pending.kind === 'tool') {
-        return await this.resumeStandaloneTool(run.id, pending, parsed.data.approvalId, owner);
+        return await this.resumeStandaloneTool(run.id, pending, parsed.data.approvalId, owner, agent.id);
       }
       // Serialize resumes for one Run. Two concurrent approvals could otherwise
       // load the same queue and last-writer-wins the other call's durable result.
@@ -415,7 +415,7 @@ export class AgentRuntimeService {
         if (approved.result === undefined) {
           const tool = await this.tools.execute({ toolId: approved.toolId,
             input: approved.toolInput, requestId: approved.requestId,
-            approvalId: parsed.data.approvalId }, owner);
+            approvalId: parsed.data.approvalId }, owner, agent.id);
           if (tool.status === 'awaiting_approval') {
             // The grant was not actually approved; leave the queue resumable.
             const detail = this.runs.detail(run.id);
@@ -446,7 +446,7 @@ export class AgentRuntimeService {
         for (const call of calls) {
           if (call.approvalId !== null || call.result !== undefined) continue;
           const tool = await this.tools.execute({ toolId: call.toolId, input: call.toolInput,
-            requestId: call.requestId }, owner);
+            requestId: call.requestId }, owner, agent.id);
           if (tool.status === 'awaiting_approval') {
             // The catalog classified this as non-approval; an approval here is a
             // fail-closed mismatch, not a second queue.
@@ -486,7 +486,7 @@ export class AgentRuntimeService {
   }
 
   private async resumeStandaloneTool(runId: string, pending: PendingTurn,
-    approvalId: string, owner?: object): Promise<Result<RunRuntimeResult>> {
+    approvalId: string, owner: object | undefined, agentId: string): Promise<Result<RunRuntimeResult>> {
     const call = pending.calls[0];
     if (pending.calls.length !== 1 || !call || call.approvalId !== approvalId) {
       return failure('CONFLICT');
@@ -497,7 +497,7 @@ export class AgentRuntimeService {
     this.#active.set(runId, controller);
     try {
       const result = await this.tools.execute({ toolId: call.toolId, input: call.toolInput,
-        requestId: call.requestId, approvalId }, owner);
+        requestId: call.requestId, approvalId }, owner, agentId);
       if (result.status === 'awaiting_approval') {
         const detail = this.runs.detail(runId);
         return { ok: true, data: { run: detail.run, events: detail.events, outputText: null } };
@@ -587,7 +587,7 @@ export class AgentRuntimeService {
       this.runs.appendEvent(run.id, 'tool_requested', request.toolId);
       try {
         const result = await this.tools.execute({ toolId: request.toolId, input: request.input,
-          requestId: run.id }, owner);
+          requestId: run.id }, owner, agent.id);
         if (result.status === 'awaiting_approval') {
           if (!result.approvalId) return this.failed(run.id, 'APPROVAL_UNAVAILABLE', 0, 0);
           const waiting = this.runs.awaitApproval(run.id, result.approvalId, run.id);

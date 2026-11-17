@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { z } from 'zod';
 import { dirname, join, isAbsolute, normalize, parse, relative, sep } from 'node:path';
-import { lstatSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   APP_GET_INFO, appInfoRequestSchema, appInfoSchema, AGENT_LIST, AGENT_GET,
@@ -41,6 +41,8 @@ import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
 import { PendingTurnRepository } from './database/pending-turn-repository.js';
 import { ElectronPendingTurnCipher } from './database/electron-pending-turn-cipher.js';
+import { PermissionGrantRepository } from './database/permission-grant-repository.js';
+import { registerWorkspaceMetadataTools } from './tools/builtin/workspace-metadata.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
 import {
   runPageSchema, runDetailSchema, runRuntimeResultSchema, approvalRunResultSchema,
@@ -557,6 +559,12 @@ if (hasSingleInstance) {
     configurationRepository, credentialStore, providers,
   );
   modelInvocationCoordinator = new ModelInvocationCoordinator(modelInvocationService);
+  const permissionGrants = new PermissionGrantRepository(manager);
+  if (permissionGrants.getFlagValue('stage') >= 1) {
+    const root = join(manager.userDataRoot, 'agent-workspace');
+    mkdirSync(root, { recursive: true });
+    registerWorkspaceMetadataTools(toolRuntime.registry, { root });
+  }
   const pendingTurns = new PendingTurnRepository(manager, new ElectronPendingTurnCipher());
   pendingTurns.pruneOrphans();
   agentRuntimeService = new AgentRuntimeService(runRepository!,

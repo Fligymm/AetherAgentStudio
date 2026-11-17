@@ -215,7 +215,7 @@ describe('AgentRuntimeService', () => {
     expect(result).toMatchObject({ ok: true, data: { outputText: 'done',
       run: { status: 'succeeded', turnCount: 2, toolCallCount: 1 } } });
     expect(tool).toHaveBeenCalledWith({ toolId: 'echo', input: { value: 'x' },
-      requestId: expect.any(String) }, undefined);
+      requestId: expect.any(String) }, undefined, agent.id);
     if (!result.ok) throw new Error('expected success');
     expect(result.data.events.map((event) => event.type)).toEqual([
       'run_created', 'run_started', 'model_requested', 'model_completed',
@@ -243,7 +243,7 @@ describe('AgentRuntimeService', () => {
       expect.objectContaining({ name: 'echo' }),
     ] }), expect.any(AbortSignal));
     expect(tool).toHaveBeenCalledWith({ toolId: 'echo', input: { value: 'native' },
-      requestId: expect.any(String) }, undefined);
+      requestId: expect.any(String) }, undefined, agent.id);
   });
 
   it('runs multiple native tool calls and feeds all results back', async () => {
@@ -561,7 +561,7 @@ describe('AgentRuntimeService', () => {
     expect(resumed).toMatchObject({ ok: true, data: { outputText: 'after restart',
       run: { status: 'succeeded', turnCount: 2, toolCallCount: 1 } } });
     expect(tool).toHaveBeenCalledWith({ toolId: 'echo', input: { value: 'x' },
-      requestId: runId, approvalId }, undefined);
+      requestId: runId, approvalId }, undefined, agent.id);
     expect(pending.get(runId)).toBeUndefined();
   });
 
