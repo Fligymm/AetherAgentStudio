@@ -29,7 +29,7 @@
   - 真实 profile 迁移；
   - unsigned installer 校验。
 - 未覆盖：
-  - Authenticode 签名发布；
+  - 签名发布：**不计划**；当前采用 unsigned release；
   - 截图/日志归档；
   - B4 通用门禁（保持 CLOSED）。
 
@@ -57,6 +57,6 @@ release/SHA256SUMS.txt
 
 ## 未完成项
 
-- 签名发布（无证书）；
+- 签名发布：**不计划**（项目采用 unsigned + SHA256）；
 - 截图/日志归档；
 - B4 通用门禁开放（保持 CLOSED）。
