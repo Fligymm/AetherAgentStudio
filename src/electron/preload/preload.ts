@@ -34,6 +34,11 @@ import {
   runGetIpcRequestSchema, runDetailResultSchema,
   toolExecuteIpcRequestSchema, toolExecuteIpcResultSchema,
   toolCancelIpcRequestSchema, toolCancelIpcResultSchema,
+  PERMISSION_LIST, PERMISSION_SET, TOOL_STAGE_GET, TOOL_STAGE_SET,
+  permissionListIpcRequestSchema, permissionListResultSchema,
+  permissionSetIpcRequestSchema, permissionSetResultSchema,
+  toolStageGetResultSchema,
+  toolStageSetIpcRequestSchema, toolStageSetResultSchema,
 } from '../../shared/ipc.js';
 import { failure } from '../../shared/result.js';
 
@@ -309,6 +314,37 @@ contextBridge.exposeInMainWorld('aether', {
     try { payload = await ipcRenderer.invoke(RUN_RESUME_MODEL, request); }
     catch { return failure('IPC_UNAVAILABLE'); }
     const result = runResumeModelIpcResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  listAgentPermissions: async (request: unknown) => {
+    if (!permissionListIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(PERMISSION_LIST, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = permissionListResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  setAgentPermission: async (request: unknown) => {
+    if (!permissionSetIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(PERMISSION_SET, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = permissionSetResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  getToolStage: async () => {
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(TOOL_STAGE_GET); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = toolStageGetResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  setToolStage: async (request: unknown) => {
+    if (!toolStageSetIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(TOOL_STAGE_SET, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = toolStageSetResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
 } satisfies AetherAPI);

@@ -25,6 +25,10 @@ import {
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
   APPROVAL_LIST, APPROVAL_RESOLVE, APPROVAL_RUN, approvalListIpcRequestSchema,
   approvalResolveIpcRequestSchema, approvalRunIpcRequestSchema,
+  PERMISSION_LIST, PERMISSION_SET, TOOL_STAGE_GET, TOOL_STAGE_SET,
+  permissionListIpcRequestSchema,
+  permissionSetIpcRequestSchema,
+  toolStageGetIpcRequestSchema, toolStageSetIpcRequestSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
@@ -41,13 +45,14 @@ import { AgentService } from './services/agent-service.js';
 import { RunRepository, RunError } from './database/run-repository.js';
 import { PendingTurnRepository } from './database/pending-turn-repository.js';
 import { ElectronPendingTurnCipher } from './database/electron-pending-turn-cipher.js';
-import { PermissionGrantRepository } from './database/permission-grant-repository.js';
+import { PermissionGrantRepository, PermissionGrantError } from './database/permission-grant-repository.js';
 import { registerWorkspaceMetadataTools } from './tools/builtin/workspace-metadata.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
 import {
   runPageSchema, runDetailSchema, runRuntimeResultSchema, approvalRunResultSchema,
 } from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
+import { permissionGrantViewSchema, toolStageViewSchema } from '../../shared/permission.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
 import { CredentialService } from './services/credential-service.js';
@@ -173,6 +178,7 @@ let credentialService: CredentialService | undefined;
 let providerConnectionCoordinator: ProviderConnectionCoordinator | undefined;
 let modelInvocationCoordinator: ModelInvocationCoordinator | undefined;
 let toolRuntime: ToolRuntime | undefined;
+let permissionGrantRepository: PermissionGrantRepository | undefined;
 type MainErrorCode = 'VALIDATION_ERROR' | 'FORBIDDEN' | 'NOT_FOUND' | 'CONFLICT'
   | 'DATABASE_ERROR' | 'CREDENTIAL_UNAVAILABLE' | 'INTERNAL_ERROR';
 function mainErrorCode(code: string): MainErrorCode {
@@ -490,6 +496,71 @@ ipcMain.handle(APPROVAL_RUN, createRequestHandler({
   },
   diagnose: (diagnostic) => console.warn('approval:run failed', diagnostic),
 }));
+function permissionView(agentId: string) {
+  if (!permissionGrantRepository) throw new IpcFailure('DATABASE_ERROR');
+  const effective = permissionGrantRepository.effective(agentId);
+  return {
+    agentId,
+    grantVersion: effective.grantVersion,
+    grants: permissionGrantRepository.list(agentId).map((grant) => ({
+      permission: grant.permission, grantedAt: grant.grantedAt,
+      revokedAt: grant.revokedAt, grantVersion: grant.grantVersion,
+    })),
+    effectivePermissions: [...effective.permissions],
+    stage: permissionGrantRepository.getFlagValue('stage'),
+  };
+}
+
+function permissionFailure(error: unknown): never {
+  throw new IpcFailure(error instanceof PermissionGrantError && error.code === 'NOT_FOUND'
+    ? 'NOT_FOUND' : error instanceof PermissionGrantError && error.code === 'CONFLICT'
+      ? 'CONFLICT' : error instanceof PermissionGrantError && error.code === 'FORBIDDEN'
+        ? 'FORBIDDEN' : error instanceof PermissionGrantError
+          && error.code === 'VALIDATION_ERROR' ? 'VALIDATION_ERROR' : 'DATABASE_ERROR');
+}
+
+ipcMain.handle(PERMISSION_LIST, createRequestHandler({
+  ...agentRequestCommon, requestSchema: permissionListIpcRequestSchema,
+  responseSchema: permissionGrantViewSchema,
+  execute: ([request]) => permissionView(request.agentId),
+  diagnose: (diagnostic) => console.warn('permission:list failed', diagnostic),
+}));
+ipcMain.handle(PERMISSION_SET, createRequestHandler({
+  ...agentRequestCommon, requestSchema: permissionSetIpcRequestSchema,
+  responseSchema: permissionGrantViewSchema,
+  execute: ([request]) => {
+    if (!permissionGrantRepository) throw new IpcFailure('DATABASE_ERROR');
+    try {
+      if (request.granted) {
+        permissionGrantRepository.grant(request.agentId, request.permission,
+          request.expectedGrantVersion);
+      } else {
+        permissionGrantRepository.revoke(request.agentId, request.permission,
+          'user_revoked', request.expectedGrantVersion);
+      }
+      return permissionView(request.agentId);
+    } catch (error) { permissionFailure(error); }
+  },
+  diagnose: (diagnostic) => console.warn('permission:set failed', diagnostic),
+}));
+ipcMain.handle(TOOL_STAGE_GET, createRequestHandler({
+  ...agentRequestCommon, requestSchema: toolStageGetIpcRequestSchema,
+  responseSchema: toolStageViewSchema,
+  execute: () => ({ stage: permissionGrantRepository?.getFlagValue('stage') ?? 0 }),
+  diagnose: (diagnostic) => console.warn('tool:stage:get failed', diagnostic),
+}));
+ipcMain.handle(TOOL_STAGE_SET, createRequestHandler({
+  ...agentRequestCommon, requestSchema: toolStageSetIpcRequestSchema,
+  responseSchema: toolStageViewSchema,
+  execute: ([request]) => {
+    if (!permissionGrantRepository) throw new IpcFailure('DATABASE_ERROR');
+    try {
+      permissionGrantRepository.setFlag('stage', request.stage, 'user');
+      return { stage: request.stage };
+    } catch (error) { permissionFailure(error); }
+  },
+  diagnose: (diagnostic) => console.warn('tool:stage:set failed', diagnostic),
+}));
 ipcMain.handle(RUN_LIST, createRequestHandler({
   ...runRequestCommon,
   requestSchema: runListIpcRequestSchema,
@@ -560,6 +631,7 @@ if (hasSingleInstance) {
   );
   modelInvocationCoordinator = new ModelInvocationCoordinator(modelInvocationService);
   const permissionGrants = new PermissionGrantRepository(manager);
+  permissionGrantRepository = permissionGrants;
   if (permissionGrants.getFlagValue('stage') >= 1) {
     const root = join(manager.userDataRoot, 'agent-workspace');
     mkdirSync(root, { recursive: true });

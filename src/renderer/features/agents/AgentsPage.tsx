@@ -363,6 +363,13 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
                   onChange={(event) => setDraft((current) => ({ ...current,
                     maxToolCalls: Number(event.target.value) }))} />
               </label>
+              <label htmlFor="create-agent-tools">Tool IDs (comma separated)
+                <input id="create-agent-tools" type="text" value={draft.toolIds.join(', ')}
+                  disabled={saving} placeholder="workspace.list, workspace.stat"
+                  onChange={(event) => setDraft((current) => ({ ...current,
+                    toolIds: event.target.value.split(',').map((value) => value.trim())
+                      .filter((value) => /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(value)) }))} />
+              </label>
               <label htmlFor="create-agent-memory">Memory
                 <select id="create-agent-memory" value={draft.memoryMode} disabled={saving}
                   onChange={(event) => setDraft((current) => ({ ...current,
