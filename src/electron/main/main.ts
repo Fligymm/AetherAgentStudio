@@ -643,9 +643,11 @@ if (hasSingleInstance) {
     new AgentRepository(manager, policyReferenceExists), {
       invoke: (input, signal) => modelInvocationService.invoke(input, signal),
     }, pendingTurns, {
-      execute: (input, owner) => {
+      execute: (input, owner, agentId) => {
         if (!toolRuntime) throw new Error('TOOL_RUNTIME_UNAVAILABLE');
-        return toolRuntime.executeAgent(input, owner);
+        const grant = agentId ? permissionGrants.effective(agentId) : undefined;
+        return toolRuntime.executeAgent(input, owner,
+          agentId && grant ? { agentId, permissions: grant.permissions } : undefined);
       },
     }, {
       requiresApproval: (id) => toolRuntime?.registry.get(id)?.requiresApproval === true,
