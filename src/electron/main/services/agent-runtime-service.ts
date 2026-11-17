@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
   runStartRequestSchema, runToolRequestSchema, runResumeRequestSchema, runResumeModelRequestSchema,
@@ -29,6 +30,7 @@ export interface RuntimeModelInvoker {
 
 export interface RuntimeToolCatalog {
   definitions(toolIds: readonly string[]): readonly ModelToolDefinition[];
+  requiresApproval(toolId: string): boolean;
 }
 
 const PROMPT_LIMIT = 4096;
@@ -147,7 +149,41 @@ export class AgentRuntimeService {
       let step = parseStep(model.data.text);
       if (model.data.toolCalls !== undefined && model.data.toolCalls.length > 0) {
         if (model.data.toolCalls.length > 1) {
-          return this.failed(runId, 'MULTIPLE_TOOL_CALLS', turnCount, toolCallCount);
+          if (!this.catalog || !this.tools) {
+            return this.failed(runId, 'MULTIPLE_TOOL_CALLS_UNSUPPORTED', turnCount, toolCallCount);
+          }
+          const calls = model.data.toolCalls.map((call) => {
+            if (!agent.toolIds.includes(call.name)
+              || this.catalog!.requiresApproval(call.name)) {
+              return null;
+            }
+            try {
+              const input: unknown = JSON.parse(call.arguments);
+              return { id: call.id, toolId: call.name, input };
+            } catch { return null; }
+          });
+          if (calls.some((call) => call === null)) {
+            return this.failed(runId, 'MULTIPLE_TOOL_CALLS_UNSUPPORTED', turnCount, toolCallCount);
+          }
+          const accepted = calls as { id: string; toolId: string; input: unknown }[];
+          if (toolCallCount + accepted.length > agent.executionConfig.maxToolCalls) {
+            return this.failed(runId, 'MAX_TOOL_CALLS', turnCount, toolCallCount);
+          }
+          for (const call of accepted) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
+          const results = await Promise.all(accepted.map((call) =>
+            this.tools!.execute({ toolId: call.toolId, input: call.input,
+              requestId: randomUUID() }, owner)));
+          if (results.some((result) => result.status !== 'succeeded')) {
+            return this.failed(runId, 'MULTIPLE_TOOL_CALLS_FAILED', turnCount, toolCallCount);
+          }
+          toolCallCount += accepted.length;
+          for (const [index, call] of accepted.entries()) {
+            this.runs.appendEvent(runId, 'tool_completed', call.toolId);
+            const value = JSON.stringify(results[index]?.data ?? null).slice(0, 1000);
+            const next = `${prompt}\nTool result (${call.toolId}): ${value}`;
+            prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
+          }
+          continue;
         }
         const call = model.data.toolCalls[0];
         try {
