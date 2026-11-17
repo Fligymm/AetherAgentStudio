@@ -10,6 +10,17 @@ export const RUN_LIMITS = Object.freeze({
   eventSummary: 240,
 });
 
+/**
+ * Upper bound for one persisted per-call approval queue. A model turn with more
+ * calls requiring approval fails closed instead of growing the encrypted
+ * pending payload without bound.
+ */
+export const RUN_PENDING_QUEUE_LIMIT = 16;
+
+const runToolIdSchema = z.string()
+  .regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u)
+  .max(100);
+
 export const runStatusSchema = z.enum([
   'queued', 'running', 'awaiting_approval', 'succeeded', 'failed', 'cancelled', 'timed_out',
 ]);
@@ -128,6 +139,30 @@ export const runDetailSchema = z.strictObject({
   events: z.array(runEventSchema).max(1000),
 });
 export type RunDetail = z.infer<typeof runDetailSchema>;
+
+/**
+ * Bounded, input-free projection of the approvals linked to one Run's pending
+ * queue. It lets the renderer map an approval back to its Run without exposing
+ * tool input; the pending queue itself stays Main-only and encrypted.
+ */
+export const runApprovalRefSchema = z.strictObject({
+  approvalId: configurationIdSchema,
+  requestId: configurationIdSchema,
+  toolId: runToolIdSchema,
+  completed: z.boolean(),
+});
+export type RunApprovalRef = z.infer<typeof runApprovalRefSchema>;
+
+export const approvalRunRequestSchema = z.strictObject({
+  approvalId: configurationIdSchema,
+});
+export type ApprovalRunRequest = z.infer<typeof approvalRunRequestSchema>;
+
+export const approvalRunResultSchema = z.strictObject({
+  runId: configurationIdSchema,
+  approvals: z.array(runApprovalRefSchema).max(RUN_PENDING_QUEUE_LIMIT),
+});
+export type ApprovalRunResult = z.infer<typeof approvalRunResultSchema>;
 
 export function isTerminalRunStatus(status: RunStatus): boolean {
   return (terminalRunStatuses as readonly string[]).includes(status);

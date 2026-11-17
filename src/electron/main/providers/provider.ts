@@ -1,6 +1,6 @@
 import type { ModelProviderType } from '../../../shared/model-config.js';
 import type {
-  ModelToolCall, ModelToolDefinition,
+  ModelToolCall, ModelToolChoice, ModelToolDefinition,
 } from '../../../shared/model-invocation.js';
 import type { ProviderFailureCode } from '../../../shared/model-provider.js';
 import type { ResolvedEndpoint } from './endpoint-policy.js';
@@ -30,6 +30,11 @@ export interface ProviderInvocationRequest extends ProviderTestRequest {
   readonly prompt: string;
   /** Declarative Main-owned descriptions. Adapters never execute a tool. */
   readonly tools?: readonly ModelToolDefinition[];
+  /**
+   * Optional bounded tool-choice policy. Adapters either send their native
+   * equivalent or fail closed; they never silently drop a supplied choice.
+   */
+  readonly toolChoice?: ModelToolChoice;
 }
 
 export interface ProviderInvocationResult {

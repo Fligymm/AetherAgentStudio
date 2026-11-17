@@ -220,6 +220,12 @@ export class OpenAiCompatibleProvider implements ModelProvider {
   async invoke(request: ProviderInvocationRequest): Promise<ProviderInvocationResult> {
     const url = endpointUrl(request.endpoint.url, 'chat/completions');
     const tools = providerTools(request.tools);
+    const toolChoice = request.toolChoice;
+    // Defense in depth: the shared schema already rejects this combination for
+    // trusted Main callers, and the adapter must not send an unsatisfiable body.
+    if (toolChoice === 'required' && tools === undefined) {
+      throw new ProviderFailure('TOOL_CHOICE_UNSUPPORTED');
+    }
     const response = await postJson(this.transport, request, url, {
       Accept: 'application/json',
       'User-Agent': 'AetherAgentStudio/0.1',
@@ -230,6 +236,7 @@ export class OpenAiCompatibleProvider implements ModelProvider {
       max_tokens: MODEL_INVOCATION_LIMITS.maxOutputTokens,
       stream: false,
       ...(tools === undefined ? {} : { tools }),
+      ...(toolChoice === undefined ? {} : { tool_choice: toolChoice }),
     });
     requireSuccess(response);
     const parsed = openAiChatSchema.safeParse(parseJson(response));
@@ -263,6 +270,14 @@ export class OllamaProvider implements ModelProvider {
   }
 
   async invoke(request: ProviderInvocationRequest): Promise<ProviderInvocationResult> {
+    // Ollama's native /api/chat request schema exposes no `tool_choice` field
+    // (verified against docs.ollama.com on 2026-11-17: it documents model,
+    // messages, tools, format, options, think, stream and keep_alive only).
+    // Silently dropping a caller-supplied choice would change its intent, so
+    // every provided value fails closed instead.
+    if (request.toolChoice !== undefined) {
+      throw new ProviderFailure('TOOL_CHOICE_UNSUPPORTED');
+    }
     const url = endpointUrl(request.endpoint.url, 'api/chat');
     const tools = providerTools(request.tools);
     const response = await postJson(this.transport, request, url, {

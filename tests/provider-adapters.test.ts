@@ -205,6 +205,37 @@ describe('OpenAI-compatible provider', () => {
     }]);
   });
 
+  it('sends tool_choice only when provided and allows none without tools', async () => {
+    const { calls, transport } = fakeTransport(() => json(200, {
+      choices: [{ message: { content: 'AETHER_OK' } }],
+    }));
+    const provider = new OpenAiCompatibleProvider(transport);
+    await provider.invoke(invocationRequest({
+      tools: [normalizeTool], toolChoice: 'required',
+    }));
+    const withTools = JSON.parse(calls[0].body?.toString('utf8') ?? '{}');
+    expect(withTools.tool_choice).toBe('required');
+    expect(withTools.tools).toHaveLength(1);
+
+    await provider.invoke(invocationRequest({ toolChoice: 'none' }));
+    const withoutTools = JSON.parse(calls[1].body?.toString('utf8') ?? '{}');
+    expect(withoutTools.tool_choice).toBe('none');
+    expect(withoutTools).not.toHaveProperty('tools');
+  });
+
+  it('fails closed for required tool choice without tools and sends no request', async () => {
+    const { calls, transport } = fakeTransport(() => json(200, {
+      choices: [{ message: { content: 'AETHER_OK' } }],
+    }));
+    await expectProviderFailure(
+      new OpenAiCompatibleProvider(transport).invoke(
+        invocationRequest({ toolChoice: 'required' }),
+      ),
+      'TOOL_CHOICE_UNSUPPORTED',
+    );
+    expect(calls).toHaveLength(0);
+  });
+
   it('preserves text beside tool calls and synthesizes a bounded id when missing', async () => {
     const { transport } = fakeTransport(() => json(200, {
       choices: [{ message: {
@@ -373,6 +404,24 @@ describe('Ollama provider', () => {
       toolCalls: [{ id: 'ollama_1', name: 'text.normalize', arguments: '{"text":"Hello"}' }],
     });
   });
+
+  it.each(['auto', 'none', 'required'] as const)(
+    'fails closed for unsupported Ollama tool_choice %s without a request',
+    async (toolChoice) => {
+      const { calls, transport } = fakeTransport(() => json(200, {
+        message: { content: 'AETHER_OK' },
+      }));
+      await expectProviderFailure(
+        new OllamaProvider(transport).invoke(invocationRequest({
+          ...ollamaRequest(),
+          ...(toolChoice === 'required' ? { tools: [normalizeTool] } : {}),
+          toolChoice,
+        })),
+        'TOOL_CHOICE_UNSUPPORTED',
+      );
+      expect(calls).toHaveLength(0);
+    },
+  );
 
   it('rejects malformed, oversized and excessive Ollama tool calls', async () => {
     const call = (values: Record<string, unknown> = {}) => ({

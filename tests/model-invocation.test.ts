@@ -109,10 +109,39 @@ describe('model invocation contracts', () => {
     }).success).toBe(false);
   });
 
+  it('accepts a bounded tool choice only when satisfiable', () => {
+    expect(modelInvocationRequestSchema.parse({
+      modelConfigId: id, prompt: 'Use a tool.', tools: [tool], toolChoice: 'required',
+    })).toEqual({
+      modelConfigId: id, prompt: 'Use a tool.', tools: [tool], toolChoice: 'required',
+    });
+    for (const toolChoice of ['auto', 'none'] as const) {
+      expect(modelInvocationRequestSchema.safeParse({
+        modelConfigId: id, prompt: 'hello', toolChoice,
+      }).success).toBe(true);
+    }
+    expect(modelInvocationRequestSchema.safeParse({
+      modelConfigId: id, prompt: 'hello', tools: [tool], toolChoice: 'none',
+    }).success).toBe(true);
+    for (const invalid of [
+      { modelConfigId: id, prompt: 'hello', toolChoice: 'required' },
+      { modelConfigId: id, prompt: 'hello', toolChoice: 'required', tools: [] },
+      { modelConfigId: id, prompt: 'hello', toolChoice: 'function' },
+      { modelConfigId: id, prompt: 'hello', toolChoice: 'always' },
+      { modelConfigId: id, prompt: 'hello', toolChoice: 'required', tools: undefined },
+    ]) {
+      expect(modelInvocationRequestSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
   it('keeps the public model:invoke IPC contract tool-free', () => {
-    expect(modelInvokeIpcRequestSchema.safeParse([
+    for (const request of [
       { modelConfigId: id, prompt: 'hello', tools: [tool] },
-    ]).success).toBe(false);
+      { modelConfigId: id, prompt: 'hello', toolChoice: 'none' },
+      { modelConfigId: id, prompt: 'hello', tools: [tool], toolChoice: 'required' },
+    ]) {
+      expect(modelInvokeIpcRequestSchema.safeParse([request]).success).toBe(false);
+    }
   });
 
   it('rejects blank, control-heavy, oversized and untrusted requests', () => {

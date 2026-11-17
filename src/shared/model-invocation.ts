@@ -86,6 +86,14 @@ export const modelToolCallArgumentsSchema = z.string()
     }
   }, { message: 'Tool arguments must be a JSON object.' });
 
+/**
+ * Provider tool-choice policy. Main-only: the public `model:invoke` IPC stays
+ * tool-free. `required` is only meaningful with at least one declared tool and
+ * is rejected without tools; `none` is valid without tools.
+ */
+export const modelToolChoiceSchema = z.enum(['auto', 'none', 'required']);
+export type ModelToolChoice = z.infer<typeof modelToolChoiceSchema>;
+
 /** Renderer-independent declarative tool description; definitions are inert. */
 export const modelToolDefinitionSchema = z.strictObject({
   name: modelToolNameSchema,
@@ -119,6 +127,16 @@ export const modelInvocationRequestSchema = z.strictObject({
   tools: z.array(modelToolDefinitionSchema)
     .max(MODEL_INVOCATION_LIMITS.tools)
     .optional(),
+  toolChoice: modelToolChoiceSchema.optional(),
+}).superRefine((value, context) => {
+  if (value.toolChoice === 'required'
+    && (value.tools === undefined || value.tools.length === 0)) {
+    context.addIssue({
+      code: 'custom',
+      message: 'toolChoice "required" needs at least one tool.',
+      path: ['toolChoice'],
+    });
+  }
 });
 
 export type ModelInvocationRequest = z.infer<typeof modelInvocationRequestSchema>;
