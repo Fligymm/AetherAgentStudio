@@ -143,12 +143,16 @@ describe('workspace prototype', () => {
     const view = { agentId: agent.id, grantVersion: 0, grants: [],
       effectivePermissions: [], stage: 1 };
     const listAgentPermissions = vi.fn().mockResolvedValue({ ok: true, data: view });
+    const listAgentPermissionEvents = vi.fn().mockResolvedValue({ ok: true, data: [{
+      id: '00000000-0000-4000-8000-000000000999', agentId: agent.id,
+      permission: 'workspace:read', action: 'granted', actor: 'user',
+      createdAt: '2026-11-17T00:00:00.000Z' }] });
     const setAgentPermission = vi.fn().mockResolvedValue({ ok: true, data: {
       ...view, grantVersion: 1, effectivePermissions: ['workspace:read'] } });
     bridge(undefined, {
       listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [agent] } }),
       getToolStage: vi.fn().mockResolvedValue({ ok: true, data: { stage: 1 } }),
-      listAgentPermissions, setAgentPermission,
+      listAgentPermissions, listAgentPermissionEvents, setAgentPermission,
       setToolStage: vi.fn().mockResolvedValue({ ok: true, data: { stage: 1 } }),
     });
     const user = userEvent.setup();
@@ -156,6 +160,8 @@ describe('workspace prototype', () => {
     await user.click(nav('Security'));
     expect(await screen.findByRole('heading', { name: 'Tool permissions' })).toBeVisible();
     await user.selectOptions(screen.getByLabelText('Agent'), agent.id);
+    await waitFor(() => expect(listAgentPermissionEvents).toHaveBeenCalled());
+    await screen.findByText('Recent permission events');
     await screen.findByLabelText(/Allow workspace:read/u);
     await user.click(screen.getByLabelText(/Allow workspace:read/u));
     await waitFor(() => expect(setAgentPermission).toHaveBeenCalledWith({

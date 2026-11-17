@@ -25,9 +25,9 @@ import {
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
   APPROVAL_LIST, APPROVAL_RESOLVE, APPROVAL_RUN, approvalListIpcRequestSchema,
   approvalResolveIpcRequestSchema, approvalRunIpcRequestSchema,
-  PERMISSION_LIST, PERMISSION_SET, TOOL_STAGE_GET, TOOL_STAGE_SET,
+  PERMISSION_LIST, PERMISSION_SET, PERMISSION_EVENTS, TOOL_STAGE_GET, TOOL_STAGE_SET,
   permissionListIpcRequestSchema,
-  permissionSetIpcRequestSchema,
+  permissionSetIpcRequestSchema, permissionEventsIpcRequestSchema,
   toolStageGetIpcRequestSchema, toolStageSetIpcRequestSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
@@ -52,7 +52,8 @@ import {
   runPageSchema, runDetailSchema, runRuntimeResultSchema, approvalRunResultSchema,
 } from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
-import { permissionGrantViewSchema, toolStageViewSchema } from '../../shared/permission.js';
+import { permissionGrantEventSchema, permissionGrantViewSchema, toolStageViewSchema }
+  from '../../shared/permission.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
 import { CredentialService } from './services/credential-service.js';
@@ -542,6 +543,16 @@ ipcMain.handle(PERMISSION_SET, createRequestHandler({
     } catch (error) { permissionFailure(error); }
   },
   diagnose: (diagnostic) => console.warn('permission:set failed', diagnostic),
+}));
+ipcMain.handle(PERMISSION_EVENTS, createRequestHandler({
+  ...agentRequestCommon, requestSchema: permissionEventsIpcRequestSchema,
+  responseSchema: z.array(permissionGrantEventSchema).max(50),
+  execute: ([request]) => {
+    if (!permissionGrantRepository) throw new IpcFailure('DATABASE_ERROR');
+    try { return permissionGrantRepository.listEvents(request.agentId, request.limit); }
+    catch (error) { permissionFailure(error); }
+  },
+  diagnose: (diagnostic) => console.warn('permission:events failed', diagnostic),
 }));
 ipcMain.handle(TOOL_STAGE_GET, createRequestHandler({
   ...agentRequestCommon, requestSchema: toolStageGetIpcRequestSchema,

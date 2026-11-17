@@ -34,9 +34,10 @@ import {
   runGetIpcRequestSchema, runDetailResultSchema,
   toolExecuteIpcRequestSchema, toolExecuteIpcResultSchema,
   toolCancelIpcRequestSchema, toolCancelIpcResultSchema,
-  PERMISSION_LIST, PERMISSION_SET, TOOL_STAGE_GET, TOOL_STAGE_SET,
+  PERMISSION_LIST, PERMISSION_SET, PERMISSION_EVENTS, TOOL_STAGE_GET, TOOL_STAGE_SET,
   permissionListIpcRequestSchema, permissionListResultSchema,
   permissionSetIpcRequestSchema, permissionSetResultSchema,
+  permissionEventsIpcRequestSchema, permissionEventsResultSchema,
   toolStageGetResultSchema,
   toolStageSetIpcRequestSchema, toolStageSetResultSchema,
 } from '../../shared/ipc.js';
@@ -337,6 +338,14 @@ contextBridge.exposeInMainWorld('aether', {
     try { payload = await ipcRenderer.invoke(TOOL_STAGE_GET); }
     catch { return failure('IPC_UNAVAILABLE'); }
     const result = toolStageGetResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  listAgentPermissionEvents: async (request: unknown) => {
+    if (!permissionEventsIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(PERMISSION_EVENTS, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = permissionEventsResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
   setToolStage: async (request: unknown) => {

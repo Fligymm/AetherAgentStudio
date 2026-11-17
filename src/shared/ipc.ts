@@ -37,9 +37,10 @@ import {
   type ApprovalPublic,
 } from './approval.js';
 import {
-  permissionGrantViewSchema, permissionListRequestSchema, permissionSetRequestSchema,
+  permissionGrantViewSchema, permissionGrantEventSchema, permissionListRequestSchema,
+  permissionSetRequestSchema, permissionEventsRequestSchema,
   toolStageSetRequestSchema, toolStageViewSchema,
-  type PermissionGrantView, type ToolStageView,
+  type PermissionGrantEvent, type PermissionGrantView, type ToolStageView,
 } from './permission.js';
 export { appSettingsSchema } from './app-settings.js';
 
@@ -129,12 +130,15 @@ export const APPROVAL_RESOLVE = 'approval:resolve';
 export const APPROVAL_RUN = 'approval:run';
 export const PERMISSION_LIST = 'permission:list';
 export const PERMISSION_SET = 'permission:set';
+export const PERMISSION_EVENTS = 'permission:events';
 export const TOOL_STAGE_GET = 'tool:stage:get';
 export const TOOL_STAGE_SET = 'tool:stage:set';
 export const permissionListIpcRequestSchema = z.tuple([permissionListRequestSchema]);
 export const permissionListResultSchema = resultSchema(permissionGrantViewSchema);
 export const permissionSetIpcRequestSchema = z.tuple([permissionSetRequestSchema]);
 export const permissionSetResultSchema = resultSchema(permissionGrantViewSchema);
+export const permissionEventsIpcRequestSchema = z.tuple([permissionEventsRequestSchema]);
+export const permissionEventsResultSchema = resultSchema(z.array(permissionGrantEventSchema).max(50));
 export const toolStageGetIpcRequestSchema = z.tuple([]);
 export const toolStageGetResultSchema = resultSchema(toolStageViewSchema);
 export const toolStageSetIpcRequestSchema = z.tuple([toolStageSetRequestSchema]);
@@ -249,6 +253,7 @@ export interface AetherAPI {
   findApprovalRun: (request: unknown) => Promise<Result<ApprovalRunResult>>;
   listAgentPermissions: (request: unknown) => Promise<Result<PermissionGrantView>>;
   setAgentPermission: (request: unknown) => Promise<Result<PermissionGrantView>>;
+  listAgentPermissionEvents: (request: unknown) => Promise<Result<PermissionGrantEvent[]>>;
   getToolStage: () => Promise<Result<ToolStageView>>;
   setToolStage: (request: unknown) => Promise<Result<ToolStageView>>;
 }
