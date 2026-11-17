@@ -399,6 +399,9 @@ export class AgentRuntimeService {
         || pending.calls.some((call) => !agent.toolIds.includes(call.toolId))) {
         return failure('FORBIDDEN');
       }
+      if (pending.kind === 'tool') {
+        return await this.resumeStandaloneTool(run.id, pending, parsed.data.approvalId, owner);
+      }
       // Serialize resumes for one Run. Two concurrent approvals could otherwise
       // load the same queue and last-writer-wins the other call's durable result.
       if (this.#active.has(run.id)) return failure('CONFLICT');
@@ -482,6 +485,41 @@ export class AgentRuntimeService {
     }
   }
 
+  private async resumeStandaloneTool(runId: string, pending: PendingTurn,
+    approvalId: string, owner?: object): Promise<Result<RunRuntimeResult>> {
+    const call = pending.calls[0];
+    if (pending.calls.length !== 1 || !call || call.approvalId !== approvalId) {
+      return failure('CONFLICT');
+    }
+    if (!this.tools) return failure('INTERNAL_ERROR');
+    if (this.#active.has(runId)) return failure('CONFLICT');
+    const controller = new AbortController();
+    this.#active.set(runId, controller);
+    try {
+      const result = await this.tools.execute({ toolId: call.toolId, input: call.toolInput,
+        requestId: call.requestId, approvalId }, owner);
+      if (result.status === 'awaiting_approval') {
+        const detail = this.runs.detail(runId);
+        return { ok: true, data: { run: detail.run, events: detail.events, outputText: null } };
+      }
+      if (result.status !== 'succeeded') {
+        return this.failed(runId, result.reason ?? 'TOOL_FAILED', 0, 1);
+      }
+      this.runs.appendEvent(runId, 'tool_completed', 'completed');
+      this.runs.resolveApproval(runId, true, 'tool-approved');
+      this.runs.updateProgress(runId, 0, 1);
+      const finished = this.runs.finish(runId, {
+        status: 'succeeded', stopReason: 'completed', toolCallCount: 1,
+      });
+      this.clearPending(runId);
+      const detail = this.runs.detail(runId);
+      const text = result.data === undefined ? null : JSON.stringify(result.data).slice(0, 16384);
+      return { ok: true, data: { run: finished, events: detail.events, outputText: text } };
+    } finally {
+      this.#active.delete(runId);
+    }
+  }
+
   private updatedTurn(pending: PendingTurn, calls: PendingCall[]): PendingTurn {
     return { ...pending, calls, updatedAt: new Date().toISOString() };
   }
@@ -550,6 +588,19 @@ export class AgentRuntimeService {
       try {
         const result = await this.tools.execute({ toolId: request.toolId, input: request.input,
           requestId: run.id }, owner);
+        if (result.status === 'awaiting_approval') {
+          if (!result.approvalId) return this.failed(run.id, 'APPROVAL_UNAVAILABLE', 0, 0);
+          const waiting = this.runs.awaitApproval(run.id, result.approvalId, run.id);
+          const saved = this.savePending({
+            runId: run.id, kind: 'tool', prompt: 'Standalone tool invocation', protocol: '',
+            calls: [{ requestId: run.id, toolId: request.toolId, toolInput: request.input,
+              approvalId: result.approvalId }],
+            turnCount: 0, toolCallCount: 0, updatedAt: new Date().toISOString(),
+          });
+          if (!saved) return this.failed(run.id, 'PENDING_PERSISTENCE_FAILED', 0, 0);
+          const detail = this.runs.detail(run.id);
+          return { ok: true, data: { run: waiting, events: detail.events, outputText: null } };
+        }
         return this.completeToolRun(run.id, result);
       } catch (error) { return runtimeFailure(error); }
     } catch (error) { return runtimeFailure(error); }

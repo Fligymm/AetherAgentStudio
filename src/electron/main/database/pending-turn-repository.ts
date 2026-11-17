@@ -48,6 +48,7 @@ export type PendingCall = z.infer<typeof pendingCallSchema>;
 
 export const pendingTurnSchema = z.strictObject({
   runId: configurationIdSchema,
+  kind: z.enum(['model', 'tool']).optional(),
   prompt: z.string().min(1).max(PENDING_TURN_LIMITS.prompt),
   protocol: z.string().max(PENDING_TURN_LIMITS.protocol),
   /** Ordered as the model emitted the calls; never reordered by approval order. */
@@ -146,6 +147,7 @@ function encodePayload(turn: PendingTurn): string {
     ...(call.result === undefined ? {} : { result: call.result }),
   }));
   return JSON.stringify({
+    ...(turn.kind === undefined ? {} : { kind: turn.kind }),
     prompt: turn.prompt,
     protocol: turn.protocol,
     calls,
