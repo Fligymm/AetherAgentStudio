@@ -26,7 +26,8 @@
     "build:electron": "tsc -p tsconfig.electron.json && vite build --config vite.preload.config.ts",
     "build:isolation": "node scripts/isolation/build-entry.mjs",
     "build": "vite build && npm run build:electron",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:electron-b4-stage1": "npm run build && node scripts/b4-stage1-packaged-smoke.mjs"
   },
   "build": {
     "appId": "studio.aether.agent",
