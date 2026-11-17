@@ -83,6 +83,28 @@ describe('RunRepository', () => {
         'approval_resolved', 'run_failed']);
   });
 
+  it('cancels every active run for an agent and preserves terminal runs', () => {
+    const queued = repository.create(agentId);
+    const running = repository.create(agentId);
+    repository.start(running.id);
+    const awaiting = repository.create(agentId);
+    repository.start(awaiting.id);
+    repository.awaitApproval(awaiting.id);
+    const finished = repository.create(agentId);
+    repository.start(finished.id);
+    repository.finish(finished.id, { status: 'succeeded', stopReason: 'completed' });
+    const cancelled = repository.cancelActiveForAgent(agentId);
+    expect([...cancelled].sort()).toEqual([queued.id, running.id, awaiting.id].sort());
+    for (const id of [queued.id, running.id, awaiting.id]) {
+      expect(repository.get(id)).toMatchObject({ status: 'cancelled',
+        stopReason: 'cancelled', finishedAt: expect.any(String) });
+      expect(repository.detail(id).events.at(-1)?.type).toBe('run_cancelled');
+    }
+    expect(repository.get(finished.id).status).toBe('succeeded');
+    expect(repository.cancelActiveForAgent(agentId)).toEqual([]);
+    expect(() => repository.cancelActiveForAgent('not-a-uuid')).toThrow(RunError);
+  });
+
   it('rejects unknown agents and invalid finish input', () => {
     expect(() => repository.create(randomUUID())).toThrow(RunError);
     const run = repository.create(agentId);
