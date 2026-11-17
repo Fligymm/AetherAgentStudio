@@ -64,6 +64,65 @@ function runtime(invoke: ReturnType<typeof vi.fn>) {
     { invoke } as never, pending);
 }
 
+function nativeResponse(calls: { id: string; name: string; arguments: string }[]) {
+  return { ok: true, data: { providerType: 'openai-compatible' as const, modelName: 'model',
+    text: '', truncated: false, latencyMs: 1, completedAt: new Date().toISOString(),
+    toolCalls: calls } };
+}
+
+function nativeCall(id: string, name: string, input: unknown) {
+  return { id, name, arguments: JSON.stringify(input) };
+}
+
+/** Agent with one zero-permission tool and two approval-required tools. */
+function queuedAgent(): AgentDefinition {
+  return {
+    ...agent, toolIds: ['gated', 'echo', 'gated.two'],
+    executionConfig: { ...agent.executionConfig, maxIterations: 4, maxToolCalls: 8 },
+  };
+}
+
+function queuedCatalog() {
+  return {
+    requiresApproval: (toolId: string) => toolId.startsWith('gated'),
+    definitions: () => [],
+  };
+}
+
+type ToolRequest = { toolId: string; input: { value: string }; requestId: string;
+  approvalId?: string };
+
+/**
+ * Native turn with three calls in the model's order: approval, zero-permission,
+ * approval. Approval creation is the only effect during the first Run.
+ */
+function approvalFixture() {
+  agent = queuedAgent();
+  const approvalA = randomUUID();
+  const approvalB = randomUUID();
+  const model = vi.fn()
+    .mockResolvedValueOnce(nativeResponse([
+      nativeCall('c1', 'gated', { value: 'A' }),
+      nativeCall('c2', 'echo', { value: 'N' }),
+      nativeCall('c3', 'gated.two', { value: 'B' }),
+    ]))
+    .mockResolvedValueOnce(success('all done'));
+  const tool = vi.fn().mockImplementation(async (request: ToolRequest) => {
+    if (request.approvalId === undefined && request.toolId.startsWith('gated')) {
+      return { status: 'awaiting_approval', requestId: request.requestId,
+        reason: 'APPROVAL_REQUIRED',
+        approvalId: request.toolId === 'gated' ? approvalA : approvalB };
+    }
+    return { status: 'succeeded', requestId: request.requestId,
+      data: { tool: request.toolId, value: request.input.value,
+        approved: request.approvalId !== undefined } };
+  });
+  const service = new AgentRuntimeService(runs, { find: () => agent },
+    { invoke: model } as never, pending, { execute: tool } as never,
+    queuedCatalog() as never);
+  return { service, model, tool, approvalA, approvalB };
+}
+
 describe('AgentRuntimeService', () => {
   it('runs one model turn and persists Run/Events without raw text', async () => {
     const invoke = vi.fn().mockResolvedValue(success('hello'));
@@ -201,6 +260,230 @@ describe('AgentRuntimeService', () => {
     expect(model).toHaveBeenCalledTimes(2);
   });
 
+  it('queues every call in order when a native multi-call turn needs approvals', async () => {
+    const { service, tool, approvalA, approvalB } = approvalFixture();
+    const result = await service.run({ agentId: agent.id, prompt: 'queue' });
+    expect(result).toMatchObject({ ok: true, data: { outputText: null,
+      run: { status: 'awaiting_approval', approvalId: approvalA, toolCallCount: 0 } } });
+    if (!result.ok) throw new Error('expected waiting');
+    const queued = pending.get(result.data.run.id);
+    expect(queued?.calls.map((call) => call.toolId)).toEqual(['gated', 'echo', 'gated.two']);
+    expect(queued?.calls.map((call) => call.approvalId)).toEqual([approvalA, null, approvalB]);
+    expect(queued?.calls.every((call) => call.result === undefined)).toBe(true);
+    // Only the two approval-creation calls ran; the zero-permission call did not.
+    expect(tool).toHaveBeenCalledTimes(2);
+    expect(tool.mock.calls.map(([request]) => (request as ToolRequest).toolId))
+      .toEqual(['gated', 'gated.two']);
+    // Each queued call keeps the executor request id used to create its approval.
+    expect(queued?.calls[0]?.requestId)
+      .toBe((tool.mock.calls[0]![0] as ToolRequest).requestId);
+    expect(queued?.calls[2]?.requestId)
+      .toBe((tool.mock.calls[1]![0] as ToolRequest).requestId);
+
+    // Bounded discovery maps an approval to the Run without exposing input.
+    const linked = service.findApprovalRun({ approvalId: approvalA });
+    expect(linked).toMatchObject({ ok: true, data: { runId: result.data.run.id,
+      approvals: [
+        expect.objectContaining({ approvalId: approvalA, toolId: 'gated', completed: false }),
+        expect.objectContaining({ approvalId: approvalB, toolId: 'gated.two', completed: false }),
+      ] } });
+    expect(JSON.stringify(linked)).not.toContain('value');
+    expect(service.findApprovalRun({ approvalId: randomUUID() }))
+      .toEqual({ ok: false, error: { code: 'NOT_FOUND', message: expect.any(String) } });
+  });
+
+  it('consumes approvals one by one and runs zero-permission calls only at the end', async () => {
+    const { service, tool, model, approvalA, approvalB } = approvalFixture();
+    const first = await service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    const runId = first.data.run.id;
+
+    const partial = await service.resumeModel({ runId, approvalId: approvalA });
+    expect(partial).toMatchObject({ ok: true, data: { outputText: null,
+      run: { status: 'awaiting_approval' } } });
+    let queued = pending.get(runId);
+    expect(queued?.calls.map((call) => call.result === undefined))
+      .toEqual([false, true, true]);
+    // The zero-permission echo call still has not executed.
+    expect(tool.mock.calls.filter(([request]) =>
+      (request as ToolRequest).toolId === 'echo')).toHaveLength(0);
+
+    const final = await service.resumeModel({ runId, approvalId: approvalB });
+    expect(final).toMatchObject({ ok: true, data: { outputText: 'all done',
+      run: { status: 'succeeded', turnCount: 2, toolCallCount: 3 } } });
+    queued = pending.get(runId);
+    expect(queued).toBeUndefined();
+    // The zero-permission call executes after both approvals, in original order.
+    const executed = tool.mock.calls.map(([request]) => (request as ToolRequest).toolId);
+    expect(executed).toEqual(['gated', 'gated.two', 'gated', 'gated.two', 'echo']);
+    const prompt = (model.mock.calls[1]![0] as { prompt: string }).prompt;
+    const positions = ['"tool":"gated"', '"tool":"echo"', '"tool":"gated.two"']
+      .map((needle) => prompt.indexOf(needle));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+  });
+
+  it('keeps prompt results in original order when approvals arrive out of order', async () => {
+    const { service, model, approvalA, approvalB } = approvalFixture();
+    const first = await service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    const runId = first.data.run.id;
+    // Approve the later call first; it must not unlock the earlier/non-approval calls.
+    const later = await service.resumeModel({ runId, approvalId: approvalB });
+    expect(later).toMatchObject({ ok: true, data: { run: { status: 'awaiting_approval' } } });
+    expect(pending.get(runId)?.calls.map((call) => call.result === undefined))
+      .toEqual([true, true, false]);
+    const final = await service.resumeModel({ runId, approvalId: approvalA });
+    expect(final).toMatchObject({ ok: true, data: { outputText: 'all done',
+      run: { status: 'succeeded', toolCallCount: 3 } } });
+    const prompt = (model.mock.calls[1]![0] as { prompt: string }).prompt;
+    const positions = ['"tool":"gated"', '"tool":"echo"', '"tool":"gated.two"']
+      .map((needle) => prompt.indexOf(needle));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+  });
+
+  it('does not duplicate an approved effect when resumeModel is called twice', async () => {
+    const { service, tool, approvalA, approvalB } = approvalFixture();
+    const first = await service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    const runId = first.data.run.id;
+    await service.resumeModel({ runId, approvalId: approvalA });
+    const before = pending.get(runId);
+    const duplicate = await service.resumeModel({ runId, approvalId: approvalA });
+    expect(duplicate).toMatchObject({ ok: true, data: { outputText: null,
+      run: { status: 'awaiting_approval' } } });
+    expect(pending.get(runId)).toEqual(before);
+    expect(tool.mock.calls.filter(([request]) =>
+      (request as ToolRequest).approvalId === approvalA)).toHaveLength(1);
+    // The other approval remains resumable.
+    const final = await service.resumeModel({ runId, approvalId: approvalB });
+    expect(final).toMatchObject({ ok: true, data: { run: { status: 'succeeded' } } });
+  });
+
+  it('serializes concurrent resumes for the same Run', async () => {
+    const { service, tool, approvalA, approvalB } = approvalFixture();
+    const first = await service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    const runId = first.data.run.id;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    tool.mockImplementationOnce(async (request: ToolRequest) => {
+      await gate;
+      return { status: 'succeeded', requestId: request.requestId, data: { value: 'A' } };
+    });
+    const inFlight = service.resumeModel({ runId, approvalId: approvalA });
+    await vi.waitFor(() => expect(service.active()).toContain(runId));
+    expect(await service.resumeModel({ runId, approvalId: approvalB }))
+      .toEqual({ ok: false, error: { code: 'CONFLICT', message: expect.any(String) } });
+    release();
+    expect(await inFlight).toMatchObject({ ok: true, data: { run: { status: 'awaiting_approval' } } });
+  });
+
+  it('rejects a wrong approval id and changed agent binding', async () => {
+    const { service, approvalA, approvalB } = approvalFixture();
+    const first = await service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    const runId = first.data.run.id;
+    expect(await service.resumeModel({ runId, approvalId: randomUUID() }))
+      .toEqual({ ok: false, error: { code: 'CONFLICT', message: expect.any(String) } });
+    const changed = queuedAgent();
+    changed.version = changed.version + 1;
+    const restarted = new AgentRuntimeService(runs, { find: () => changed },
+      { invoke: vi.fn() } as never, pending, { execute: vi.fn() } as never,
+      queuedCatalog() as never);
+    expect(await restarted.resumeModel({ runId, approvalId: approvalA }))
+      .toEqual({ ok: false, error: { code: 'FORBIDDEN', message: expect.any(String) } });
+    // The queue is untouched by rejected resumes.
+    expect(pending.get(runId)?.calls.map((call) => call.approvalId))
+      .toEqual([approvalA, null, approvalB]);
+  });
+
+  it('rejects an approval id that belongs to another Run', async () => {
+    const firstFixture = approvalFixture();
+    const first = await firstFixture.service.run({ agentId: agent.id, prompt: 'first' });
+    if (!first.ok) throw new Error('expected waiting');
+    const secondFixture = approvalFixture();
+    const second = await secondFixture.service.run({ agentId: agent.id, prompt: 'second' });
+    if (!second.ok) throw new Error('expected waiting');
+    expect(await firstFixture.service.resumeModel({
+      runId: first.data.run.id, approvalId: secondFixture.approvalA,
+    })).toEqual({ ok: false, error: { code: 'CONFLICT', message: expect.any(String) } });
+  });
+
+  it('fails the Run and clears the queue when an approval cannot be consumed', async () => {
+    const { service, tool, approvalA } = approvalFixture();
+    const first = await service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    const runId = first.data.run.id;
+    tool.mockImplementationOnce(async (request: ToolRequest) => ({
+      status: 'denied', requestId: request.requestId, reason: 'APPROVAL_NOT_VALID',
+    }));
+    const resumed = await service.resumeModel({ runId, approvalId: approvalA });
+    expect(resumed).toMatchObject({ ok: true, data: { outputText: null,
+      run: { status: 'failed', errorCode: 'APPROVAL_NOT_VALID' } } });
+    expect(pending.get(runId)).toBeUndefined();
+  });
+
+  it('resumes a queued approval one by one after a Main/DB restart', async () => {
+    const first = approvalFixture();
+    const waiting = await first.service.run({ agentId: agent.id, prompt: 'queue' });
+    if (!waiting.ok) throw new Error('expected waiting');
+    const runId = waiting.data.run.id;
+    const { approvalA, approvalB } = first;
+    const queuedBeforeRestart = pending.get(runId);
+
+    manager.close();
+    manager = new DatabaseManager(directory);
+    await manager.initialize();
+    runs = new RunRepository(manager);
+    pending = new PendingTurnRepository(manager, cipher);
+    expect(pending.get(runId)?.calls.map((call) => call.approvalId))
+      .toEqual([approvalA, null, approvalB]);
+
+    const model = vi.fn().mockResolvedValueOnce(success('after restart'));
+    const tool = vi.fn().mockResolvedValue({ status: 'succeeded', requestId: 'r',
+      data: { ok: true } });
+    const restarted = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: model } as never, pending, { execute: tool } as never,
+      queuedCatalog() as never);
+    const partial = await restarted.resumeModel({ runId, approvalId: approvalA });
+    expect(partial).toMatchObject({ ok: true, data: { run: { status: 'awaiting_approval' } } });
+    expect(pending.get(runId)?.calls[0]?.result).toBeDefined();
+    expect((tool.mock.calls[0]![0] as ToolRequest).requestId)
+      .toBe(queuedBeforeRestart?.calls[0]?.requestId);
+    const final = await restarted.resumeModel({ runId, approvalId: approvalB });
+    expect(final).toMatchObject({ ok: true, data: { outputText: 'after restart',
+      run: { status: 'succeeded', toolCallCount: 3 } } });
+    expect(tool).toHaveBeenCalledTimes(3);
+    expect(pending.get(runId)).toBeUndefined();
+  });
+
+  it('fails closed with an explicit reconciliation code when the queue update fails', async () => {
+    const { model, tool, approvalA } = approvalFixture();
+    let saves = 0;
+    const store = {
+      save: (turn: Parameters<PendingTurnRepository['save']>[0]) => {
+        saves += 1;
+        if (saves > 1) throw new Error('disk unavailable');
+        pending.save(turn);
+      },
+      get: (id: string) => pending.get(id),
+      delete: (id: string) => pending.delete(id),
+      list: (limit: number) => pending.list(limit),
+    };
+    const guarded = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: model } as never, store, { execute: tool } as never,
+      queuedCatalog() as never);
+    const first = await guarded.run({ agentId: agent.id, prompt: 'queue' });
+    if (!first.ok) throw new Error('expected waiting');
+    expect(saves).toBe(1);
+    const resumed = await guarded.resumeModel({ runId: first.data.run.id, approvalId: approvalA });
+    expect(resumed).toMatchObject({ ok: true, data: { outputText: null,
+      run: { status: 'failed', errorCode: 'PENDING_RECONCILIATION_REQUIRED' } } });
+    expect(pending.get(first.data.run.id)).toBeUndefined();
+  });
+
   it('continues the model loop after an approved tool', async () => {
     const approvalId = randomUUID();
     const model = vi.fn()
@@ -219,8 +502,11 @@ describe('AgentRuntimeService', () => {
     if (!first.ok) throw new Error('expected waiting');
     // The bounded pending turn is durable before the waiting Run is returned.
     expect(pending.get(first.data.run.id)).toEqual(expect.objectContaining({
-      runId: first.data.run.id, toolId: 'echo', toolInput: { value: 'x' },
-      turnCount: 1, toolCallCount: 0, approvalId,
+      runId: first.data.run.id,
+      calls: [expect.objectContaining({
+        requestId: first.data.run.id, toolId: 'echo', toolInput: { value: 'x' }, approvalId,
+      })],
+      turnCount: 1, toolCallCount: 0,
     }));
     const resumed = await service.resumeModel({ runId: first.data.run.id, approvalId });
     expect(resumed).toMatchObject({ ok: true, data: { outputText: 'after tool',
@@ -242,7 +528,9 @@ describe('AgentRuntimeService', () => {
     const first = await firstRuntime.run({ agentId: agent.id, prompt: 'go' });
     if (!first.ok) throw new Error('expected waiting');
     const runId = first.data.run.id;
-    expect(pending.get(runId)).toMatchObject({ runId, approvalId });
+    expect(pending.get(runId)).toMatchObject({
+      runId, calls: [expect.objectContaining({ toolId: 'echo', approvalId })],
+    });
 
     // Simulate a Main restart: every Main object and the DB connection is new.
     manager.close();
@@ -250,7 +538,9 @@ describe('AgentRuntimeService', () => {
     await manager.initialize();
     runs = new RunRepository(manager);
     pending = new PendingTurnRepository(manager, cipher);
-    expect(pending.get(runId)).toMatchObject({ runId, approvalId, toolId: 'echo' });
+    expect(pending.get(runId)).toMatchObject({
+      runId, calls: [expect.objectContaining({ toolId: 'echo', approvalId })],
+    });
 
     const model = vi.fn().mockResolvedValueOnce(success(JSON.stringify({
       type: 'final', text: 'after restart' })));
@@ -278,7 +568,9 @@ describe('AgentRuntimeService', () => {
     if (!first.ok) throw new Error('expected waiting');
     expect(await service.resumeModel({ runId: first.data.run.id, approvalId: randomUUID() }))
       .toEqual({ ok: false, error: { code: 'CONFLICT', message: expect.any(String) } });
-    expect(pending.get(first.data.run.id)).toMatchObject({ approvalId });
+    expect(pending.get(first.data.run.id)).toMatchObject({
+      calls: [expect.objectContaining({ approvalId })],
+    });
   });
 
   it('fails closed and does not leave a resumable Run when persistence fails', async () => {

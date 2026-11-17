@@ -29,7 +29,8 @@ import {
   runListRequestSchema, runPageSchema, runDetailSchema,
   type RunPage, type RunDetail, runStartRequestSchema, runRuntimeResultSchema,
   runCancelRequestSchema, runToolRequestSchema, runResumeRequestSchema,
-  runResumeModelRequestSchema, type RunRuntimeResult,
+  runResumeModelRequestSchema, approvalRunRequestSchema, approvalRunResultSchema,
+  type RunRuntimeResult, type ApprovalRunResult,
 } from './run.js';
 import {
   approvalListRequestSchema, approvalPublicSchema, approvalResolveRequestSchema,
@@ -120,10 +121,13 @@ export const modelInvocationCancelIpcRequestSchema = z.tuple([
 export const modelInvocationCancelIpcResultSchema = resultSchema(z.null());
 export const APPROVAL_LIST = 'approval:list';
 export const APPROVAL_RESOLVE = 'approval:resolve';
+export const APPROVAL_RUN = 'approval:run';
 export const approvalListIpcRequestSchema = z.tuple([approvalListRequestSchema]);
 export const approvalListResultSchema = resultSchema(z.array(approvalPublicSchema).max(50));
 export const approvalResolveIpcRequestSchema = z.tuple([approvalResolveRequestSchema]);
 export const approvalResolveResultSchema = resultSchema(approvalPublicSchema);
+export const approvalRunIpcRequestSchema = z.tuple([approvalRunRequestSchema]);
+export const approvalRunIpcResultSchema = resultSchema(approvalRunResultSchema);
 
 export const RUN_START = 'run:start';
 export const RUN_CANCEL = 'run:cancel';
@@ -225,4 +229,5 @@ export interface AetherAPI {
   getRun: (id: unknown) => Promise<Result<RunDetail>>;
   listApprovals: (request: unknown) => Promise<Result<ApprovalPublic[]>>;
   resolveApproval: (request: unknown) => Promise<Result<ApprovalPublic>>;
+  findApprovalRun: (request: unknown) => Promise<Result<ApprovalRunResult>>;
 }
