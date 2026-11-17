@@ -27,8 +27,10 @@ import {
   runResumeModelIpcRequestSchema, runResumeModelIpcResultSchema,
   runCancelIpcRequestSchema, runCancelResultSchema,
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runListResultSchema,
-  APPROVAL_LIST, APPROVAL_RESOLVE, approvalListIpcRequestSchema, approvalListResultSchema,
+  APPROVAL_LIST, APPROVAL_RESOLVE, APPROVAL_RUN,
+  approvalListIpcRequestSchema, approvalListResultSchema,
   approvalResolveIpcRequestSchema, approvalResolveResultSchema,
+  approvalRunIpcRequestSchema, approvalRunIpcResultSchema,
   runGetIpcRequestSchema, runDetailResultSchema,
   toolExecuteIpcRequestSchema, toolExecuteIpcResultSchema,
   toolCancelIpcRequestSchema, toolCancelIpcResultSchema,
@@ -259,6 +261,14 @@ contextBridge.exposeInMainWorld('aether', {
     try { payload = await ipcRenderer.invoke(APPROVAL_RESOLVE, request); }
     catch { return failure('IPC_UNAVAILABLE'); }
     const result = approvalResolveResultSchema.safeParse(payload);
+    return result.success ? result.data : failure('INVALID_RESPONSE');
+  },
+  findApprovalRun: async (request: unknown) => {
+    if (!approvalRunIpcRequestSchema.safeParse([request]).success) return failure('VALIDATION_ERROR');
+    let payload: unknown;
+    try { payload = await ipcRenderer.invoke(APPROVAL_RUN, request); }
+    catch { return failure('IPC_UNAVAILABLE'); }
+    const result = approvalRunIpcResultSchema.safeParse(payload);
     return result.success ? result.data : failure('INVALID_RESPONSE');
   },
   startRun: async (request: unknown) => {

@@ -21,6 +21,7 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   const getRun = vi.fn().mockResolvedValue({ ok: false, error: failure('NOT_FOUND').error });
   const listApprovals = vi.fn().mockResolvedValue({ ok: true, data: [] });
   const resolveApproval = vi.fn().mockResolvedValue({ ok: true, data: {} });
+  const findApprovalRun = vi.fn().mockResolvedValue({ ok: false, error: failure('NOT_FOUND').error });
   const startRun = vi.fn().mockResolvedValue({ ok: false, error: failure('INTERNAL_ERROR').error });
   const cancelRun = vi.fn().mockResolvedValue({ ok: true, data: { cancelled: false } });
   const startToolRun = vi.fn().mockResolvedValue({ ok: false, error: failure('INTERNAL_ERROR').error });
@@ -35,7 +36,7 @@ function bridge(getAppInfo = vi.fn().mockResolvedValue({ ok: true, data: { name:
   }));
   Object.defineProperty(window, 'aether', { configurable: true, value: {
     getAppInfo, listAgents, getAgent, listAgentHistory, listModels, getSettings: initializeSettings,
-    initializeSettings, updateSettings, listTools, listRuns, getRun, listApprovals, resolveApproval, startRun, cancelRun, startToolRun, resumeToolRun, resumeModelRun, ...overrides,
+    initializeSettings, updateSettings, listTools, listRuns, getRun, listApprovals, resolveApproval, findApprovalRun, startRun, cancelRun, startToolRun, resumeToolRun, resumeModelRun, ...overrides,
   } });
   return { getAppInfo, initializeSettings, updateSettings, listTools, ...overrides };
 }
@@ -147,6 +148,90 @@ it('shows pending approvals and resolves only through explicit buttons', async (
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(resolveApproval).toHaveBeenCalledWith({ id: approval.id, decision: 'approved' });
     await waitFor(() => expect(listApprovals).toHaveBeenCalledTimes(2));
+  });
+
+  it('resumes multiple linked approvals one at a time without claiming completion', async () => {
+    const first = { id: '00000000-0000-4000-8000-000000000921',
+      requestId: '00000000-0000-4000-8000-000000000931', toolId: 'gated.one',
+      status: 'pending', createdAt: '2026-11-16T00:00:00.000Z',
+      expiresAt: '2026-11-16T01:00:00.000Z' };
+    const second = { id: '00000000-0000-4000-8000-000000000922',
+      requestId: '00000000-0000-4000-8000-000000000932', toolId: 'gated.two',
+      status: 'pending', createdAt: '2026-11-16T00:00:00.000Z',
+      expiresAt: '2026-11-16T01:00:00.000Z' };
+    const runId = '00000000-0000-4000-8000-000000000900';
+    const firstRef = { approvalId: first.id, requestId: first.requestId,
+      toolId: first.toolId, completed: false };
+    const secondRef = { approvalId: second.id, requestId: second.requestId,
+      toolId: second.toolId, completed: false };
+    const listApprovals = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: [first, second] })
+      .mockResolvedValueOnce({ ok: true, data: [second] })
+      .mockResolvedValue({ ok: true, data: [] });
+    const resolveApproval = vi.fn().mockImplementation(async ({ id }) => ({
+      ok: true, data: { ...(id === first.id ? first : second), status: 'approved' },
+    }));
+    const findApprovalRun = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: { runId,
+        approvals: [firstRef, secondRef] } })
+      .mockResolvedValueOnce({ ok: true, data: { runId,
+        approvals: [{ ...firstRef, completed: true }, secondRef] } })
+      .mockResolvedValue({ ok: true, data: { runId,
+        approvals: [{ ...firstRef, completed: true }, { ...secondRef, completed: true }] } });
+    const resumeModelRun = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: { run: { status: 'awaiting_approval' },
+        events: [], outputText: null } })
+      .mockResolvedValueOnce({ ok: true, data: { run: { status: 'succeeded' },
+        events: [], outputText: 'done' } });
+    bridge(undefined, { listApprovals, resolveApproval, findApprovalRun, resumeModelRun });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Security'));
+
+    expect(await screen.findByText('gated.one')).toBeVisible();
+    const firstItem = screen.getByText('gated.one').closest('li')!;
+    await user.click(within(firstItem).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(resumeModelRun).toHaveBeenCalledWith({
+      runId, approvalId: first.id }));
+    expect(await screen.findByRole('status'))
+      .toHaveTextContent('1 more approval still required for this Run');
+    expect(resumeModelRun).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('gated.two')).toBeVisible();
+
+    const secondItem = screen.getByText('gated.two').closest('li')!;
+    await user.click(within(secondItem).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(resumeModelRun).toHaveBeenLastCalledWith({
+      runId, approvalId: second.id }));
+    expect(await screen.findByRole('status'))
+      .toHaveTextContent('finished successfully');
+  });
+
+  it('fails a linked Run when its pending approval is denied', async () => {
+    const approval = { id: '00000000-0000-4000-8000-000000000941',
+      requestId: '00000000-0000-4000-8000-000000000942', toolId: 'gated.one',
+      status: 'pending', createdAt: '2026-11-16T00:00:00.000Z',
+      expiresAt: '2026-11-16T01:00:00.000Z' };
+    const runId = '00000000-0000-4000-8000-000000000940';
+    const listApprovals = vi.fn().mockResolvedValueOnce({ ok: true, data: [approval] })
+      .mockResolvedValue({ ok: true, data: [] });
+    const resolveApproval = vi.fn().mockResolvedValue({ ok: true,
+      data: { ...approval, status: 'denied' } });
+    const findApprovalRun = vi.fn().mockResolvedValue({ ok: true, data: { runId,
+      approvals: [{ approvalId: approval.id, requestId: approval.requestId,
+        toolId: approval.toolId, completed: false }] } });
+    const resumeModelRun = vi.fn().mockResolvedValue({ ok: true, data: {
+      run: { status: 'failed' }, events: [], outputText: null } });
+    bridge(undefined, { listApprovals, resolveApproval, findApprovalRun, resumeModelRun });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Security'));
+
+    expect(await screen.findByText('gated.one')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Deny' }));
+    await waitFor(() => expect(resumeModelRun).toHaveBeenCalledWith({
+      runId, approvalId: approval.id }));
+    expect(await screen.findByRole('status'))
+      .toHaveTextContent('Denial recorded. The Run failed.');
   });
 
   it('shows the reviewed built-in tool as read-only and offers no execution control', async () => {

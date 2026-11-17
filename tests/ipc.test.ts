@@ -8,6 +8,7 @@ import {
   providerConnectionCancelIpcRequestSchema, providerConnectionCancelIpcResultSchema,
   providerConnectionTestIpcRequestSchema, providerConnectionTestIpcResultSchema,
   toolExecuteIpcRequestSchema, toolCancelIpcRequestSchema, toolCancelIpcResultSchema,
+  approvalRunIpcRequestSchema, approvalRunIpcResultSchema,
   type AppInfo,
 } from '../src/shared/ipc';
 import { errorCodeSchema, failure, type Result } from '../src/shared/result';
@@ -315,6 +316,34 @@ describe('tool execute and cancel contract', () => {
       { ok: false, error: { code: 'INTERNAL_ERROR', message: 'raw detail' } },
     ]) {
       expect(toolCancelIpcResultSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+});
+
+describe('approval to Run linkage contract', () => {
+  const approvalId = '00000000-0000-4000-8000-000000000041';
+  const runId = '00000000-0000-4000-8000-000000000042';
+  const requestId = '00000000-0000-4000-8000-000000000043';
+
+  it('accepts only one approval id and returns input-free references', () => {
+    expect(approvalRunIpcRequestSchema.parse([{ approvalId }])).toEqual([{ approvalId }]);
+    for (const args of [
+      [], [{ approvalId }, { approvalId }], [{ approvalId: 'bad' }],
+      [{ approvalId, runId }], [{ approvalId, toolInput: {} }],
+    ]) {
+      expect(approvalRunIpcRequestSchema.safeParse(args).success).toBe(false);
+    }
+    const payload = { ok: true, data: { runId, approvals: [
+      { approvalId, requestId, toolId: 'gated.one', completed: false },
+    ] } };
+    expect(approvalRunIpcResultSchema.parse(payload)).toEqual(payload);
+    for (const invalid of [
+      { ok: true, data: { runId, approvals: [{ approvalId, requestId,
+        toolId: 'gated.one', completed: false, toolInput: { secret: true } }] } },
+      { ok: true, data: { runId } },
+      { ok: true, data: { runId: 'bad', approvals: [] } },
+    ]) {
+      expect(approvalRunIpcResultSchema.safeParse(invalid).success).toBe(false);
     }
   });
 });

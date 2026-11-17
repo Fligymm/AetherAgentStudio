@@ -7,6 +7,8 @@ export function SecurityPage() {
   const [approvals, setApprovals] = useState<readonly ApprovalPublic[]>([]);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const refresh = async () => {
     const api = window.aether;
@@ -38,14 +40,70 @@ export function SecurityPage() {
     const api = window.aether;
     if (!api || typeof api.resolveApproval !== 'function') return;
     setError(false);
-    const result = await api.resolveApproval({ id, decision });
-    if (result.ok) {
-      if (decision === 'approved' && typeof api.resumeModelRun === 'function') {
-        await api.resumeModelRun({ runId: result.data.requestId, approvalId: result.data.id });
+    setStatus(null);
+    setBusy(true);
+    try {
+      const result = await api.resolveApproval({ id, decision });
+      if (!result.ok) {
+        setError(true);
+        await refresh();
+        return;
+      }
+      if (decision === 'approved') {
+        let note = 'Approval recorded.';
+        if (typeof api.findApprovalRun === 'function') {
+          // The pending queue maps the approval back to its Run without exposing
+          // the tool input. One approval is consumed at a time.
+          const linked = await api.findApprovalRun({ approvalId: result.data.id });
+          if (linked.ok && typeof api.resumeModelRun === 'function') {
+            const resumed = await api.resumeModelRun({
+              runId: linked.data.runId, approvalId: result.data.id,
+            });
+            if (!resumed.ok) {
+              note = 'Approval recorded, but the Run could not be resumed.';
+            } else if (resumed.data.run.status === 'awaiting_approval') {
+              const after = await api.findApprovalRun({ approvalId: result.data.id });
+              const remaining = after.ok
+                ? after.data.approvals.filter((approval) => !approval.completed).length
+                : 0;
+              note = remaining > 0
+                ? `Approval applied. ${remaining} more approval${remaining === 1 ? '' : 's'} still required for this Run.`
+                : 'Approval applied. The Run is still waiting for approval.';
+            } else if (resumed.data.run.status === 'succeeded') {
+              note = 'Approval applied. The Run finished successfully.';
+            } else {
+              note = `Approval applied. The Run is ${resumed.data.run.status}.`;
+            }
+          }
+        } else if (typeof api.resumeModelRun === 'function') {
+          // Older preload without linked-run discovery: best-effort legacy path.
+          await api.resumeModelRun({ runId: result.data.requestId, approvalId: result.data.id });
+        }
+        setStatus(note);
+      } else {
+        let note = 'Denial recorded.';
+        if (typeof api.findApprovalRun === 'function') {
+          const linked = await api.findApprovalRun({ approvalId: result.data.id });
+          if (linked.ok && typeof api.resumeModelRun === 'function') {
+            // A denied call cannot run. Resuming with the denied approval lets
+            // the executor fail closed and clears the pending queue instead of
+            // leaving the Run awaiting forever.
+            const resumed = await api.resumeModelRun({
+              runId: linked.data.runId, approvalId: result.data.id,
+            });
+            if (resumed.ok && resumed.data.run.status === 'failed') {
+              note = 'Denial recorded. The Run failed.';
+            } else if (!resumed.ok) {
+              note = 'Denial recorded, but the Run could not be updated.';
+            }
+          }
+        }
+        setStatus(note);
       }
       await refresh();
+    } finally {
+      setBusy(false);
     }
-    else setError(true);
   };
 
   return <><PageHeader title="Security" description="Permissions belong to the system, not to a prompt."
@@ -70,12 +128,13 @@ export function SecurityPage() {
             <div><strong>{approval.toolId}</strong> <code>{approval.id}</code></div>
             <p>Request {approval.requestId} · expires {new Date(approval.expiresAt).toLocaleString()}</p>
             <div>
-              <Button onClick={() => void resolve(approval.id, 'approved')}>Approve</Button>
-              <Button variant="danger" onClick={() => void resolve(approval.id, 'denied')}>Deny</Button>
+              <Button disabled={busy} onClick={() => void resolve(approval.id, 'approved')}>Approve</Button>
+              <Button disabled={busy} variant="danger" onClick={() => void resolve(approval.id, 'denied')}>Deny</Button>
             </div>
           </li>)}
         </ul>
       </section>}
     {error && <p role="alert" className="availability-note">Approval decision was not applied.</p>}
+    {status && <p role="status" aria-live="polite" className="availability-note">{status}</p>}
   </>;
 }

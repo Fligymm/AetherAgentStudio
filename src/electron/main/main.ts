@@ -23,7 +23,8 @@ import {
   runStartIpcRequestSchema, runCancelIpcRequestSchema,
   runToolIpcRequestSchema, runResumeIpcRequestSchema, runResumeModelIpcRequestSchema,
   RUN_LIST, RUN_GET, runListIpcRequestSchema, runGetIpcRequestSchema,
-  APPROVAL_LIST, APPROVAL_RESOLVE, approvalListIpcRequestSchema, approvalResolveIpcRequestSchema,
+  APPROVAL_LIST, APPROVAL_RESOLVE, APPROVAL_RUN, approvalListIpcRequestSchema,
+  approvalResolveIpcRequestSchema, approvalRunIpcRequestSchema,
 } from '../../shared/ipc.js';
 import { agentDefinitionSchema } from '../../shared/agent-definition.js';
 import { publicModelConfigSchema } from '../../shared/model-config.js';
@@ -41,7 +42,9 @@ import { RunRepository, RunError } from './database/run-repository.js';
 import { PendingTurnRepository } from './database/pending-turn-repository.js';
 import { ElectronPendingTurnCipher } from './database/electron-pending-turn-cipher.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
-import { runPageSchema, runDetailSchema, runRuntimeResultSchema } from '../../shared/run.js';
+import {
+  runPageSchema, runDetailSchema, runRuntimeResultSchema, approvalRunResultSchema,
+} from '../../shared/run.js';
 import { approvalPublicSchema } from '../../shared/approval.js';
 import { ConfigurationRepository } from './database/configuration-repository.js';
 import { ConfigurationService } from './services/configuration-service.js';
@@ -472,6 +475,18 @@ ipcMain.handle(APPROVAL_RESOLVE, createRequestHandler({
     return result;
   },
   diagnose: (diagnostic) => console.warn('approval:resolve failed', diagnostic),
+}));
+ipcMain.handle(APPROVAL_RUN, createRequestHandler({
+  ...runRequestCommon,
+  requestSchema: approvalRunIpcRequestSchema,
+  responseSchema: approvalRunResultSchema,
+  execute: ([request]) => {
+    if (!agentRuntimeService) throw new IpcFailure('DATABASE_ERROR');
+    const result = agentRuntimeService.findApprovalRun(request);
+    if (!result.ok) throw new IpcFailure(mainErrorCode(result.error.code));
+    return result.data;
+  },
+  diagnose: (diagnostic) => console.warn('approval:run failed', diagnostic),
 }));
 ipcMain.handle(RUN_LIST, createRequestHandler({
   ...runRequestCommon,

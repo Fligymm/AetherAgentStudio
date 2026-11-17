@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import {
+  approvalRunRequestSchema, approvalRunResultSchema,
   runStartRequestSchema, runToolRequestSchema, runResumeRequestSchema, runResumeModelRequestSchema,
-  type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
+  type ApprovalRunResult, type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
 } from '../../../shared/run.js';
 import type { AgentDefinition } from '../../../shared/agent-definition.js';
 import type { ModelInvocationResult, ModelToolDefinition } from '../../../shared/model-invocation.js';
@@ -11,8 +12,10 @@ import { failure } from '../../../shared/result.js';
 import type { RunRepository } from '../database/run-repository.js';
 import type { ToolExecutionResult } from '../../../shared/ipc.js';
 import { RunError } from '../database/run-repository.js';
-import { PendingTurnError, type PendingTurn, type PendingTurnStore }
-  from '../database/pending-turn-repository.js';
+import {
+  PENDING_TURN_LIMITS, PendingTurnError,
+  type PendingCall, type PendingTurn, type PendingTurnStore,
+} from '../database/pending-turn-repository.js';
 
 export interface RuntimeAgentLookup {
   find(id: string): AgentDefinition | undefined;
@@ -36,6 +39,27 @@ export interface RuntimeToolCatalog {
 const PROMPT_LIMIT = 4096;
 const SYSTEM_LIMIT = 3000;
 const MAX_MODEL_TURNS = 4;
+/** Bounded scan for approval -> Run linkage; queue rows are at most 50. */
+const PENDING_DISCOVERY_LIMIT = 50;
+
+interface QueuedCall {
+  readonly requestId: string;
+  readonly toolId: string;
+  readonly input: unknown;
+  readonly requiresApproval: boolean;
+}
+
+/** Bounded tool-result text kept only for prompt reconstruction. */
+function boundedResultText(value: unknown): string {
+  try {
+    const encoded: unknown = JSON.stringify(value ?? null);
+    return (typeof encoded === 'string' ? encoded : 'null')
+      .slice(0, PENDING_TURN_LIMITS.resultJson);
+  } catch {
+    return 'null';
+  }
+}
+
 const stepSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('final'), text: z.string().min(1).max(16384) }),
   z.strictObject({ type: z.literal('tool'),
@@ -65,12 +89,13 @@ function runtimeFailure(error: unknown): Result<RunRuntimeResult> {
  * events. It does not stream and never persists model response text. Tool
  * execution remains a separate gated path.
  *
- * The single approval-pending model turn is persisted through a Main-only
- * PendingTurnStore before the Run is returned as `awaiting_approval`, so an
- * approval can be retried after a Main restart. The store keeps the bounded base
- * prompt, protocol, tool id, tool input and counters in local plaintext; the
- * model response is never persisted. If the pending turn cannot be stored the
- * Run fails closed instead of being returned as resumable.
+ * An approval-pending model turn is persisted through a Main-only
+ * PendingTurnStore before the Run is returned as `awaiting_approval`, so one or
+ * more approvals can be retried one by one after a Main restart. The encrypted
+ * payload keeps the bounded base prompt, protocol and the ordered queue of calls
+ * (request id, tool id, tool input, nullable approval id and optional bounded
+ * result); the model response is never persisted. If the pending queue cannot be
+ * stored the Run fails closed instead of being returned as resumable.
  */
 export class AgentRuntimeService {
   readonly #active = new Map<string, AbortController>();
@@ -152,34 +177,44 @@ export class AgentRuntimeService {
           if (!this.catalog || !this.tools) {
             return this.failed(runId, 'MULTIPLE_TOOL_CALLS_UNSUPPORTED', turnCount, toolCallCount);
           }
-          const calls = model.data.toolCalls.map((call) => {
-            if (!agent.toolIds.includes(call.name)
-              || this.catalog!.requiresApproval(call.name)) {
-              return null;
+          const calls: QueuedCall[] = [];
+          for (const call of model.data.toolCalls) {
+            if (!agent.toolIds.includes(call.name)) {
+              return this.failed(runId, 'MULTIPLE_TOOL_CALLS_UNSUPPORTED', turnCount, toolCallCount);
             }
+            let input: unknown;
             try {
-              const input: unknown = JSON.parse(call.arguments);
-              return { id: call.id, toolId: call.name, input };
-            } catch { return null; }
-          });
-          if (calls.some((call) => call === null)) {
-            return this.failed(runId, 'MULTIPLE_TOOL_CALLS_UNSUPPORTED', turnCount, toolCallCount);
+              input = JSON.parse(call.arguments);
+            } catch {
+              return this.failed(runId, 'MULTIPLE_TOOL_CALLS_UNSUPPORTED', turnCount, toolCallCount);
+            }
+            calls.push({ requestId: randomUUID(), toolId: call.name, input,
+              requiresApproval: this.catalog.requiresApproval(call.name) });
           }
-          const accepted = calls as { id: string; toolId: string; input: unknown }[];
-          if (toolCallCount + accepted.length > agent.executionConfig.maxToolCalls) {
+          if (calls.length > PENDING_TURN_LIMITS.calls) {
+            return this.failed(runId, 'PENDING_QUEUE_TOO_LARGE', turnCount, toolCallCount);
+          }
+          if (toolCallCount + calls.length > agent.executionConfig.maxToolCalls) {
             return this.failed(runId, 'MAX_TOOL_CALLS', turnCount, toolCallCount);
           }
-          for (const call of accepted) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
-          const results = await Promise.all(accepted.map((call) =>
+          // B4 gate remains closed: a call the catalog says needs approval is
+          // never executed here. Queue the whole ordered turn and stop; even the
+          // zero-permission calls wait until every approval has completed.
+          if (calls.some((call) => call.requiresApproval)) {
+            return this.beginApprovalQueue(runId, basePrompt, protocol, calls,
+              turnCount, toolCallCount, owner);
+          }
+          for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
+          const results = await Promise.all(calls.map((call) =>
             this.tools!.execute({ toolId: call.toolId, input: call.input,
-              requestId: randomUUID() }, owner)));
+              requestId: call.requestId }, owner)));
           if (results.some((result) => result.status !== 'succeeded')) {
             return this.failed(runId, 'MULTIPLE_TOOL_CALLS_FAILED', turnCount, toolCallCount);
           }
-          toolCallCount += accepted.length;
-          for (const [index, call] of accepted.entries()) {
+          toolCallCount += calls.length;
+          for (const [index, call] of calls.entries()) {
             this.runs.appendEvent(runId, 'tool_completed', call.toolId);
-            const value = JSON.stringify(results[index]?.data ?? null).slice(0, 1000);
+            const value = boundedResultText(results[index]?.data);
             const next = `${prompt}\nTool result (${call.toolId}): ${value}`;
             prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
           }
@@ -220,10 +255,13 @@ export class AgentRuntimeService {
         // Store the bounded base prompt (not the protocol/result suffix) so the
         // resume path can rebuild the next model prompt exactly as the in-memory
         // path did. A storage failure must never leave a resumable-looking Run.
+        // A single call is the one-element form of the same ordered queue; the
+        // legacy Run-id request id is preserved for pending approvals.
         if (!this.savePending({
-          runId, prompt: basePrompt, protocol, toolId: step.toolId, toolInput: step.input,
-          turnCount, toolCallCount, approvalId: tool.approvalId,
-          updatedAt: new Date().toISOString(),
+          runId, prompt: basePrompt, protocol,
+          calls: [{ requestId: runId, toolId: step.toolId, toolInput: step.input,
+            approvalId: tool.approvalId }],
+          turnCount, toolCallCount, updatedAt: new Date().toISOString(),
         })) {
           return this.failed(runId, 'PENDING_PERSISTENCE_FAILED', turnCount, toolCallCount);
         }
@@ -235,12 +273,59 @@ export class AgentRuntimeService {
       }
       toolCallCount += 1;
       this.runs.appendEvent(runId, 'tool_completed', 'completed');
-      const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
+      const resultText = boundedResultText(tool.data);
       const next = `${basePrompt}${protocol}\nTool result (${step.toolId}): ${resultText}`;
       prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
     }
     this.runs.updateProgress(runId, turnCount, toolCallCount);
     return this.failed(runId, 'MAX_ITERATIONS', turnCount, toolCallCount, 'max_iterations');
+  }
+
+  /**
+   * Queue a native multi-call turn that contains at least one approval-required
+   * call. Only the executor's approval-creation path runs here (it returns
+   * `awaiting_approval` without an effect); every other call waits, including
+   * the zero-permission calls that would otherwise be executable.
+   */
+  private async beginApprovalQueue(runId: string, basePrompt: string, protocol: string,
+    calls: readonly QueuedCall[], turnCount: number, toolCallCount: number,
+    owner: object | undefined): Promise<Result<RunRuntimeResult>> {
+    for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
+    const queued: PendingCall[] = [];
+    for (const call of calls) {
+      let approvalId: string | null = null;
+      if (call.requiresApproval) {
+        const result = await this.tools!.execute({ toolId: call.toolId, input: call.input,
+          requestId: call.requestId }, owner);
+        if (result.status === 'awaiting_approval') {
+          if (!result.approvalId) {
+            return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
+          }
+          approvalId = result.approvalId;
+        } else if (result.status === 'succeeded') {
+          // The catalog said this call needs approval but the executor ran it.
+          // Never continue as if it were queued; the journal keeps the effect
+          // reconcilable and the Run fails closed.
+          return this.failed(runId, 'APPROVAL_CLASSIFICATION_MISMATCH', turnCount, toolCallCount);
+        } else {
+          return this.failed(runId, result.reason ?? 'TOOL_FAILED', turnCount, toolCallCount);
+        }
+      }
+      queued.push({ requestId: call.requestId, toolId: call.toolId,
+        toolInput: call.input, approvalId });
+    }
+    const first = queued.find((call) => call.approvalId !== null);
+    if (!first || first.approvalId === null) {
+      return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
+    }
+    this.runs.updateProgress(runId, turnCount, toolCallCount);
+    const waiting = this.runs.awaitApproval(runId, first.approvalId, first.requestId);
+    if (!this.savePending({ runId, prompt: basePrompt, protocol, calls: queued,
+      turnCount, toolCallCount, updatedAt: new Date().toISOString() })) {
+      return this.failed(runId, 'PENDING_PERSISTENCE_FAILED', turnCount, toolCallCount);
+    }
+    const detail = this.runs.detail(runId);
+    return { ok: true, data: { run: waiting, events: detail.events, outputText: null } };
   }
 
   /** Fail closed: a pending turn that cannot be stored is not resumable. */
@@ -296,35 +381,93 @@ export class AgentRuntimeService {
       // Durable pending state is the only resume source; there is no in-memory
       // fallback. A missing/foreign/corrupt row is not resumable.
       const pending = this.pending.get(parsed.data.runId);
-      if (!pending || pending.approvalId !== parsed.data.approvalId) return failure('CONFLICT');
+      if (!pending) return failure('CONFLICT');
       const run = this.runs.get(parsed.data.runId);
-      if (run.status !== 'awaiting_approval'
-        || run.approvalId !== parsed.data.approvalId) return failure('CONFLICT');
+      if (run.status !== 'awaiting_approval') return failure('CONFLICT');
+      // The approval must belong to this Run's ordered queue. Any approval in the
+      // queue can be resumed; Run.approvalId only names the first one.
+      const index = pending.calls.findIndex((call) => call.approvalId === parsed.data.approvalId);
+      if (index < 0) return failure('CONFLICT');
       if (!this.tools) return failure('INTERNAL_ERROR');
       const agent = this.agents.find(run.agentId);
       // The Run is bound to the agent version captured at creation; a changed
       // definition/policy/tool set must be started as a new Run, not resumed.
       if (!agent || agent.version !== run.agentVersion
-        || !agent.toolIds.includes(pending.toolId)) return failure('FORBIDDEN');
+        || pending.calls.some((call) => !agent.toolIds.includes(call.toolId))) {
+        return failure('FORBIDDEN');
+      }
+      // Serialize resumes for one Run. Two concurrent approvals could otherwise
+      // load the same queue and last-writer-wins the other call's durable result.
+      if (this.#active.has(run.id)) return failure('CONFLICT');
       const controller = new AbortController();
       this.#active.set(run.id, controller);
       try {
-        const tool = await this.tools.execute({ toolId: pending.toolId,
-          input: pending.toolInput, requestId: run.id, approvalId: parsed.data.approvalId }, owner);
-        if (tool.status === 'awaiting_approval') {
-          return { ok: true, data: { run: this.runs.get(run.id),
-            events: this.runs.detail(run.id).events, outputText: null } };
+        const calls = pending.calls.map((call) => ({ ...call }));
+        const approved = calls[index]!;
+        // A durable result means this approved effect already happened, including
+        // in a previous Main process. Never invoke the tool a second time.
+        if (approved.result === undefined) {
+          const tool = await this.tools.execute({ toolId: approved.toolId,
+            input: approved.toolInput, requestId: approved.requestId,
+            approvalId: parsed.data.approvalId }, owner);
+          if (tool.status === 'awaiting_approval') {
+            // The grant was not actually approved; leave the queue resumable.
+            const detail = this.runs.detail(run.id);
+            return { ok: true, data: { run: detail.run, events: detail.events, outputText: null } };
+          }
+          if (tool.status !== 'succeeded') {
+            return this.failed(run.id, tool.reason ?? 'TOOL_FAILED',
+              pending.turnCount, pending.toolCallCount + 1);
+          }
+          approved.result = boundedResultText(tool.data);
+          this.runs.appendEvent(run.id, 'tool_completed', 'completed');
+          if (!this.savePending(this.updatedTurn(pending, calls))) {
+            // The effect is journaled, but the encrypted queue could not record
+            // it. Fail closed with an explicit reconciliation requirement.
+            return this.failed(run.id, 'PENDING_RECONCILIATION_REQUIRED',
+              pending.turnCount, pending.toolCallCount);
+          }
         }
-        if (tool.status !== 'succeeded') {
-          return this.failed(run.id, tool.reason ?? 'TOOL_FAILED',
-            pending.turnCount, pending.toolCallCount + 1);
+        // Other approval-required calls keep the entire turn pending: the
+        // already-executable zero-permission calls must not run yet.
+        if (calls.some((call) => call.approvalId !== null && call.result === undefined)) {
+          const detail = this.runs.detail(run.id);
+          return { ok: true, data: { run: detail.run, events: detail.events, outputText: null } };
         }
-        this.runs.appendEvent(run.id, 'tool_completed', 'completed');
-        this.runs.resolveApproval(run.id, true, 'tool-approved');
-        const toolCallCount = pending.toolCallCount + 1;
-        const resultText = JSON.stringify(tool.data ?? null).slice(0, 2000);
-        const next = `${pending.prompt}${pending.protocol}\nTool result (${pending.toolId}): ${resultText}`;
+        // Every approval is complete. Run the remaining zero-permission calls in
+        // the model's original order and keep their bounded results.
+        let executed = 0;
+        for (const call of calls) {
+          if (call.approvalId !== null || call.result !== undefined) continue;
+          const tool = await this.tools.execute({ toolId: call.toolId, input: call.toolInput,
+            requestId: call.requestId }, owner);
+          if (tool.status === 'awaiting_approval') {
+            // The catalog classified this as non-approval; an approval here is a
+            // fail-closed mismatch, not a second queue.
+            return this.failed(run.id, 'UNEXPECTED_APPROVAL',
+              pending.turnCount, pending.toolCallCount + executed);
+          }
+          if (tool.status !== 'succeeded') {
+            return this.failed(run.id, tool.reason ?? 'TOOL_FAILED',
+              pending.turnCount, pending.toolCallCount + executed + 1);
+          }
+          call.result = boundedResultText(tool.data);
+          executed += 1;
+          this.runs.appendEvent(run.id, 'tool_completed', 'completed');
+        }
+        if (executed > 0 && !this.savePending(this.updatedTurn(pending, calls))) {
+          return this.failed(run.id, 'PENDING_RECONCILIATION_REQUIRED',
+            pending.turnCount, pending.toolCallCount);
+        }
+        const toolCallCount = pending.toolCallCount + calls.length;
+        const results = calls.map((call) =>
+          `\nTool result (${call.toolId}): ${call.result ?? 'null'}`).join('');
+        const next = `${pending.prompt}${pending.protocol}${results}`;
         const prompt = next.length <= PROMPT_LIMIT ? next : next.slice(0, PROMPT_LIMIT);
+        this.runs.updateProgress(run.id, pending.turnCount, toolCallCount);
+        this.runs.resolveApproval(run.id, true, 'tool-approved');
+        // The queue is consumed; a later model turn may persist a fresh one.
+        this.clearPending(run.id);
         return await this.modelTurns(run.id, agent, pending.prompt,
           pending.protocol, prompt, pending.turnCount, toolCallCount, owner, controller);
       } finally {
@@ -332,6 +475,43 @@ export class AgentRuntimeService {
       }
     } catch (error) {
       return runtimeFailure(error);
+    }
+  }
+
+  private updatedTurn(pending: PendingTurn, calls: PendingCall[]): PendingTurn {
+    return { ...pending, calls, updatedAt: new Date().toISOString() };
+  }
+
+  /**
+   * Bounded discovery for the renderer: map an approval id to its waiting Run
+   * and list the queue's approval references. Tool input never leaves the
+   * encrypted pending payload; stale/non-awaiting queues are not linked.
+   */
+  findApprovalRun(input: unknown): Result<ApprovalRunResult> {
+    const parsed = approvalRunRequestSchema.safeParse(input);
+    if (!parsed.success) return failure('VALIDATION_ERROR');
+    try {
+      const turns = this.pending.list?.(PENDING_DISCOVERY_LIMIT) ?? [];
+      for (const turn of turns) {
+        if (!turn.calls.some((call) => call.approvalId === parsed.data.approvalId)) continue;
+        let awaiting = false;
+        try { awaiting = this.runs.get(turn.runId).status === 'awaiting_approval'; }
+        catch { continue; }
+        if (!awaiting) continue;
+        return { ok: true, data: approvalRunResultSchema.parse({
+          runId: turn.runId,
+          approvals: turn.calls.flatMap((call) => call.approvalId === null ? [] : [{
+            approvalId: call.approvalId,
+            requestId: call.requestId,
+            toolId: call.toolId,
+            completed: call.result !== undefined,
+          }]),
+        }) };
+      }
+      return failure('NOT_FOUND');
+    } catch (error) {
+      return failure(error instanceof PendingTurnError && error.code === 'VALIDATION_ERROR'
+        ? 'VALIDATION_ERROR' : 'DATABASE_ERROR');
     }
   }
 
