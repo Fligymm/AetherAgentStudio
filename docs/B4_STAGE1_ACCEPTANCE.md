@@ -32,4 +32,9 @@ npm run test:electron-b4-stage1
 - Stage 1 人工 sign-off；
 - approval-binding v2 / Stage 2。
 
+## Approval-binding v2 范围
+
+- 已新增 approval-binding-v2 纯函数 scaffolding 与测试；未接入 ApprovalService，未新增 binding_version 迁移。
+- 正式启用需 Stage 2 迁移、旧 pending/approved 审批失效处理和 ToolExecutor 事务改造。
+
 上述完成前不得宣布 B4 Stage 1 验收完成或开放通用工具门禁。
