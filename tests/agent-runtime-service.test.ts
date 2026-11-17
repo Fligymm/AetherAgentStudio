@@ -42,7 +42,7 @@ beforeEach(async () => {
   agent = {
     id, version: 1, name: 'Agent', description: '', systemPrompt: 'Be concise.',
     modelConfigId: modelId, toolIds: ['echo'], policyId: randomUUID(),
-    executionConfig: { maxIterations: 4, timeoutMs: 1000, maxToolCalls: 1 },
+    executionConfig: { maxIterations: 4, timeoutMs: 1000, maxToolCalls: 2 },
     memoryConfig: { mode: 'none' }, createdAt: now, updatedAt: now,
   };
 });
@@ -176,6 +176,29 @@ describe('AgentRuntimeService', () => {
     ] }), expect.any(AbortSignal));
     expect(tool).toHaveBeenCalledWith({ toolId: 'echo', input: { value: 'native' },
       requestId: expect.any(String) }, undefined);
+  });
+
+  it('runs multiple native tool calls and feeds all results back', async () => {
+    const model = vi.fn()
+      .mockResolvedValueOnce({ ok: true, data: { providerType: 'openai-compatible',
+        modelName: 'model', text: '', truncated: false, latencyMs: 1,
+        completedAt: new Date().toISOString(), toolCalls: [
+          { id: 'call-1', name: 'echo', arguments: JSON.stringify({ value: 'one' }) },
+          { id: 'call-2', name: 'echo', arguments: JSON.stringify({ value: 'two' }) },
+        ] } })
+      .mockResolvedValueOnce(success('both done'));
+    const tool = vi.fn()
+      .mockResolvedValueOnce({ status: 'succeeded', requestId: 'a', data: { echoed: 'one' } })
+      .mockResolvedValueOnce({ status: 'succeeded', requestId: 'b', data: { echoed: 'two' } });
+    const catalog = { requiresApproval: () => false,
+      definitions: () => [{ name: 'echo', description: 'Echo', inputSchema: { type: 'object' } }] };
+    const service = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: model } as never, pending, { execute: tool } as never, catalog as never);
+    const result = await service.run({ agentId: agent.id, prompt: 'multi' });
+    expect(result).toMatchObject({ ok: true, data: { outputText: 'both done',
+      run: { status: 'succeeded', toolCallCount: 2 } } });
+    expect(tool).toHaveBeenCalledTimes(2);
+    expect(model).toHaveBeenCalledTimes(2);
   });
 
   it('continues the model loop after an approved tool', async () => {

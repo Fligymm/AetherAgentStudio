@@ -553,6 +553,7 @@ if (hasSingleInstance) {
         return toolRuntime.executeAgent(input, owner);
       },
     }, {
+      requiresApproval: (id) => toolRuntime?.registry.get(id)?.requiresApproval === true,
       definitions: (toolIds) => toolIds.flatMap((id) => {
         try {
           const tool = toolRuntime?.registry.get(id);
