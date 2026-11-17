@@ -1,6 +1,6 @@
 # Release Process
 
-**状态：** 流程文档；当前发布仍为 unsigned，除非明确提供签名证书。
+**状态：** 流程文档；项目决定采用 **unsigned release**，暂不申请 Authenticode 证书（申请困难且成本高）。
 
 ## 1. 版本与前置
 
@@ -32,23 +32,17 @@ AAS_CODE_SIGNING=0
 
 即：unsigned build，`signAndEditExecutable=false`。
 
-## 3. 签名发布
+## 3. Unsigned release policy
 
-只有提供签名身份时才允许签名构建：
+当前产品决策：**不进行签名发布**。
 
-```powershell
-$env:AAS_CODE_SIGNING = '1'
-$env:CSC_LINK = 'C:\secure\aether.pfx'
-$env:CSC_KEY_PASSWORD = '<secret>'
-npm run build:installer
-```
+- 不申请/购买 Authenticode 证书；
+- 发布物明确标注 unsigned；
+- 以 `SHA256SUMS.txt` 作为完整性校验；
+- 发布说明和安装提示必须告知用户系统可能显示未知发布者；
+- 不把 unsigned 构建声称为签名发布。
 
-要求：
-
-- PFX/密码只放在受保护环境或 CI Secret；
-- 不写入仓库、日志、普通数据库；
-- 无证书时脚本拒绝“请求签名但产出 unsigned”的情况；
-- 签名后重新生成并校验 `SHA256SUMS.txt`。
+若未来重新评估签名，需要单独的安全/成本决策和发布流程变更，不与当前 Stage 1 验收绑定。
 
 ## 4. 安装验收
 
