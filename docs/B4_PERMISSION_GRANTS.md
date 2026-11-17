@@ -214,3 +214,9 @@ npm run test:unit                            # 59 files / 1116 tests passed
 - 没有外键；全部完整性依赖仓储事务与未来的删除钩子。
 - 未执行真实 Electron/数据库 Smoke、打包冒烟或用户库迁移；本轮只跑单元测试与两套类型检查。
 - 未提交、未推送、未创建 PR、未合并。
+## Agent deletion lifecycle (P0)
+
+- AgentService.delete validates version first, then cancels active Runs, revokes grants with reason `agent_deleted`, deletes pending turns for those Runs, and finally deletes the Agent.
+- Order is fail-closed: if a later step fails, the Agent may remain, but it has no active Runs or grants.
+- `RunRepository.cancelActiveForAgent` writes terminal cancelled Runs and `run_cancelled` events.
+- Tests cover ordering, conflict no-op, run cancellation and event/terminal preservation.

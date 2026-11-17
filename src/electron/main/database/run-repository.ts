@@ -192,6 +192,30 @@ export class RunRepository extends DatabaseRepository {
     }));
   }
 
+  /**
+ * Cancel every active Run for an Agent. Used when the Agent is deleted so no
+ * queued/running/awaiting run can continue against a removed definition.
+ */
+cancelActiveForAgent(agentId: string): readonly string[] {
+    const key = configurationIdSchema.safeParse(agentId);
+    if (!key.success) throw new RunError('VALIDATION_ERROR');
+    return this.access(() => this.transaction(() => {
+      const rows = this.query<DatabaseRow>(`SELECT id FROM agent_runs
+        WHERE agent_id = ? AND status IN ('queued','running','awaiting_approval')
+        ORDER BY created_at ASC, id ASC`, [key.data]);
+      const at = now();
+      for (const row of rows) {
+        const id = configurationIdSchema.parse(row.id);
+        const changed = this.execute(`UPDATE agent_runs SET status = 'cancelled',
+          stop_reason = 'cancelled', updated_at = ?, finished_at = ?
+          WHERE id = ? AND status IN ('queued','running','awaiting_approval')`, [at, at, id]);
+        if (changed.changes !== 1) throw new RunError('CONFLICT');
+        this.insertEvent(id, 'run_cancelled', 'cancelled', at);
+      }
+      return rows.map((row) => configurationIdSchema.parse(row.id));
+    }));
+  }
+
   finish(id: string, input: FinishInput): AgentRun {
     const parsed = z.strictObject({
       status: z.enum(['succeeded', 'failed', 'cancelled', 'timed_out']),

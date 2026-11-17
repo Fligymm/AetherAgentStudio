@@ -10,13 +10,23 @@ import {
 import { failure, type Result } from '../../../shared/result.js';
 import { AgentRepository } from '../database/agent-repository.js';
 import { ConfigurationError } from '../database/configuration-repository.js';
+import type { RunRepository } from '../database/run-repository.js';
+import type { PermissionGrantRepository } from '../database/permission-grant-repository.js';
+import type { PendingTurnStore } from '../database/pending-turn-repository.js';
+
+export interface AgentLifecycleDependencies {
+  readonly runs: RunRepository;
+  readonly grants: PermissionGrantRepository;
+  readonly pending: PendingTurnStore;
+}
 
 /** Trusted Main only; no Runtime, IPC, policy grants or tool execution. */
 export class AgentService {
   constructor(private readonly repository: AgentRepository,
     private readonly dependencies: { id: () => string; now: () => string } = {
       id: randomUUID, now: () => new Date().toISOString(),
-    }) {}
+    },
+    private readonly lifecycle?: AgentLifecycleDependencies) {}
 
   private perform<T>(operation: () => T): Result<T> {
     try { return { ok: true, data: operation() }; }
@@ -88,6 +98,19 @@ export class AgentService {
     return this.perform(() => {
       const parsed = agentDeleteRequestSchema.safeParse(input);
       if (!parsed.success) throw new ConfigurationError('VALIDATION_ERROR');
+      const current = this.repository.find(parsed.data.id);
+      if (!current) throw new ConfigurationError('NOT_FOUND');
+      if (current.version !== parsed.data.expectedVersion) {
+        throw new ConfigurationError('CONFLICT');
+      }
+      // Fail closed before removing the definition: cancel live Runs, revoke
+      // grants, and drop pending turns. If the final delete fails, the Agent
+      // remains but has no authority or runnable work.
+      const runIds = this.lifecycle?.runs.cancelActiveForAgent(parsed.data.id) ?? [];
+      this.lifecycle?.grants.revokeAllForAgent(parsed.data.id, 'agent_deleted');
+      for (const runId of runIds) {
+        try { this.lifecycle?.pending.delete(runId); } catch { /* terminal cleanup is best effort */ }
+      }
       this.repository.delete(parsed.data);
       return null;
     });
