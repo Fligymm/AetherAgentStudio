@@ -39,6 +39,7 @@ export const providerFailureCodeSchema = z.enum([
   'TIMEOUT',
   'CANCELLED',
   'RESPONSE_INVALID',
+  'TOOL_CHOICE_UNSUPPORTED',
 ]);
 
 export type ProviderFailureCode = z.infer<typeof providerFailureCodeSchema>;
@@ -51,6 +52,9 @@ export const providerFailureToErrorCode: Record<ProviderFailureCode, ErrorCode> 
   TIMEOUT: 'PROVIDER_TIMEOUT',
   CANCELLED: 'PROVIDER_CANCELLED',
   RESPONSE_INVALID: 'PROVIDER_RESPONSE_INVALID',
+  // The request is well formed but cannot be honored; fail closed as a request
+  // validation failure without expanding the public provider error taxonomy.
+  TOOL_CHOICE_UNSUPPORTED: 'VALIDATION_ERROR',
 };
 
 export const credentialSecretSchema = z.string().min(1).max(8192)

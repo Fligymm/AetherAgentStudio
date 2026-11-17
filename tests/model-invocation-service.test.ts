@@ -168,6 +168,89 @@ describe('model invocation service', () => {
     }));
   });
 
+  it('forwards a validated toolChoice and rejects required without tools', async () => {
+    const saved = model();
+    const invoke = vi.fn<
+      (request: ProviderInvocationRequest) => Promise<ProviderInvocationResult>
+    >(async () => ({
+      text: 'AETHER_OK',
+      truncated: false,
+    }));
+    const service = new ModelInvocationService(
+      { findModel: () => saved },
+      credentials(),
+      providers(invoke),
+      {
+        now: () => '2026-11-13T03:04:05.000Z',
+        resolveEndpoint: async ({ baseUrl }) => resolved(baseUrl),
+      },
+    );
+    expect(await service.invoke({
+      modelConfigId: id, prompt: 'Use a tool.', tools: [normalizeTool],
+    })).toMatchObject({ ok: true });
+    const withoutChoice = invoke.mock.calls.at(-1)?.[0];
+    expect(withoutChoice).toMatchObject({ tools: [normalizeTool] });
+    expect(withoutChoice).not.toHaveProperty('toolChoice');
+
+    expect(await service.invoke({
+      modelConfigId: id,
+      prompt: 'Use a tool.',
+      tools: [normalizeTool],
+      toolChoice: 'required',
+    })).toMatchObject({ ok: true });
+    expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({
+      tools: [normalizeTool],
+      toolChoice: 'required',
+    }));
+
+    expect(await service.invoke({
+      modelConfigId: id, prompt: 'hello', toolChoice: 'none',
+    })).toMatchObject({ ok: true });
+    const withoutTools = invoke.mock.calls.at(-1)?.[0];
+    expect(withoutTools).toMatchObject({ toolChoice: 'none' });
+    expect(withoutTools).not.toHaveProperty('tools');
+
+    const invalidInvoke = vi.fn<
+      (request: ProviderInvocationRequest) => Promise<ProviderInvocationResult>
+    >(async () => ({
+      text: 'unused',
+      truncated: false,
+    }));
+    const invalidService = new ModelInvocationService(
+      { findModel: () => saved },
+      credentials(),
+      providers(invalidInvoke),
+      { resolveEndpoint: async ({ baseUrl }) => resolved(baseUrl) },
+    );
+    expect(await invalidService.invoke({
+      modelConfigId: id, prompt: 'hello', toolChoice: 'required',
+    })).toEqual(failure('VALIDATION_ERROR'));
+    expect(invalidInvoke).not.toHaveBeenCalled();
+  });
+
+  it('maps unsupported Ollama tool_choice to a fixed failure without a request', async () => {
+    const calls: unknown[] = [];
+    const service = new ModelInvocationService(
+      { findModel: () => model() },
+      credentials(),
+      createProviderMap({
+        async request(input) {
+          calls.push(input);
+          return {
+            status: 200,
+            headers: {},
+            body: Buffer.from(JSON.stringify({ message: { content: 'AETHER_OK' } })),
+          };
+        },
+      }),
+      { resolveEndpoint: async () => resolved('http://127.0.0.1:11434/') },
+    );
+    expect(await service.invoke({
+      modelConfigId: id, prompt: 'hello', toolChoice: 'auto',
+    })).toEqual(failure('VALIDATION_ERROR'));
+    expect(calls).toHaveLength(0);
+  });
+
   it('sends tools through the OpenAI-compatible adapter without raw provider data', async () => {
     const saved = model({
       providerType: 'openai-compatible',

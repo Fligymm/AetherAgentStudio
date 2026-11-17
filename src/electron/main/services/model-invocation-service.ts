@@ -100,6 +100,7 @@ export class ModelInvocationService {
       if (signal?.aborted) throw new ProviderFailure('CANCELLED');
 
       const tools = request.data.tools;
+      const toolChoice = request.data.toolChoice;
       const started = performance.now();
       const output = await provider.invoke({
         providerType: model.providerType,
@@ -107,6 +108,7 @@ export class ModelInvocationService {
         endpoint,
         prompt: request.data.prompt,
         ...(tools === undefined || tools.length === 0 ? {} : { tools }),
+        ...(toolChoice === undefined ? {} : { toolChoice }),
         ...(credential === undefined ? {} : { credential }),
         timeoutMs: this.timeoutMs,
         ...(signal === undefined ? {} : { signal }),

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-11-17 / B4 Provider tool_choice（有界）
+
+- Main-only `ModelInvocationRequest` 新增可选 `toolChoice: auto|none|required`；`required` 无 `tools` 时校验失败，`none` 允许无工具，缺省保持既有行为；Renderer `model:invoke` 仍不接受 `tools`/`toolChoice`。
+- OpenAI-compatible 适配器仅在提供时发送 `tool_choice`，`required` 无工具时发送前失败关闭；Ollama 原生 API 无该字段，任意 `toolChoice` 均以固定 `TOOL_CHOICE_UNSUPPORTED` 失败关闭（公共 `VALIDATION_ERROR`），不静默忽略。
+- `ModelInvocationService` 只透传已校验的 `toolChoice`，不新增结果字段、不记录 prompt/响应；新增适配器、契约与服务测试；详见 [Provider 原生工具调用](PROVIDER_NATIVE_TOOL_CALLS.md)。
+
 ### 2026-11-16 / B4 pending turn 持久化与重启恢复
 
 - 新增迁移 v9 `agent_run_pending_turns`：单 Run 一行、`STRICT`，prompt/protocol/tool 输入/计数/approval 均有长度与范围 CHECK。
