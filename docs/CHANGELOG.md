@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-11-17 / B4 Stage 1 权限授予存储基础
+
+- 新增迁移 v11 `b4-production-tool-permissions`：`agent_permission_grants`、`permission_grant_events`、`tool_policy_flags`，均为 `STRICT`，不声明外键；v1–v10 checksum 不变。
+- 新增代码化权限目录与 Main-only `PermissionGrantRepository`（grant/regrant/revoke/revokeAll、乐观并发、事务内事件、fail-closed 默认）。
+- 仅存储层与测试；未接入 Runtime/IPC/UI/Registry，未注册新工具，B4 通用门禁仍关闭；详见 [B4 权限授予](B4_PERMISSION_GRANTS.md)。
+
 ### 2026-11-17 / B4 Provider tool_choice（有界）
 
 - Main-only `ModelInvocationRequest` 新增可选 `toolChoice: auto|none|required`；`required` 无 `tools` 时校验失败，`none` 允许无工具，缺省保持既有行为；Renderer `model:invoke` 仍不接受 `tools`/`toolChoice`。
