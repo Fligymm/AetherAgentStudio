@@ -3,6 +3,7 @@ import {
   configurationIdSchema, configurationTimestampSchema,
 } from '../../../shared/configuration-fields.js';
 import { RUN_PENDING_QUEUE_LIMIT } from '../../../shared/run.js';
+import { modelToolChoiceSchema } from '../../../shared/model-invocation.js';
 import type { DatabaseManager } from './database-manager.js';
 import { DatabaseRepository, type DatabaseRow } from './repository.js';
 import type { PendingTurnCipher } from './electron-pending-turn-cipher.js';
@@ -53,6 +54,7 @@ export const pendingTurnSchema = z.strictObject({
   calls: z.array(pendingCallSchema).min(1).max(PENDING_TURN_LIMITS.calls),
   turnCount: z.number().int().min(0).max(PENDING_TURN_LIMITS.count),
   toolCallCount: z.number().int().min(0).max(PENDING_TURN_LIMITS.count),
+  toolChoice: modelToolChoiceSchema.optional(),
   updatedAt: configurationTimestampSchema,
 });
 export type PendingTurn = z.infer<typeof pendingTurnSchema>;
@@ -149,6 +151,7 @@ function encodePayload(turn: PendingTurn): string {
     calls,
     turnCount: turn.turnCount,
     toolCallCount: turn.toolCallCount,
+    ...(turn.toolChoice === undefined ? {} : { toolChoice: turn.toolChoice }),
   });
 }
 

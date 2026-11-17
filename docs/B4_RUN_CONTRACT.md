@@ -1,8 +1,8 @@
 # B4 Run 契约（第一切片）
 
-**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化/原生工具循环、并行零权限工具、审批后续跑、pending turn 加密持久化/重启恢复、零权限工具 Run 与 awaiting_approval 绑定、单个 pending turn 内多条原生工具调用的逐项审批队列（按原始顺序续跑）已实现；B4 通用工具执行门禁仍关闭。
+**状态：** Run/RunEvent、只读查询、本地审批队列、最小模型 Runtime、结构化/原生工具循环、按 Run 的 toolChoice、并行零权限工具、审批后续跑、pending turn 加密持久化/重启恢复、零权限工具 Run 与 awaiting_approval 绑定、单 pending turn 内多条原生工具调用的逐项审批队列（按原始顺序续跑）已实现；B4 通用工具执行门禁仍关闭。
 
-**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化/Provider 原生工具循环、零权限工具调用/审批绑定、单个 pending model turn 的持久化恢复、同一 pending turn 内多条 provider-native tool call 的逐项审批队列；不包含生产权限授予、B4 通用工具门禁开放。
+**范围：** Agent Run + RunEvent、只读 Run 查询、Run 启动/取消、结构化/Provider 原生工具循环、按 Run 的 toolChoice、零权限工具调用/审批绑定、pending model turn 的持久化恢复、同一 pending turn 内多条 native tool call 的逐项审批队列；不包含生产权限授予、B4 通用工具门禁开放。
 
 ## 1. 目的
 

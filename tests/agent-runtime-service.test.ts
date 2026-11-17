@@ -141,6 +141,15 @@ describe('AgentRuntimeService', () => {
     expect(summaries).not.toContain('hello');
   });
 
+  it('forwards an explicit toolChoice to the model invoker', async () => {
+    const invoke = vi.fn().mockResolvedValue(success('ok'));
+    const result = await runtime(invoke).run({ agentId: agent.id, prompt: 'hi',
+      toolChoice: 'none' });
+    expect(result).toMatchObject({ ok: true, data: { outputText: 'ok' } });
+    expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ toolChoice: 'none' }),
+      expect.any(AbortSignal));
+  });
+
   it('finishes failed when the model invocation fails', async () => {
     const invoke = vi.fn().mockResolvedValue({ ok: false,
       error: { code: 'PROVIDER_UNAVAILABLE', message: 'unavailable' } });
