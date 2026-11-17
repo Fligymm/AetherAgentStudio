@@ -6,7 +6,7 @@ import {
   type ApprovalRunResult, type RunRuntimeResult, type RunStartRequest, type RunToolRequest,
 } from '../../../shared/run.js';
 import type { AgentDefinition } from '../../../shared/agent-definition.js';
-import type { ModelInvocationResult, ModelToolDefinition } from '../../../shared/model-invocation.js';
+import type { ModelInvocationResult, ModelToolChoice, ModelToolDefinition } from '../../../shared/model-invocation.js';
 import type { Result } from '../../../shared/result.js';
 import { failure } from '../../../shared/result.js';
 import type { RunRepository } from '../database/run-repository.js';
@@ -27,7 +27,8 @@ export interface RuntimeToolInvoker {
 }
 
 export interface RuntimeModelInvoker {
-  invoke(input: { modelConfigId: string; prompt: string; tools?: readonly ModelToolDefinition[] },
+  invoke(input: { modelConfigId: string; prompt: string; tools?: readonly ModelToolDefinition[];
+    toolChoice?: ModelToolChoice },
     signal?: AbortSignal): Promise<Result<ModelInvocationResult>>;
 }
 
@@ -142,7 +143,7 @@ export class AgentRuntimeService {
       try {
         this.runs.start(run.id);
         return await this.modelTurns(run.id, agent, basePrompt, protocol,
-          basePrompt + protocol, 0, 0, owner, controller);
+          basePrompt + protocol, 0, 0, owner, controller, parsed.toolChoice);
       } finally {
         signal?.removeEventListener('abort', onAbort);
         this.#active.delete(run.id);
@@ -155,7 +156,7 @@ export class AgentRuntimeService {
   private async modelTurns(runId: string, agent: AgentDefinition, basePrompt: string,
     protocol: string, initialPrompt: string, initialTurnCount: number,
     initialToolCallCount: number, owner: object | undefined,
-    controller: AbortController): Promise<Result<RunRuntimeResult>> {
+    controller: AbortController, toolChoice?: ModelToolChoice): Promise<Result<RunRuntimeResult>> {
     let prompt = initialPrompt;
     let turnCount = initialTurnCount;
     let toolCallCount = initialToolCallCount;
@@ -166,8 +167,8 @@ export class AgentRuntimeService {
       this.runs.appendEvent(runId, 'model_requested', 'model');
       const toolDefinitions = this.catalog?.definitions(agent.toolIds) ?? [];
       const model = await this.models.invoke({ modelConfigId: agent.modelConfigId, prompt,
-        ...(toolDefinitions.length === 0 ? {} : { tools: toolDefinitions }) },
-      controller.signal);
+        ...(toolDefinitions.length === 0 ? {} : { tools: toolDefinitions }),
+        ...(toolChoice === undefined ? {} : { toolChoice }) }, controller.signal);
       if (controller.signal.aborted) return this.cancelled(runId, turnCount, toolCallCount);
       if (!model.ok) return this.failed(runId, model.error.code, turnCount, toolCallCount);
       this.runs.appendEvent(runId, 'model_completed', 'completed');
@@ -202,7 +203,7 @@ export class AgentRuntimeService {
           // zero-permission calls wait until every approval has completed.
           if (calls.some((call) => call.requiresApproval)) {
             return this.beginApprovalQueue(runId, basePrompt, protocol, calls,
-              turnCount, toolCallCount, owner);
+              turnCount, toolCallCount, owner, toolChoice);
           }
           for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
           const results = await Promise.all(calls.map((call) =>
@@ -262,6 +263,7 @@ export class AgentRuntimeService {
           calls: [{ requestId: runId, toolId: step.toolId, toolInput: step.input,
             approvalId: tool.approvalId }],
           turnCount, toolCallCount, updatedAt: new Date().toISOString(),
+          ...(toolChoice === undefined ? {} : { toolChoice }),
         })) {
           return this.failed(runId, 'PENDING_PERSISTENCE_FAILED', turnCount, toolCallCount);
         }
@@ -289,7 +291,7 @@ export class AgentRuntimeService {
    */
   private async beginApprovalQueue(runId: string, basePrompt: string, protocol: string,
     calls: readonly QueuedCall[], turnCount: number, toolCallCount: number,
-    owner: object | undefined): Promise<Result<RunRuntimeResult>> {
+    owner: object | undefined, toolChoice?: ModelToolChoice): Promise<Result<RunRuntimeResult>> {
     for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
     const queued: PendingCall[] = [];
     for (const call of calls) {
@@ -321,7 +323,8 @@ export class AgentRuntimeService {
     this.runs.updateProgress(runId, turnCount, toolCallCount);
     const waiting = this.runs.awaitApproval(runId, first.approvalId, first.requestId);
     if (!this.savePending({ runId, prompt: basePrompt, protocol, calls: queued,
-      turnCount, toolCallCount, updatedAt: new Date().toISOString() })) {
+      turnCount, toolCallCount, updatedAt: new Date().toISOString(),
+      ...(toolChoice === undefined ? {} : { toolChoice }) })) {
       return this.failed(runId, 'PENDING_PERSISTENCE_FAILED', turnCount, toolCallCount);
     }
     const detail = this.runs.detail(runId);
@@ -469,7 +472,8 @@ export class AgentRuntimeService {
         // The queue is consumed; a later model turn may persist a fresh one.
         this.clearPending(run.id);
         return await this.modelTurns(run.id, agent, pending.prompt,
-          pending.protocol, prompt, pending.turnCount, toolCallCount, owner, controller);
+          pending.protocol, prompt, pending.turnCount, toolCallCount, owner, controller,
+          pending.toolChoice);
       } finally {
         this.#active.delete(run.id);
       }

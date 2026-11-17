@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   configurationIdSchema, configurationTimestampSchema,
 } from './configuration-fields.js';
+import { modelToolChoiceSchema } from './model-invocation.js';
 
 export const RUN_LIMITS = Object.freeze({
   pageSize: 50,
@@ -100,6 +101,7 @@ export const runStartRequestSchema = z.strictObject({
       const code = character.charCodeAt(0);
       return (code < 32 && character !== '\n' && character !== '\t') || code === 127;
     })),
+  toolChoice: modelToolChoiceSchema.optional(),
 });
 export type RunStartRequest = z.infer<typeof runStartRequestSchema>;
 

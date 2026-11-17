@@ -21,6 +21,7 @@ export function RunsPage({ navigate }: { navigate: Navigate }) {
   const [agents, setAgents] = useState<readonly AgentDefinition[]>([]);
   const [agentId, setAgentId] = useState('');
   const [prompt, setPrompt] = useState('');
+  const [toolChoice, setToolChoice] = useState<'' | 'auto' | 'none' | 'required'>('');
   const [starting, setStarting] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState(false);
@@ -76,7 +77,8 @@ export function RunsPage({ navigate }: { navigate: Navigate }) {
     setStarting(true);
     setError(false);
     try {
-      const result = await api.startRun({ agentId, prompt });
+      const result = await api.startRun({ agentId, prompt,
+        ...(toolChoice === '' ? {} : { toolChoice }) });
       if (!result.ok) { setError(true); return; }
       setSelected({ run: result.data.run, events: result.data.events });
       setOutputText(result.data.outputText);
@@ -92,6 +94,14 @@ export function RunsPage({ navigate }: { navigate: Navigate }) {
       <select id="run-agent" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
         <option value="">Select an agent</option>
         {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} (v{agent.version})</option>)}
+      </select>
+      <label htmlFor="run-tool-choice">Tool choice</label>
+      <select id="run-tool-choice" value={toolChoice}
+        onChange={(event) => setToolChoice(event.target.value as typeof toolChoice)}>
+        <option value="">Provider default</option>
+        <option value="auto">Auto</option>
+        <option value="none">None</option>
+        <option value="required">Required</option>
       </select>
       <label htmlFor="run-prompt">Prompt</label>
       <textarea id="run-prompt" maxLength={2048} value={prompt}
