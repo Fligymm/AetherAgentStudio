@@ -148,6 +148,7 @@ function PermissionPanel() {
   const [stage, setStage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<readonly PermissionGrantEvent[]>([]);
+  const [restartRequired, setRestartRequired] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -204,7 +205,7 @@ function PermissionPanel() {
     setBusy(true); setNote(null);
     try {
       const result = await api.setToolStage({ stage: next });
-      if (result.ok) { setStage(result.data.stage);
+      if (result.ok) { setStage(result.data.stage); setRestartRequired(true);
         setNote('Stage saved. Restart the application to register Stage 1 tools.'); }
       else setNote('Stage change failed.');
     } finally { setBusy(false); }
@@ -233,6 +234,7 @@ function PermissionPanel() {
         disabled={busy} onChange={(event) => void toggle(event.target.checked)} />
       Allow workspace:read (metadata only)
     </label>}
+    {restartRequired && <p role="alert" className="availability-note">Restart required: the current Main process has not registered tools for the new stage.</p>}
     {note && <p role="status" className="availability-note">{note}</p>}
     {events.length > 0 && <div className="agent-form-wide">
       <h3>Recent permission events</h3>
