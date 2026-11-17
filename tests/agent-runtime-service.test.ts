@@ -654,6 +654,25 @@ describe('AgentRuntimeService', () => {
     expect(pending.get(runId)).toBeUndefined();
   });
 
+  it('resumes a standalone tool run after approval', async () => {
+    const approvalId = randomUUID();
+    const tool = vi.fn()
+      .mockResolvedValueOnce({ status: 'awaiting_approval', requestId: 'r',
+        reason: 'APPROVAL_REQUIRED', approvalId })
+      .mockResolvedValueOnce({ status: 'succeeded', requestId: 'r', data: { ok: true } });
+    const service = new AgentRuntimeService(runs, { find: () => agent },
+      { invoke: vi.fn() } as never, pending, { execute: tool } as never);
+    const first = await service.invokeTool({ agentId: agent.id, toolId: 'echo',
+      input: { value: 'x' } });
+    expect(first).toMatchObject({ ok: true, data: { run: { status: 'awaiting_approval',
+      approvalId } } });
+    if (!first.ok) throw new Error('expected waiting');
+    const resumed = await service.resumeModel({ runId: first.data.run.id, approvalId });
+    expect(resumed).toMatchObject({ ok: true, data: { run: { status: 'succeeded',
+      toolCallCount: 1 }, outputText: JSON.stringify({ ok: true }) } });
+    expect(tool).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects unknown agents and oversized system prompts', async () => {
     const service = runtime(vi.fn());
     expect(await service.run({ agentId: randomUUID(), prompt: 'hi' }))
