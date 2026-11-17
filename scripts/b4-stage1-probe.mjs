@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console */
+/* global process */
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

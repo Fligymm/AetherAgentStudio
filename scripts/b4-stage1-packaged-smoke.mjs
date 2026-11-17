@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global process, console */
+/* global process, console, setTimeout, clearTimeout */
 /**
  * Packaged-directory Stage 1 Main-module smoke.
  *
