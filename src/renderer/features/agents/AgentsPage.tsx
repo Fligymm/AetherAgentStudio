@@ -467,6 +467,11 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       {editing && <><label htmlFor="edit-agent-name">Name</label>
         <input id="edit-agent-name" value={editing.name} maxLength={100}
           onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+        <label htmlFor="edit-agent-tools">Tool IDs (comma separated)</label>
+        <input id="edit-agent-tools" value={editing.toolIds.join(', ')}
+          onChange={(event) => setEditing({ ...editing,
+            toolIds: event.target.value.split(',').map((value) => value.trim())
+              .filter((value) => /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(value)) })} />
         <label htmlFor="edit-agent-description">Description</label>
         <textarea id="edit-agent-description" value={editing.description} maxLength={1000}
           onChange={(event) => setEditing({ ...editing, description: event.target.value })} />
