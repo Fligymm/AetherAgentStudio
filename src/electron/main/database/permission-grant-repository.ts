@@ -46,7 +46,7 @@ export const permissionGrantSchema = z.strictObject({
   revokeReason: grantRevokeReasonSchema.nullable(),
 });
 
-const permissionGrantEventSchema = z.strictObject({
+export const permissionGrantEventSchema = z.strictObject({
   id: z.uuid(),
   agentId: configurationIdSchema,
   permission: permissionIdSchema,
@@ -54,6 +54,8 @@ const permissionGrantEventSchema = z.strictObject({
   actor: z.literal('user'),
   createdAt: configurationTimestampSchema,
 });
+
+export type PermissionGrantEvent = z.infer<typeof permissionGrantEventSchema>;
 
 export const effectivePermissionsSchema = z.strictObject({
   agentId: configurationIdSchema,
@@ -340,6 +342,21 @@ export class PermissionGrantRepository extends DatabaseRepository {
         agentId: key.data, revokedCount: rows.length, grantVersion: this.maxGrantVersion(key.data),
       };
     }));
+  }
+
+  listEvents(agentId: string, limit = 50): PermissionGrantEvent[] {
+    const key = configurationIdSchema.safeParse(agentId);
+    if (!key.success || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+      throw new PermissionGrantError('VALIDATION_ERROR');
+    }
+    return this.access(() => {
+      const rows = this.query<DatabaseRow>(`SELECT * FROM permission_grant_events
+        WHERE agent_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`, [key.data, limit]);
+      return rows.map((row) => permissionGrantEventSchema.parse({
+        id: row.id, agentId: row.agent_id, permission: row.permission,
+        action: row.action, actor: row.actor, createdAt: row.created_at,
+      }));
+    });
   }
 
   listFlags(): ToolPolicyFlag[] {

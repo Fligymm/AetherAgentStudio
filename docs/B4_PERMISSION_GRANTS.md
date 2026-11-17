@@ -220,3 +220,9 @@ npm run test:unit                            # 59 files / 1116 tests passed
 - Order is fail-closed: if a later step fails, the Agent may remain, but it has no active Runs or grants.
 - `RunRepository.cancelActiveForAgent` writes terminal cancelled Runs and `run_cancelled` events.
 - Tests cover ordering, conflict no-op, run cancellation and event/terminal preservation.
+
+## Permission audit and tool picker (P0)
+
+- `permission:events` returns bounded newest-first grant/regrant/revoke events for an Agent.
+- Security shows the latest events for the selected Agent after load and after grant/revoke.
+- Agent create/edit offer checkboxes from the registered tool catalog while keeping a free-text fallback for not-yet-registered IDs.

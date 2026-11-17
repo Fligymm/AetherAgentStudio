@@ -4,7 +4,7 @@ import { Button, EmptyState, ErrorState, LoadingState, PageHeader, StatusBadge }
 import { useAgents } from './useAgents';
 import { useAgentHistory } from './useAgentHistory';
 import { useModels } from '../models/useModels';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AGENT_LIMITS, DEFAULT_AGENT_POLICY_ID, agentDraftSchema, type AgentDefinition,
 } from '../../../shared/agent-definition';
@@ -16,6 +16,7 @@ import {
   AGENT_TEMPLATES, DEFAULT_EXECUTION_CONFIG, findAgentTemplate,
 } from './agent-templates';
 import { downloadAgentDraft } from './agent-transfer';
+import type { ToolCatalogEntry } from '../../../shared/ipc';
 
 type CreateDraft = {
   name: string;
@@ -49,6 +50,7 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const [writeError, setWriteError] = useState(false);
   const [creating, setCreating] = useState(false);
   const [templateId, setTemplateId] = useState('');
+  const [toolCatalog, setToolCatalog] = useState<readonly ToolCatalogEntry[]>([]);
   const [draft, setDraft] = useState<CreateDraft>(blankDraft);
   const [createError, setCreateError] = useState<string | undefined>();
   const [importNotice, setImportNotice] = useState<{ kind: 'success' | 'error'; text: string }>();
@@ -61,6 +63,15 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
   const agents = useAgents({ limit: 20, ...(query ? { query } : {}), ...(afterId ? { afterId } : {}) });
   const history = useAgentHistory(historyId, historyAfterVersion);
   const models = useModels({ limit: 100 });
+  useEffect(() => {
+    const api = window.aether;
+    if (!api || typeof api.listTools !== 'function') return;
+    let active = true;
+    void api.listTools().then((result) => {
+      if (active && result.ok) setToolCatalog(result.data);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const modelItems = models.status === 'ready' ? models.page.items : [];
   const canCreate = !saving && draft.name.trim().length > 0
     && draft.systemPrompt.trim().length > 0 && draft.modelConfigId.length > 0;
@@ -370,6 +381,18 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
                     toolIds: event.target.value.split(',').map((value) => value.trim())
                       .filter((value) => /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(value)) }))} />
               </label>
+              {toolCatalog.length > 0 && <fieldset className="agent-form-wide">
+                <legend>Registered tools</legend>
+                {toolCatalog.map((tool) => <label key={tool.id} htmlFor={`create-tool-${tool.id}`}>
+                  <input id={`create-tool-${tool.id}`} type="checkbox"
+                    checked={draft.toolIds.includes(tool.id)} disabled={saving}
+                    onChange={(event) => setDraft((current) => ({ ...current,
+                      toolIds: event.target.checked
+                        ? [...current.toolIds, tool.id]
+                        : current.toolIds.filter((id) => id !== tool.id) }))} />
+                  {' '}{tool.id} · {tool.riskLevel} · {tool.requiredPermissions.join(', ') || 'no permission'}
+                </label>)}
+              </fieldset>}
               <label htmlFor="create-agent-memory">Memory
                 <select id="create-agent-memory" value={draft.memoryMode} disabled={saving}
                   onChange={(event) => setDraft((current) => ({ ...current,
@@ -472,6 +495,17 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
           onChange={(event) => setEditing({ ...editing,
             toolIds: event.target.value.split(',').map((value) => value.trim())
               .filter((value) => /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(value)) })} />
+        {toolCatalog.length > 0 && <fieldset className="agent-form-wide">
+          <legend>Registered tools</legend>
+          {toolCatalog.map((tool) => <label key={tool.id} htmlFor={`edit-tool-${tool.id}`}>
+            <input id={`edit-tool-${tool.id}`} type="checkbox"
+              checked={editing.toolIds.includes(tool.id)}
+              onChange={(event) => setEditing({ ...editing, toolIds: event.target.checked
+                ? [...editing.toolIds, tool.id]
+                : editing.toolIds.filter((id) => id !== tool.id) })} />
+            {' '}{tool.id} · {tool.riskLevel}
+          </label>)}
+        </fieldset>}
         <label htmlFor="edit-agent-description">Description</label>
         <textarea id="edit-agent-description" value={editing.description} maxLength={1000}
           onChange={(event) => setEditing({ ...editing, description: event.target.value })} />

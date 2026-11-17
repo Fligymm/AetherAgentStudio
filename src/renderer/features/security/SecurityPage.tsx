@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { FileLock2, LockKeyhole, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from '../../components/ui';
 import type { ApprovalPublic } from '../../../shared/approval';
-import type { PermissionGrantView } from '../../../shared/permission';
+import type { PermissionGrantEvent, PermissionGrantView } from '../../../shared/permission';
 
 export function SecurityPage() {
   const [approvals, setApprovals] = useState<readonly ApprovalPublic[]>([]);
@@ -147,6 +147,7 @@ function PermissionPanel() {
   const [view, setView] = useState<PermissionGrantView | null>(null);
   const [stage, setStage] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [events, setEvents] = useState<readonly PermissionGrantEvent[]>([]);
   const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -172,6 +173,10 @@ function PermissionPanel() {
     const result = await api.listAgentPermissions({ agentId: id });
     if (result.ok) { setView(result.data); setStage(result.data.stage); }
     else setNote('Permissions could not be loaded.');
+    if (typeof api.listAgentPermissionEvents === 'function') {
+      const history = await api.listAgentPermissionEvents({ agentId: id, limit: 20 });
+      setEvents(history.ok ? history.data : []);
+    }
   };
 
   const toggle = async (granted: boolean) => {
@@ -181,8 +186,15 @@ function PermissionPanel() {
     try {
       const result = await api.setAgentPermission({ agentId: view.agentId,
         permission: 'workspace:read', granted, expectedGrantVersion: view.grantVersion });
-      if (result.ok) setView(result.data);
-      else setNote('Permission change failed. Refresh and retry.');
+      if (result.ok) {
+        setView(result.data);
+        if (typeof api.listAgentPermissionEvents === 'function') {
+          const history = await api.listAgentPermissionEvents({
+            agentId: result.data.agentId, limit: 20,
+          });
+          setEvents(history.ok ? history.data : []);
+        }
+      } else setNote('Permission change failed. Refresh and retry.');
     } finally { setBusy(false); }
   };
 
@@ -222,5 +234,13 @@ function PermissionPanel() {
       Allow workspace:read (metadata only)
     </label>}
     {note && <p role="status" className="availability-note">{note}</p>}
+    {events.length > 0 && <div className="agent-form-wide">
+      <h3>Recent permission events</h3>
+      <ul className="agent-list">
+        {events.map((event) => <li key={event.id}>
+          {event.action} · {event.permission} · {new Date(event.createdAt).toLocaleString()}
+        </li>)}
+      </ul>
+    </div>}
   </>;
 }

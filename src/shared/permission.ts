@@ -15,6 +15,16 @@ export const permissionGrantSchema = z.strictObject({
 });
 export type PermissionGrant = z.infer<typeof permissionGrantSchema>;
 
+export const permissionGrantEventSchema = z.strictObject({
+  id: configurationIdSchema,
+  agentId: configurationIdSchema,
+  permission: permissionIdSchema,
+  action: z.enum(['granted', 'revoked', 'regranted']),
+  actor: z.literal('user'),
+  createdAt: configurationTimestampSchema,
+});
+export type PermissionGrantEvent = z.infer<typeof permissionGrantEventSchema>;
+
 export const permissionGrantViewSchema = z.strictObject({
   agentId: configurationIdSchema,
   grantVersion: z.number().int().min(0).max(2_147_483_647),
@@ -36,6 +46,12 @@ export const permissionSetRequestSchema = z.strictObject({
   expectedGrantVersion: z.number().int().min(0).max(2_147_483_647),
 });
 export type PermissionSetRequest = z.infer<typeof permissionSetRequestSchema>;
+
+export const permissionEventsRequestSchema = z.strictObject({
+  agentId: configurationIdSchema,
+  limit: z.number().int().min(1).max(50).optional(),
+});
+export type PermissionEventsRequest = z.infer<typeof permissionEventsRequestSchema>;
 
 export const toolStageViewSchema = z.strictObject({
   stage: z.number().int().min(0).max(3),
