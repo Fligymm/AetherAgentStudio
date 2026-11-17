@@ -3,6 +3,13 @@ import { z } from 'zod';
 import type { ToolRiskLevel } from './tool-registry.js';
 
 export const POLICY_VERSION = 'trusted-tools-v2';
+export const agentSessionSchema = z.strictObject({
+  kind: z.literal('agent'),
+  agentId: z.string().regex(/^[a-zA-Z0-9._:-]{1,100}$/),
+  permissions: z.array(z.string().regex(/^[a-zA-Z0-9._:-]{1,100}$/)).max(32),
+});
+export type AgentSession = z.infer<typeof agentSessionSchema>;
+
 const grantSchema = z.strictObject({
   subjectId: z.string().regex(/^[a-zA-Z0-9._:-]{1,100}$/),
   permissions: z.array(z.string().regex(/^[a-zA-Z0-9._:-]{1,100}$/)).max(32),

@@ -15,7 +15,7 @@ describe('agent migration', () => {
       runMigrations(database, migrations);
       expect(database.prepare('SELECT * FROM schema_migrations WHERE version < 5 ORDER BY version')
         .all()).toEqual(before);
-      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 10 });
+      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 11 });
       expect(database.prepare('SELECT navigation_density, reduce_motion FROM app_settings').get())
         .toEqual({ navigation_density: 'compact', reduce_motion: 1 });
       expect(database.prepare('SELECT * FROM agent_definitions').all()).toEqual([]);

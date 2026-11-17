@@ -70,6 +70,20 @@ describe('Main tool runtime composition root', () => {
       .toEqual(['ALLOWED', 'EXECUTED']);
   });
 
+  it('applies an explicit agent grant only when Main supplies it', async () => {
+    registerEcho({ requiredPermissions: ['workspace:read'] });
+    const requestId = randomUUID();
+    const denied = await runtime.executeAgent({ toolId: 'echo',
+      input: { value: 'gated' }, requestId });
+    expect(denied).toMatchObject({ status: 'denied', reason: 'MISSING_PERMISSION' });
+    const allowedRequestId = randomUUID();
+    const allowed = await runtime.executeAgent({ toolId: 'echo',
+      input: { value: 'gated' }, requestId: allowedRequestId }, undefined,
+    { agentId: randomUUID(), permissions: ['workspace:read'] });
+    expect(allowed).toMatchObject({ status: 'succeeded', requestId: allowedRequestId,
+      data: { echoed: 'gated' } });
+  });
+
   it('lists and resolves a pending approval and consumes it from an equivalent capability', async () => {
     registerEcho({ requiresApproval: true });
     const owner = {};

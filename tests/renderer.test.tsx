@@ -132,6 +132,37 @@ describe('workspace prototype', () => {
     expect(screen.getByText(/internal registry and policy services/u)).toBeVisible();
   });
 
+  it('grants workspace:read only through the explicit permission panel', async () => {
+    const agent = { id: '00000000-0000-4000-8000-000000000971',
+      version: 1, name: 'Metadata Agent', description: '', systemPrompt: 'read',
+      modelConfigId: createModelFixture.id, toolIds: ['workspace.list'],
+      policyId: DEFAULT_AGENT_POLICY_ID,
+      executionConfig: { maxIterations: 2, timeoutMs: 1000, maxToolCalls: 2 },
+      memoryConfig: { mode: 'none' as const },
+      createdAt: '2026-11-17T00:00:00.000Z', updatedAt: '2026-11-17T00:00:00.000Z' };
+    const view = { agentId: agent.id, grantVersion: 0, grants: [],
+      effectivePermissions: [], stage: 1 };
+    const listAgentPermissions = vi.fn().mockResolvedValue({ ok: true, data: view });
+    const setAgentPermission = vi.fn().mockResolvedValue({ ok: true, data: {
+      ...view, grantVersion: 1, effectivePermissions: ['workspace:read'] } });
+    bridge(undefined, {
+      listAgents: vi.fn().mockResolvedValue({ ok: true, data: { items: [agent] } }),
+      getToolStage: vi.fn().mockResolvedValue({ ok: true, data: { stage: 1 } }),
+      listAgentPermissions, setAgentPermission,
+      setToolStage: vi.fn().mockResolvedValue({ ok: true, data: { stage: 1 } }),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav('Security'));
+    expect(await screen.findByRole('heading', { name: 'Tool permissions' })).toBeVisible();
+    await user.selectOptions(screen.getByLabelText('Agent'), agent.id);
+    await screen.findByLabelText(/Allow workspace:read/u);
+    await user.click(screen.getByLabelText(/Allow workspace:read/u));
+    await waitFor(() => expect(setAgentPermission).toHaveBeenCalledWith({
+      agentId: agent.id, permission: 'workspace:read', granted: true,
+      expectedGrantVersion: 0 }));
+  });
+
 it('shows pending approvals and resolves only through explicit buttons', async () => {
     const approval = { id: '00000000-0000-4000-8000-000000000901',
       requestId: '00000000-0000-4000-8000-000000000902', toolId: 'text.normalize',

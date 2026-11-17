@@ -45,7 +45,8 @@ describe('sandbox preload bundle', () => {
   it('runs as a self-contained classic script using only the Electron require', async () => {
     const payload = { ok: true, data: { name: 'Aether Agent Studio', version: '0.1.0' } };
     const { api, invoke, expose, require } = execute(payload);
-    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection', 'invokeModel', 'cancelModelInvocation', 'listTools', 'executeTool', 'cancelTool', 'listRuns', 'getRun', 'listApprovals', 'resolveApproval', 'findApprovalRun', 'startRun', 'cancelRun', 'startToolRun', 'resumeToolRun', 'resumeModelRun']);
+    expect(Object.keys(api)).toEqual(['getAppInfo', 'listAgents', 'getAgent', 'listAgentHistory', 'createAgent', 'updateAgent', 'deleteAgent', 'listModels', 'createModel', 'updateModel', 'deleteModel', 'saveModelCredential', 'deleteModelCredential', 'getSettings', 'initializeSettings', 'updateSettings', 'testProviderConnection', 'cancelProviderConnection', 'invokeModel', 'cancelModelInvocation', 'listTools', 'executeTool', 'cancelTool', 'listRuns', 'getRun', 'listApprovals', 'resolveApproval', 'findApprovalRun', 'startRun', 'cancelRun', 'startToolRun', 'resumeToolRun', 'resumeModelRun',
+    'listAgentPermissions', 'setAgentPermission', 'getToolStage', 'setToolStage']);
     expect(await api.getAppInfo()).toEqual(payload);
     expect(expose).toHaveBeenCalledTimes(1);
     expect(require).toHaveBeenCalledWith('electron');

@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "packagedRuntime": true,
+  "stage": 1,
+  "granted": true,
+  "deniedWithoutGrant": true,
+  "deniedAfterRevoke": true,
+  "secretAbsent": true,
+  "listCount": 1,
+  "statSize": 50,
+  "listStatus": "succeeded",
+  "statStatus": "succeeded",
+  "generatedAt": "2026-11-17T05:24:33.503Z",
+  "host": "win32",
+  "scope": "packaged-directory Main module smoke; not Electron UI/installer/human acceptance"
+}

@@ -363,6 +363,13 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
                   onChange={(event) => setDraft((current) => ({ ...current,
                     maxToolCalls: Number(event.target.value) }))} />
               </label>
+              <label htmlFor="create-agent-tools">Tool IDs (comma separated)
+                <input id="create-agent-tools" type="text" value={draft.toolIds.join(', ')}
+                  disabled={saving} placeholder="workspace.list, workspace.stat"
+                  onChange={(event) => setDraft((current) => ({ ...current,
+                    toolIds: event.target.value.split(',').map((value) => value.trim())
+                      .filter((value) => /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(value)) }))} />
+              </label>
               <label htmlFor="create-agent-memory">Memory
                 <select id="create-agent-memory" value={draft.memoryMode} disabled={saving}
                   onChange={(event) => setDraft((current) => ({ ...current,
@@ -460,6 +467,11 @@ export function AgentsPage({ navigate }: { navigate: Navigate }) {
       {editing && <><label htmlFor="edit-agent-name">Name</label>
         <input id="edit-agent-name" value={editing.name} maxLength={100}
           onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+        <label htmlFor="edit-agent-tools">Tool IDs (comma separated)</label>
+        <input id="edit-agent-tools" value={editing.toolIds.join(', ')}
+          onChange={(event) => setEditing({ ...editing,
+            toolIds: event.target.value.split(',').map((value) => value.trim())
+              .filter((value) => /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u.test(value)) })} />
         <label htmlFor="edit-agent-description">Description</label>
         <textarea id="edit-agent-description" value={editing.description} maxLength={1000}
           onChange={(event) => setEditing({ ...editing, description: event.target.value })} />

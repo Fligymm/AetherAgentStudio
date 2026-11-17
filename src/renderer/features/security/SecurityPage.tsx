@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FileLock2, LockKeyhole, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from '../../components/ui';
 import type { ApprovalPublic } from '../../../shared/approval';
+import type { PermissionGrantView } from '../../../shared/permission';
 
 export function SecurityPage() {
   const [approvals, setApprovals] = useState<readonly ApprovalPublic[]>([]);
@@ -115,6 +116,7 @@ export function SecurityPage() {
       <Card title="Scoped file access" icon={FileLock2}><p>Future operations must stay inside authorized directories.</p></Card>
       <Card title="Explicit approvals" icon={ShieldAlert}><p>Future approvals must bind to a specific operation, target and scope.</p></Card>
     </div>
+    <PermissionPanel />
     <h2 className="section-heading">Approval queue</h2>
     {approvals.length === 0
       ? <EmptyState icon={ShieldCheck} title={unavailable ? 'Approvals are not connected' : 'No pending approvals'}
@@ -136,5 +138,89 @@ export function SecurityPage() {
       </section>}
     {error && <p role="alert" className="availability-note">Approval decision was not applied.</p>}
     {status && <p role="status" aria-live="polite" className="availability-note">{status}</p>}
+  </>;
+}
+
+function PermissionPanel() {
+  const [agents, setAgents] = useState<readonly { id: string; name: string }[]>([]);
+  const [agentId, setAgentId] = useState('');
+  const [view, setView] = useState<PermissionGrantView | null>(null);
+  const [stage, setStage] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    const api = window.aether;
+    if (!api || typeof api.getToolStage !== 'function') return;
+    let active = true;
+    void api.getToolStage().then((result) => {
+      if (active && result.ok) setStage(result.data.stage);
+    }).catch(() => undefined);
+    if (typeof api.listAgents === 'function') {
+      void api.listAgents({ limit: 20 }).then((result) => {
+        if (active && result.ok) setAgents(result.data.items.map((agent) => ({
+          id: agent.id, name: agent.name,
+        })));
+      }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, []);
+
+  const load = async (id: string) => {
+    const api = window.aether;
+    if (!api || typeof api.listAgentPermissions !== 'function') return;
+    const result = await api.listAgentPermissions({ agentId: id });
+    if (result.ok) { setView(result.data); setStage(result.data.stage); }
+    else setNote('Permissions could not be loaded.');
+  };
+
+  const toggle = async (granted: boolean) => {
+    const api = window.aether;
+    if (!api || !view || typeof api.setAgentPermission !== 'function') return;
+    setBusy(true); setNote(null);
+    try {
+      const result = await api.setAgentPermission({ agentId: view.agentId,
+        permission: 'workspace:read', granted, expectedGrantVersion: view.grantVersion });
+      if (result.ok) setView(result.data);
+      else setNote('Permission change failed. Refresh and retry.');
+    } finally { setBusy(false); }
+  };
+
+  const changeStage = async (next: number) => {
+    const api = window.aether;
+    if (!api || typeof api.setToolStage !== 'function') return;
+    setBusy(true); setNote(null);
+    try {
+      const result = await api.setToolStage({ stage: next });
+      if (result.ok) { setStage(result.data.stage);
+        setNote('Stage saved. Restart the application to register Stage 1 tools.'); }
+      else setNote('Stage change failed.');
+    } finally { setBusy(false); }
+  };
+
+  const workspaceRead = view?.effectivePermissions.includes('workspace:read') ?? false;
+  return <>
+    <h2 className="section-heading">Tool permissions</h2>
+    <p className="availability-note">Stage 1 is read-only metadata. Grants are explicit and revocable; restart after changing stage. B4 remains closed.</p>
+    <label htmlFor="permission-agent">Agent
+      <select id="permission-agent" value={agentId} disabled={busy}
+        onChange={(event) => { setAgentId(event.target.value); void load(event.target.value); }}>
+        <option value="">Select an agent</option>
+        {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+      </select>
+    </label>
+    <label htmlFor="permission-stage">Stage
+      <select id="permission-stage" value={stage} disabled={busy}
+        onChange={(event) => void changeStage(Number(event.target.value))}>
+        <option value={0}>0 — default off</option>
+        <option value={1}>1 — workspace metadata</option>
+      </select>
+    </label>
+    {view && <label htmlFor="permission-workspace-read">
+      <input id="permission-workspace-read" type="checkbox" checked={workspaceRead}
+        disabled={busy} onChange={(event) => void toggle(event.target.checked)} />
+      Allow workspace:read (metadata only)
+    </label>}
+    {note && <p role="status" className="availability-note">{note}</p>}
   </>;
 }
