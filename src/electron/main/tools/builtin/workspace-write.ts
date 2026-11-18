@@ -173,6 +173,9 @@ export function registerWorkspaceWriteTools(registry: ToolRegistry, options: { r
     projectOutput: (output: unknown) => workspaceWriteFileOutputSchema.parse(output),
     riskLevel: 'medium', requiredPermissions: ['workspace:write'],
     requiresApproval: true, enabled: true, lifecycleReview,
+    approvalPreview: (input: unknown) => { const value = workspaceWriteFileInputSchema.parse(input);
+      return { operation: 'write-file', path: value.path,
+        bytes: Buffer.byteLength(value.content, 'utf8'), createOnly: true }; },
     kind: 'sync', run: (input: WorkspaceWriteFileInput) => writeWorkspaceFile(root, input),
   });
   registry.register({
@@ -184,6 +187,9 @@ export function registerWorkspaceWriteTools(registry: ToolRegistry, options: { r
     projectOutput: (output: unknown) => workspaceMkdirOutputSchema.parse(output),
     riskLevel: 'medium', requiredPermissions: ['workspace:write'],
     requiresApproval: true, enabled: true, lifecycleReview,
+    approvalPreview: (input: unknown) => { const value = workspaceMkdirInputSchema.parse(input);
+      return { operation: 'mkdir', path: value.path, createOnly: true,
+        recursive: value.recursive === true }; },
     kind: 'sync', run: (input: WorkspaceMkdirInput) => makeWorkspaceDirectory(root, input),
   });
 }

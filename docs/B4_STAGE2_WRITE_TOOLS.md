@@ -1,6 +1,6 @@
 # Stage 2 Write Tools (foundation)
 
-**状态：** 工具定义、安全 helper、approval-binding v2（迁移 v12）已实现；**未注册**、未接 Stage 2 flag、审批消费/journal 尚未单事务；B4 仍 CLOSED。
+**状态：** 工具定义、安全 helper、approval-binding v2（v12）、审批 preview（v13）已实现；**未注册**、未接 Stage 2 flag、审批消费/journal 尚未单事务；B4 仍 CLOSED。
 
 ## 工具 ID
 
@@ -43,7 +43,7 @@ registerWorkspaceWriteTools(registry, { root })
 2. approval 消费与 journal intent 单事务（未完成）；
 3. 每调用唯一 requestId；
 4. stage flag 支持 2；
-5. 审批 UI 展示路径/字节数（未完成）；
+5. 审批 preview（路径/字节数/操作）已实现；
 6. 真实桌面验收。
 
 ## 测试

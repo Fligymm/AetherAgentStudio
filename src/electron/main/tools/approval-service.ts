@@ -17,6 +17,7 @@ export interface ApprovalRecord {
   contextHash: string;
   policyVersion: string;
   bindingVersion: 1 | 2;
+  previewJson: string | null;
   status: ApprovalStatus;
   createdAt: string;
   expiresAt: string;
@@ -31,11 +32,12 @@ export interface ApprovalRequest {
   expectedInputHash?: string;
   agentId?: string;
   runId?: string;
+  preview?: unknown;
 }
 const idSchema = z.uuid();
 const selection = `id, request_id AS requestId, tool_id AS toolId,
   request_hash AS requestHash, context_hash AS contextHash, policy_version AS policyVersion,
-  binding_version AS bindingVersion,
+  binding_version AS bindingVersion, preview_json AS previewJson,
   status, created_at AS createdAt, expires_at AS expiresAt,
   resolved_at AS resolvedAt, consumed_at AS consumedAt`;
 
@@ -61,6 +63,8 @@ export class ApprovalService extends DatabaseRepository {
       const hash = requestHash(request.toolId, result.input);
       if (request.expectedInputHash !== undefined && request.expectedInputHash !== hash) throw new ApprovalError();
       const identity = this.policy.identity(request.context)!;
+      const previewJson = request.preview === undefined ? null : JSON.stringify(request.preview);
+      if (previewJson !== null && previewJson.length > 4096) throw new Error();
       const bindingVersion: 1 | 2 = request.agentId !== undefined && request.runId !== undefined ? 2 : 1;
       const binding = bindingVersion === 2
         ? approvalBindingV2ForIdentity(identity, { agentId: request.agentId!, runId: request.runId!,
@@ -69,16 +73,17 @@ export class ApprovalService extends DatabaseRepository {
       const record: ApprovalRecord = {
         id: randomUUID(), requestId: request.requestId, toolId: request.toolId,
         requestHash: hash, contextHash: binding,
-        policyVersion: POLICY_VERSION, bindingVersion, status: 'pending',
+        policyVersion: POLICY_VERSION, bindingVersion, previewJson, status: 'pending',
         createdAt: new Date(now).toISOString(), expiresAt: new Date(now + ttlMs).toISOString(),
         resolvedAt: null, consumedAt: null,
       };
       this.transaction(() => {
         this.execute(`INSERT INTO tool_approvals
         (id, request_id, tool_id, request_hash, context_hash, policy_version, binding_version,
-         status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         preview_json, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [record.id, record.requestId, record.toolId, record.requestHash, record.contextHash,
-          record.policyVersion, record.bindingVersion, record.status, record.createdAt, record.expiresAt]);
+          record.policyVersion, record.bindingVersion, record.previewJson,
+          record.status, record.createdAt, record.expiresAt]);
         this.lifecycle(record, null, 'pending', 'APPROVAL_CREATED', this.policy.identity(request.context)?.subjectId);
       });
       return record;

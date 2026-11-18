@@ -129,6 +129,8 @@ export function SecurityPage() {
           {approvals.map((approval) => <li key={approval.id}>
             <div><strong>{approval.toolId}</strong> <code>{approval.id}</code></div>
             <p>Request {approval.requestId} · expires {new Date(approval.expiresAt).toLocaleString()}</p>
+            {approval.preview && <p>{Object.entries(approval.preview)
+              .map(([key, value]) => `${key}: ${String(value)}`).join(' · ')}</p>}
             <div>
               <Button disabled={busy} onClick={() => void resolve(approval.id, 'approved')}>Approve</Button>
               <Button disabled={busy} variant="danger" onClick={() => void resolve(approval.id, 'denied')}>Deny</Button>

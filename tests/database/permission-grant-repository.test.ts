@@ -43,7 +43,7 @@ function expectCode(operation: () => unknown, code: string): void {
 describe('permission grants migration v11', () => {
   it('registers v11 after v10 and keeps the prior migration definitions unchanged', () => {
     expect(migrations.map((migration) => migration.version))
-      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(migrations.slice(0, 10)).toEqual([
       initialMigration, trustedToolsMigration, trustBoundaryMigration, configurationMigration,
       agentMigration, executionJournalMigration, runMigration, runApprovalBindingMigration,
@@ -60,7 +60,7 @@ describe('permission grants migration v11', () => {
     const database = new DatabaseSync(':memory:');
     try {
       runMigrations(database, migrations);
-      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
+      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
       const tables = database.prepare(`SELECT name, sql FROM sqlite_master
         WHERE type = 'table' AND name IN
         ('agent_permission_grants','permission_grant_events','tool_policy_flags')
@@ -104,7 +104,7 @@ describe('permission grants migration v11', () => {
       runMigrations(database, migrations);
       expect(database.prepare('SELECT * FROM schema_migrations WHERE version <= 10 ORDER BY version')
         .all()).toEqual(before);
-      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
+      expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 13 });
       expect(database.prepare(`SELECT version, name, checksum FROM schema_migrations
         WHERE version = 11`).get()).toEqual({
         version: 11,
