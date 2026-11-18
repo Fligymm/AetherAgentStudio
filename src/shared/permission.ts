@@ -59,6 +59,6 @@ export const toolStageViewSchema = z.strictObject({
 export type ToolStageView = z.infer<typeof toolStageViewSchema>;
 
 export const toolStageSetRequestSchema = z.strictObject({
-  stage: z.number().int().min(0).max(1),
+  stage: z.number().int().min(0).max(2),
 });
 export type ToolStageSetRequest = z.infer<typeof toolStageSetRequestSchema>;

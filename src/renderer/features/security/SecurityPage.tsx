@@ -187,8 +187,9 @@ function PermissionPanel() {
     if (!api || !view || typeof api.setAgentPermission !== 'function') return;
     setBusy(true); setNote(null);
     try {
+      const existing = view.grants.find((grant) => grant.permission === permission);
       const result = await api.setAgentPermission({ agentId: view.agentId,
-        permission, granted, expectedGrantVersion: view.grantVersion });
+        permission, granted, expectedGrantVersion: existing?.grantVersion ?? 0 });
       if (result.ok) {
         setView(result.data);
         if (typeof api.listAgentPermissionEvents === 'function') {
