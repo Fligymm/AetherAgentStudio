@@ -41,5 +41,6 @@ data/
 user-data/
 backups/
 exports/
+copyright-output/
 *.sqlite-shm
 *.sqlite-wal

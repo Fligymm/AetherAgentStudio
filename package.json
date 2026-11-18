@@ -27,7 +27,8 @@
     "build:isolation": "node scripts/isolation/build-entry.mjs",
     "build": "vite build && npm run build:electron",
     "preview": "vite preview",
-    "test:electron-b4-stage1": "npm run build && node scripts/b4-stage1-packaged-smoke.mjs"
+    "test:electron-b4-stage1": "npm run build && node scripts/b4-stage1-packaged-smoke.mjs",
+    "copyright:source": "node scripts/export-copyright-source.mjs"
   },
   "build": {
     "appId": "studio.aether.agent",
