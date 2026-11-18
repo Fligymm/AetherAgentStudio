@@ -41,7 +41,7 @@ registerWorkspaceWriteTools(registry, { root })
 
 1. approval-binding v2 已接入（迁移 v12 过期旧 v1 审批）；
 2. approval 消费与 journal intent 单事务（已实现）；
-3. 每调用 requestId（runtime 使用 runId 或独立 requestId）；
+3. 每调用唯一 requestId（单调用也使用独立 UUID，审批恢复沿用同一 ID）；
 4. stage flag 支持 2（已实现）；
 5. 审批 preview 已实现；
 6. 真实桌面验收（未完成）。

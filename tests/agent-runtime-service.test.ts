@@ -563,7 +563,7 @@ describe('AgentRuntimeService', () => {
     expect(resumed).toMatchObject({ ok: true, data: { outputText: 'after restart',
       run: { status: 'succeeded', turnCount: 2, toolCallCount: 1 } } });
     expect(tool).toHaveBeenCalledWith(expect.objectContaining({
-      toolId: 'echo', input: { value: 'x' }, requestId: runId, approvalId }),
+      toolId: 'echo', input: { value: 'x' }, requestId: expect.any(String), approvalId }),
     undefined, agent.id);
     expect(pending.get(runId)).toBeUndefined();
   });
