@@ -48,6 +48,8 @@ registerWorkspaceWriteTools(registry, { root })
 
 ## 测试
 
+`tests/stage2-write-approval.test.ts` 覆盖审批创建、preview、approve 后创建、deny 不创建、跨 run 绑定拒绝、journal committed。
+
 `tests/workspace-write.test.ts` 覆盖：
 
 - create-only；
