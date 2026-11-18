@@ -22,8 +22,8 @@ export interface RuntimeAgentLookup {
 }
 
 export interface RuntimeToolInvoker {
-  execute(input: { toolId: string; input: unknown; requestId?: string; approvalId?: string },
-    owner?: object, agentId?: string): Promise<ToolExecutionResult>;
+  execute(input: { toolId: string; input: unknown; requestId?: string; approvalId?: string;
+    runId?: string }, owner?: object, agentId?: string): Promise<ToolExecutionResult>;
 }
 
 export interface RuntimeModelInvoker {
@@ -208,7 +208,7 @@ export class AgentRuntimeService {
           for (const call of calls) this.runs.appendEvent(runId, 'tool_requested', call.toolId);
           const results = await Promise.all(calls.map((call) =>
             this.tools!.execute({ toolId: call.toolId, input: call.input,
-              requestId: call.requestId }, owner)));
+              requestId: call.requestId, runId }, owner)));
           if (results.some((result) => result.status !== 'succeeded')) {
             return this.failed(runId, 'MULTIPLE_TOOL_CALLS_FAILED', turnCount, toolCallCount);
           }
@@ -248,7 +248,7 @@ export class AgentRuntimeService {
       }
       this.runs.appendEvent(runId, 'tool_requested', step.toolId);
       const tool = await this.tools.execute({ toolId: step.toolId, input: step.input,
-        requestId: runId }, owner, agent.id);
+        requestId: runId, runId }, owner, agent.id);
       if (tool.status === 'awaiting_approval') {
         if (!tool.approvalId) return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
         this.runs.updateProgress(runId, turnCount, toolCallCount);
@@ -298,7 +298,7 @@ export class AgentRuntimeService {
       let approvalId: string | null = null;
       if (call.requiresApproval) {
         const result = await this.tools!.execute({ toolId: call.toolId, input: call.input,
-          requestId: call.requestId }, owner);
+          requestId: call.requestId, runId }, owner);
         if (result.status === 'awaiting_approval') {
           if (!result.approvalId) {
             return this.failed(runId, 'APPROVAL_UNAVAILABLE', turnCount, toolCallCount);
@@ -415,7 +415,7 @@ export class AgentRuntimeService {
         if (approved.result === undefined) {
           const tool = await this.tools.execute({ toolId: approved.toolId,
             input: approved.toolInput, requestId: approved.requestId,
-            approvalId: parsed.data.approvalId }, owner, agent.id);
+            approvalId: parsed.data.approvalId, runId: run.id }, owner, agent.id);
           if (tool.status === 'awaiting_approval') {
             // The grant was not actually approved; leave the queue resumable.
             const detail = this.runs.detail(run.id);
@@ -446,7 +446,7 @@ export class AgentRuntimeService {
         for (const call of calls) {
           if (call.approvalId !== null || call.result !== undefined) continue;
           const tool = await this.tools.execute({ toolId: call.toolId, input: call.toolInput,
-            requestId: call.requestId }, owner, agent.id);
+            requestId: call.requestId, runId: run.id }, owner, agent.id);
           if (tool.status === 'awaiting_approval') {
             // The catalog classified this as non-approval; an approval here is a
             // fail-closed mismatch, not a second queue.
@@ -497,7 +497,7 @@ export class AgentRuntimeService {
     this.#active.set(runId, controller);
     try {
       const result = await this.tools.execute({ toolId: call.toolId, input: call.toolInput,
-        requestId: call.requestId, approvalId }, owner, agentId);
+        requestId: call.requestId, approvalId, runId }, owner, agentId);
       if (result.status === 'awaiting_approval') {
         const detail = this.runs.detail(runId);
         return { ok: true, data: { run: detail.run, events: detail.events, outputText: null } };
@@ -568,7 +568,7 @@ export class AgentRuntimeService {
     try {
       const result = await this.tools.execute({
         toolId: parsed.data.toolId, input: parsed.data.input,
-        requestId: run.id, approvalId: parsed.data.approvalId,
+        requestId: run.id, approvalId: parsed.data.approvalId, runId: run.id,
       }, owner);
       return this.completeToolRun(run.id, result);
     } catch (error) {
@@ -587,7 +587,7 @@ export class AgentRuntimeService {
       this.runs.appendEvent(run.id, 'tool_requested', request.toolId);
       try {
         const result = await this.tools.execute({ toolId: request.toolId, input: request.input,
-          requestId: run.id }, owner, agent.id);
+          requestId: run.id, runId: run.id }, owner, agent.id);
         if (result.status === 'awaiting_approval') {
           if (!result.approvalId) return this.failed(run.id, 'APPROVAL_UNAVAILABLE', 0, 0);
           const waiting = this.runs.awaitApproval(run.id, result.approvalId, run.id);

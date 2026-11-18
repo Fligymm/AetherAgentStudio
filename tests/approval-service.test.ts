@@ -66,6 +66,29 @@ describe('ApprovalService', () => {
     expect(() => service.resolve(record.id, 'consumed' as never)).toThrow('APPROVAL_UNAVAILABLE');
   });
 
+  it('binds agent and run ids for v2 approvals', () => {
+    const agentId = randomUUID();
+    const runId = randomUUID();
+    const request = { ...binding(), agentId, runId };
+    const record = service.create(request);
+    expect(record).toMatchObject({ bindingVersion: 2 });
+    service.resolve(record.id, 'approved', approver);
+    expect(service.consume(record.id, { ...request, runId: randomUUID() })).toBe(false);
+    expect(service.consume(record.id, { ...request, agentId: randomUUID() })).toBe(false);
+    expect(service.consume(record.id, request)).toBe(true);
+  });
+
+  it('rolls back consumption when the journal effect throws', () => {
+    const request = binding();
+    const record = service.create(request);
+    service.resolve(record.id, 'approved', approver);
+    expect(() => service.consumeWith(record.id, request, () => {
+      throw new Error('JOURNAL_FAILED');
+    })).toThrow('APPROVAL_UNAVAILABLE');
+    expect(service.get(record.id)?.status).toBe('approved');
+    expect(service.consume(record.id, request)).toBe(true);
+  });
+
   it('never consumes denied records', () => {
     const request = binding();
     const record = service.create(request);

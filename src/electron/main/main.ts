@@ -47,6 +47,7 @@ import { PendingTurnRepository } from './database/pending-turn-repository.js';
 import { ElectronPendingTurnCipher } from './database/electron-pending-turn-cipher.js';
 import { PermissionGrantRepository, PermissionGrantError } from './database/permission-grant-repository.js';
 import { registerWorkspaceMetadataTools } from './tools/builtin/workspace-metadata.js';
+import { registerWorkspaceWriteTools } from './tools/builtin/workspace-write.js';
 import { AgentRuntimeService } from './services/agent-runtime-service.js';
 import {
   runPageSchema, runDetailSchema, runRuntimeResultSchema, approvalRunResultSchema,
@@ -647,6 +648,9 @@ if (hasSingleInstance) {
     const root = join(manager.userDataRoot, 'agent-workspace');
     mkdirSync(root, { recursive: true });
     registerWorkspaceMetadataTools(toolRuntime.registry, { root });
+    if (permissionGrants.getFlagValue('stage') >= 2) {
+      registerWorkspaceWriteTools(toolRuntime.registry, { root });
+    }
   }
   const pendingTurns = new PendingTurnRepository(manager, new ElectronPendingTurnCipher());
   pendingTurns.pruneOrphans();

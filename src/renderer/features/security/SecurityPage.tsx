@@ -129,6 +129,8 @@ export function SecurityPage() {
           {approvals.map((approval) => <li key={approval.id}>
             <div><strong>{approval.toolId}</strong> <code>{approval.id}</code></div>
             <p>Request {approval.requestId} · expires {new Date(approval.expiresAt).toLocaleString()}</p>
+            {approval.preview && <p>{Object.entries(approval.preview)
+              .map(([key, value]) => `${key}: ${String(value)}`).join(' · ')}</p>}
             <div>
               <Button disabled={busy} onClick={() => void resolve(approval.id, 'approved')}>Approve</Button>
               <Button disabled={busy} variant="danger" onClick={() => void resolve(approval.id, 'denied')}>Deny</Button>
@@ -180,13 +182,13 @@ function PermissionPanel() {
     }
   };
 
-  const toggle = async (granted: boolean) => {
+  const toggle = async (permission: 'workspace:read' | 'workspace:write', granted: boolean) => {
     const api = window.aether;
     if (!api || !view || typeof api.setAgentPermission !== 'function') return;
     setBusy(true); setNote(null);
     try {
       const result = await api.setAgentPermission({ agentId: view.agentId,
-        permission: 'workspace:read', granted, expectedGrantVersion: view.grantVersion });
+        permission, granted, expectedGrantVersion: view.grantVersion });
       if (result.ok) {
         setView(result.data);
         if (typeof api.listAgentPermissionEvents === 'function') {
@@ -212,9 +214,10 @@ function PermissionPanel() {
   };
 
   const workspaceRead = view?.effectivePermissions.includes('workspace:read') ?? false;
+  const workspaceWrite = view?.effectivePermissions.includes('workspace:write') ?? false;
   return <>
     <h2 className="section-heading">Tool permissions</h2>
-    <p className="availability-note">Stage 1 is read-only metadata. Grants are explicit and revocable; restart after changing stage. B4 remains closed.</p>
+    <p className="availability-note">Stage 1 is metadata; Stage 2 adds create-only writes with per-call approval. Grants are explicit; restart after changing stage. B4 general tools remain closed.</p>
     <label htmlFor="permission-agent">Agent
       <select id="permission-agent" value={agentId} disabled={busy}
         onChange={(event) => { setAgentId(event.target.value); void load(event.target.value); }}>
@@ -227,12 +230,18 @@ function PermissionPanel() {
         onChange={(event) => void changeStage(Number(event.target.value))}>
         <option value={0}>0 — default off</option>
         <option value={1}>1 — workspace metadata</option>
+        <option value={2}>2 — workspace writes</option>
       </select>
     </label>
     {view && <label htmlFor="permission-workspace-read">
       <input id="permission-workspace-read" type="checkbox" checked={workspaceRead}
-        disabled={busy} onChange={(event) => void toggle(event.target.checked)} />
+        disabled={busy} onChange={(event) => void toggle('workspace:read', event.target.checked)} />
       Allow workspace:read (metadata only)
+    </label>}
+    {view && <label htmlFor="permission-workspace-write">
+      <input id="permission-workspace-write" type="checkbox" checked={workspaceWrite}
+        disabled={busy} onChange={(event) => void toggle('workspace:write', event.target.checked)} />
+      Allow workspace:write (create-only, per-call approval)
     </label>}
     {restartRequired && <p role="alert" className="availability-note">Restart required: the current Main process has not registered tools for the new stage.</p>}
     {note && <p role="status" className="availability-note">{note}</p>}

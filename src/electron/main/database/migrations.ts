@@ -6,6 +6,8 @@ import { runApprovalBindingMigration } from './run-approval-migration.js';
 import { pendingTurnCipherMigration } from './pending-turn-cipher-migration.js';
 import { pendingTurnMigration } from './pending-turn-migration.js';
 import { permissionGrantMigration } from './permission-grant-migration.js';
+import { approvalBindingV2Migration } from './approval-binding-v2-migration.js';
+import { approvalPreviewMigration } from './approval-preview-migration.js';
 
 export const initialMigration: Migration = {
   version: 1,
@@ -96,4 +98,4 @@ export const executionJournalMigration: Migration = {
 export const migrations = [initialMigration, trustedToolsMigration, trustBoundaryMigration,
   configurationMigration, agentMigration, executionJournalMigration, runMigration,
   runApprovalBindingMigration, pendingTurnMigration, pendingTurnCipherMigration,
-  permissionGrantMigration] as const;
+  permissionGrantMigration, approvalBindingV2Migration, approvalPreviewMigration] as const;

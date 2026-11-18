@@ -18,6 +18,7 @@ export interface ToolDefinition<Input extends z.ZodType = z.ZodType> {
   readonly riskLevel: ToolRiskLevel;
   readonly requiredPermissions: readonly string[];
   readonly requiresApproval: boolean;
+  readonly approvalPreview?: (input: unknown) => unknown;
   readonly enabled: boolean;
 }
 
@@ -73,6 +74,8 @@ function validateDefinition<Input extends z.ZodType, Output extends JsonValue>(
     riskLevel: toolRiskLevelSchema,
     requiredPermissions: z.array(z.string().trim().min(1).max(100)).max(32),
     requiresApproval: z.boolean(),
+    approvalPreview: z.custom<(input: unknown) => unknown>((value) =>
+      value === undefined || typeof value === 'function').optional(),
     enabled: z.boolean(),
   }).safeParse(record);
   if (!parsed.success || new Set(definition.requiredPermissions).size !== definition.requiredPermissions.length) {

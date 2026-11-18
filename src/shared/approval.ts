@@ -10,6 +10,7 @@ export const approvalPublicSchema = z.strictObject({
   id: z.uuid(),
   requestId: z.uuid(),
   toolId: z.string().regex(/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/u).max(100),
+  preview: z.record(z.string(), z.union([z.string().max(1024), z.number(), z.boolean()])).optional(),
   status: approvalStatusSchema,
   createdAt: configurationTimestampSchema,
   expiresAt: configurationTimestampSchema,
