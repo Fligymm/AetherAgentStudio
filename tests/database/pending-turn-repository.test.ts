@@ -95,7 +95,7 @@ function pendingCount(): number {
 
 describe('PendingTurnRepository', () => {
   it('applies cipher migration v10 with a STRICT bounded table', () => {
-    expect(manager.getConnection().prepare('PRAGMA user_version').get()).toEqual({ user_version: 11 });
+    expect(manager.getConnection().prepare('PRAGMA user_version').get()).toEqual({ user_version: 12 });
     const columns = manager.getConnection().prepare('PRAGMA table_info(agent_run_pending_turns)')
       .all().map((row) => row.name);
     expect(columns).toEqual(['run_id', 'prompt', 'protocol', 'tool_id', 'tool_input_json',

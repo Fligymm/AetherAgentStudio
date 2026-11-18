@@ -30,6 +30,7 @@ export type ToolExecutionResult = (
 const requestSchema = z.strictObject({
   toolId: z.unknown(), input: z.unknown(), context: z.unknown(),
   requestId: z.uuid().optional(), approvalId: z.uuid().optional(),
+  agentId: z.uuid().optional(), runId: z.uuid().optional(),
 });
 
 type DeadlineOutcome = 'timed-out' | 'cancelled';
@@ -97,11 +98,11 @@ function snapshotRequest(value: unknown) {
     throw new Error('INVALID_REQUEST');
   }
   const keys = Reflect.ownKeys(value);
-  if (keys.length > 5) throw new Error('INVALID_REQUEST');
+  if (keys.length > 7) throw new Error('INVALID_REQUEST');
   const snapshot = Object.create(null) as Record<string, unknown>;
   for (const key of keys) {
     if (typeof key !== 'string'
-      || !['toolId', 'input', 'context', 'requestId', 'approvalId'].includes(key)) {
+      || !['toolId', 'input', 'context', 'requestId', 'approvalId', 'agentId', 'runId'].includes(key)) {
       throw new Error('INVALID_REQUEST');
     }
     const descriptor = Object.getOwnPropertyDescriptor(value, key);

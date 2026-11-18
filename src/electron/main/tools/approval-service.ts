@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { DatabaseManager } from '../database/database-manager.js';
 import { DatabaseRepository } from '../database/repository.js';
 import { contextHash, POLICY_VERSION, requestHash } from './approval-binding.js';
+import { approvalBindingV2ForIdentity } from './approval-binding-v2.js';
 import type { PolicyEngine } from './policy-engine.js';
 import { approvalAuditSchema, type ApprovalAuditEvent } from './audit.js';
 import { approvalListRequestSchema, type ApprovalListRequest } from '../../../shared/approval.js';
@@ -15,6 +16,7 @@ export interface ApprovalRecord {
   requestHash: string;
   contextHash: string;
   policyVersion: string;
+  bindingVersion: 1 | 2;
   status: ApprovalStatus;
   createdAt: string;
   expiresAt: string;
@@ -27,10 +29,13 @@ export interface ApprovalRequest {
   input: unknown;
   context: unknown;
   expectedInputHash?: string;
+  agentId?: string;
+  runId?: string;
 }
 const idSchema = z.uuid();
 const selection = `id, request_id AS requestId, tool_id AS toolId,
   request_hash AS requestHash, context_hash AS contextHash, policy_version AS policyVersion,
+  binding_version AS bindingVersion,
   status, created_at AS createdAt, expires_at AS expiresAt,
   resolved_at AS resolvedAt, consumed_at AS consumedAt`;
 
@@ -55,19 +60,25 @@ export class ApprovalService extends DatabaseRepository {
       const now = this.clock();
       const hash = requestHash(request.toolId, result.input);
       if (request.expectedInputHash !== undefined && request.expectedInputHash !== hash) throw new ApprovalError();
+      const identity = this.policy.identity(request.context)!;
+      const bindingVersion: 1 | 2 = request.agentId !== undefined && request.runId !== undefined ? 2 : 1;
+      const binding = bindingVersion === 2
+        ? approvalBindingV2ForIdentity(identity, { agentId: request.agentId!, runId: request.runId!,
+          toolId: request.toolId, inputDigest: hash, scope: 'call' })
+        : contextHash(identity);
       const record: ApprovalRecord = {
         id: randomUUID(), requestId: request.requestId, toolId: request.toolId,
-        requestHash: hash, contextHash: contextHash(this.policy.identity(request.context)!),
-        policyVersion: POLICY_VERSION, status: 'pending',
+        requestHash: hash, contextHash: binding,
+        policyVersion: POLICY_VERSION, bindingVersion, status: 'pending',
         createdAt: new Date(now).toISOString(), expiresAt: new Date(now + ttlMs).toISOString(),
         resolvedAt: null, consumedAt: null,
       };
       this.transaction(() => {
         this.execute(`INSERT INTO tool_approvals
-        (id, request_id, tool_id, request_hash, context_hash, policy_version,
-         status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, request_id, tool_id, request_hash, context_hash, policy_version, binding_version,
+         status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [record.id, record.requestId, record.toolId, record.requestHash, record.contextHash,
-          record.policyVersion, record.status, record.createdAt, record.expiresAt]);
+          record.policyVersion, record.bindingVersion, record.status, record.createdAt, record.expiresAt]);
         this.lifecycle(record, null, 'pending', 'APPROVAL_CREATED', this.policy.identity(request.context)?.subjectId);
       });
       return record;
@@ -141,14 +152,24 @@ export class ApprovalService extends DatabaseRepository {
         if (result.decision !== 'require_approval') return reject();
         const hash = requestHash(request.toolId, result.input);
         if (request.expectedInputHash !== undefined && request.expectedInputHash !== hash) return reject();
-        const identity = contextHash(this.policy.identity(request.context)!);
+        const identity = this.policy.identity(request.context)!;
+        let binding: string;
+        if (record.bindingVersion === 2) {
+          if (request.agentId === undefined || request.runId === undefined) return reject();
+          binding = approvalBindingV2ForIdentity(identity, { agentId: request.agentId,
+            runId: request.runId, toolId: request.toolId, inputDigest: hash, scope: 'call' });
+        } else {
+          binding = contextHash(identity);
+        }
         const now = new Date(this.clock()).toISOString();
         // SQLite's clock also guards expiry after waiting for another writer's lock.
         const changed = this.execute(`UPDATE tool_approvals SET status = 'consumed', consumed_at = ?
           WHERE id = ? AND request_id = ? AND tool_id = ? AND request_hash = ?
-          AND context_hash = ? AND policy_version = ? AND status = 'approved' AND expires_at > ?
+          AND context_hash = ? AND policy_version = ? AND binding_version = ?
+          AND status = 'approved' AND expires_at > ?
           AND expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
-        [now, id, request.requestId, request.toolId, hash, identity, POLICY_VERSION, now]).changes === 1;
+        [now, id, request.requestId, request.toolId, hash, binding, POLICY_VERSION,
+          record.bindingVersion, now]).changes === 1;
         if (!changed) return reject();
         this.lifecycle(record, record.status, 'consumed', 'APPROVAL_CONSUMED',
           this.policy.identity(request.context)?.subjectId);
