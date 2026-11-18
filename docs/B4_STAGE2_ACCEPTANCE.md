@@ -1,6 +1,6 @@
 # Stage 2 手工验收清单
 
-**状态：** 待人工执行；B4 通用门禁保持 CLOSED。
+**状态：** 用户人工验收通过（attestation，无截图归档）；B4 通用门禁保持 CLOSED。
 
 ## 前置
 
@@ -142,3 +142,10 @@ JSON.stringify(write, null, 2)
 | 撤销授权 |  |  |
 | 验收人 |  |  |
 | 日期 |  |  |
+
+## Attestation
+
+- 2026-11-18 用户确认 Stage 2 审批/写入验收全部正常。
+- 覆盖：Stage 2 设置、workspace:write 授权、mkdir/write-file 审批、Deny/Approve、覆盖拒绝、撤销授权。
+- 证据形式：会话内人工确认；未上传截图/日志。
+- B4 仍 CLOSED；high/critical 未开放。
