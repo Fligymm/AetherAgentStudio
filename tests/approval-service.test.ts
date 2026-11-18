@@ -78,6 +78,17 @@ describe('ApprovalService', () => {
     expect(service.consume(record.id, request)).toBe(true);
   });
 
+  it('rolls back consumption when the journal effect throws', () => {
+    const request = binding();
+    const record = service.create(request);
+    service.resolve(record.id, 'approved', approver);
+    expect(() => service.consumeWith(record.id, request, () => {
+      throw new Error('JOURNAL_FAILED');
+    })).toThrow('APPROVAL_UNAVAILABLE');
+    expect(service.get(record.id)?.status).toBe('approved');
+    expect(service.consume(record.id, request)).toBe(true);
+  });
+
   it('never consumes denied records', () => {
     const request = binding();
     const record = service.create(request);

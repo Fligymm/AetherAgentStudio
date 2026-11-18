@@ -1,6 +1,6 @@
 # Stage 2 Write Tools (foundation)
 
-**状态：** 工具定义、安全 helper、approval-binding v2（v12）、审批 preview（v13）已实现；**未注册**、未接 Stage 2 flag、审批消费/journal 尚未单事务；B4 仍 CLOSED。
+**状态：** 工具定义、安全 helper、approval-binding v2（v12）、审批 preview（v13）、审批消费+journal 单事务已实现；**未注册**、未接 Stage 2 flag；B4 仍 CLOSED。
 
 ## 工具 ID
 
@@ -40,7 +40,7 @@ registerWorkspaceWriteTools(registry, { root })
 当前**未在** `runtime.ts` / `main.ts` / startup 调用。Stage 2 启用前还需要：
 
 1. approval-binding v2 已接入 Agent 审批路径（迁移 v12 会过期旧 v1 审批）；
-2. approval 消费与 journal intent 单事务（未完成）；
+2. approval 消费与 journal intent 单事务（已实现）；
 3. 每调用唯一 requestId；
 4. stage flag 支持 2；
 5. 审批 preview（路径/字节数/操作）已实现；

@@ -94,6 +94,17 @@ export class ExecutionJournalRepository extends DatabaseRepository {
     });
   }
 
+  /**
+   * Caller must already own a transaction (used with approval consumption).
+   * The journal intent and pre-effect audit then commit with the approval.
+   */
+  beginWithAuditInTransaction(requestId: string, toolId: string, requestHash: string,
+    event: AuditEvent, audit: AuditSink): ExecutionJournalBegin {
+    const began = this.begin(requestId, toolId, requestHash);
+    if (began.status === 'started') audit.record(event);
+    return began;
+  }
+
   /** Read-only check for a durable result before approval consumption or a new intent. */
   preview(requestId: string, toolId: string, requestHash: string): ExecutionJournalPreview {
     requestIdSchema.parse(requestId);

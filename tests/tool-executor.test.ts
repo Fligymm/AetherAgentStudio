@@ -342,7 +342,7 @@ describe('ToolExecutor', () => {
   it('fails closed when the trusted service throws', async () => {
     const test = setup({ requiresApproval: true });
     const request = await pending(test);
-    vi.spyOn(test.approvals, 'consume').mockImplementation(() => { throw new Error('internal-secret'); });
+    vi.spyOn(test.approvals, 'consumeWith').mockImplementation(() => { throw new Error('internal-secret'); });
     expect(await test.executor.execute(request)).toMatchObject({ status: 'denied', reason: 'APPROVAL_UNAVAILABLE' });
     expect(test.execute).not.toHaveBeenCalled();
   });

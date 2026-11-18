@@ -141,22 +141,34 @@ export class ApprovalService extends DatabaseRepository {
   }
 
   consume(id: string, request: ApprovalRequest): boolean {
+    return this.consumeWith(id, request, () => undefined).consumed;
+  }
+
+  /**
+   * Consume the approval and write the journal intent in the same transaction.
+   * If the callback throws, approval consumption and the intent roll back.
+   */
+  consumeWith<T>(id: string, request: ApprovalRequest,
+    effect: () => T): { consumed: boolean; value?: T } {
     try {
       idSchema.parse(id);
       idSchema.parse(request.requestId);
       this.expire(id);
       return this.transaction(() => {
-        const record = this.queryOne<ApprovalRecord>(`SELECT ${selection} FROM tool_approvals WHERE id = ?`, [id]);
-        if (!record) return false;
+        const record = this.queryOne<ApprovalRecord>(
+          `SELECT ${selection} FROM tool_approvals WHERE id = ?`, [id]);
+        if (!record) return { consumed: false };
         const reject = () => {
           this.lifecycle(record, record.status, record.status, 'APPROVAL_BINDING_DENIED',
             this.policy.identity(request.context)?.subjectId);
-          return false;
+          return { consumed: false };
         };
         const result = this.policy.evaluate(request.toolId, request.input, request.context);
         if (result.decision !== 'require_approval') return reject();
         const hash = requestHash(request.toolId, result.input);
-        if (request.expectedInputHash !== undefined && request.expectedInputHash !== hash) return reject();
+        if (request.expectedInputHash !== undefined && request.expectedInputHash !== hash) {
+          return reject();
+        }
         const identity = this.policy.identity(request.context)!;
         let binding: string;
         if (record.bindingVersion === 2) {
@@ -167,7 +179,6 @@ export class ApprovalService extends DatabaseRepository {
           binding = contextHash(identity);
         }
         const now = new Date(this.clock()).toISOString();
-        // SQLite's clock also guards expiry after waiting for another writer's lock.
         const changed = this.execute(`UPDATE tool_approvals SET status = 'consumed', consumed_at = ?
           WHERE id = ? AND request_id = ? AND tool_id = ? AND request_hash = ?
           AND context_hash = ? AND policy_version = ? AND binding_version = ?
@@ -178,7 +189,7 @@ export class ApprovalService extends DatabaseRepository {
         if (!changed) return reject();
         this.lifecycle(record, record.status, 'consumed', 'APPROVAL_CONSUMED',
           this.policy.identity(request.context)?.subjectId);
-        return true;
+        return { consumed: true, value: effect() };
       });
     } catch { throw new ApprovalError(); }
   }

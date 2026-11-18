@@ -229,12 +229,16 @@ export class ToolExecutor {
           ...(!recorded ? { auditStatus: 'unavailable' as const } : {}) };
       }
     }
+    let approvalJournalStarted = false;
     if (decision.decision === 'require_approval') {
       try {
         if (!this.approvals) throw new Error('APPROVAL_UNAVAILABLE');
         const binding = {
           requestId, toolId: tool.id, input: request.input, context: request.context,
           expectedInputHash: requestHash(tool.id, decision.input),
+          ...(request.agentId === undefined ? {} : { agentId: request.agentId }),
+          ...(request.runId === undefined ? {} : { runId: request.runId }),
+          ...(tool.approvalPreview === undefined ? {} : { preview: tool.approvalPreview(decision.input) }),
         };
         if (!request.approvalId) {
           const approval = this.approvals.create(binding);
@@ -244,7 +248,20 @@ export class ToolExecutor {
           return { status: 'awaiting_approval', requestId, approvalId: approval.id,
             reason: 'APPROVAL_REQUIRED', externalOutcome: 'not_started' };
         }
-        if (!request.requestId || !this.approvals.consume(request.approvalId, binding)) {
+        if (!request.requestId) throw new Error('APPROVAL_NOT_VALID');
+        const consumed = this.approvals.consumeWith(request.approvalId, binding, () => {
+          const finalIdentity = this.policy.identity(request.context);
+          if (!finalIdentity || this.registry.get(tool.id) !== tool) {
+            throw new Error('TOOL_CHANGED');
+          }
+          if (this.atomicAudit && this.journal) {
+            const began = this.journal.beginWithAuditInTransaction(
+              requestId, tool.id, executionHash, event, this.audit);
+            if (began.status !== 'started') throw new Error('JOURNAL_CONFLICT');
+            approvalJournalStarted = true;
+          }
+        });
+        if (!consumed.consumed) {
           const recorded = this.record({
             ...event, decision: 'deny', reason: 'APPROVAL_NOT_VALID', approvalStatus: 'invalid',
           });
@@ -283,8 +300,8 @@ export class ToolExecutor {
         ...(!recorded ? { auditStatus: 'unavailable' as const } : {}) };
     }
     const deadline = createDeadline(normalizedOptions.signal, normalizedOptions.timeoutMs);
-    let journalStarted = false;
-    if (this.journal) {
+    let journalStarted = approvalJournalStarted;
+    if (this.journal && !approvalJournalStarted) {
       let began: ReturnType<ExecutionJournalRepository['begin']>;
       try {
         began = this.atomicAudit
