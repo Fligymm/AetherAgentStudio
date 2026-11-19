@@ -44,3 +44,6 @@ exports/
 copyright-output/
 *.sqlite-shm
 *.sqlite-wal
+
+# Local software copyright intake (PII)
+软著资料/
